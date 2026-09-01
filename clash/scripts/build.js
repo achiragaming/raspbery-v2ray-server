@@ -206,9 +206,9 @@ const allProxyNames = (config.proxies || [])
     if (group.name.includes("Proxy") || group.name.includes("🚀")) {
       log(`Configuring ${group.name} for Fallback (Priority: VPS)`);
       group.type = "fallback";
-      group.url = "http://www.gstatic.com/generate_204";
-      group.interval = 180;
-      group.timeout = 2000;
+      group.url = "https://cp.cloudflare.com/generate_204"
+      group.interval = 10;
+      group.timeout = 800;
       group.lazy = false;
       // Preferred VPS first, then load-balance group, then DIRECT
       group.proxies = [VPS_PROFILE_NAME, ...allProxyNames, "DIRECT"];

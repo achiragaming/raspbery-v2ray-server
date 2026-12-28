@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
+    net::Ipv4Addr,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -78,6 +79,13 @@ impl Clash {
     pub async fn delay(&self, node: &str, url: &str, ms: u32) -> Result<u64, String> {
         let v = self.call("GET", &["proxies", node, "delay"], &[("url", url), ("timeout", &ms.to_string())], None).await?;
         v["delay"].as_u64().ok_or_else(|| "No answer".into())
+    }
+
+    /// A name's addresses from the DNS servers themselves, past any local names. Empty when they don't answer.
+    pub async fn lookup(&self, host: &str) -> Vec<Ipv4Addr> {
+        let answer = self.call("GET", &["dns", "query"], &[("name", host), ("type", "A")], None).await.unwrap_or_default();
+        let records = answer["Answer"].as_array().into_iter().flatten().filter(|r| r["type"] == 1);
+        records.filter_map(|r| r["data"].as_str()?.parse().ok()).filter(|ip: &Ipv4Addr| !ip.is_unspecified() && !ip.is_loopback()).collect()
     }
 
     pub async fn pick(&self, group: &str, member: Option<&str>) -> Result<(), String> {

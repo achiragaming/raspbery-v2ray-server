@@ -10,6 +10,7 @@ use crate::{
     lines::Lines,
     monitor::Monitor,
     pihole::{BAD_PASSWORD, Pihole},
+    servers::Servers,
     state::{self, Clock, State, write_atomic},
     tunnel::Tunnel,
     updates::Updates,
@@ -44,6 +45,7 @@ pub struct App {
     pub monitor: Monitor,
     pub exit: Exit,
     pub lines: Lines,
+    pub servers: Servers,
     pub tunnel: Tunnel,
     pub updates: Updates,
     state: RefCell<Rc<State>>,
@@ -90,6 +92,7 @@ impl App {
             monitor: Monitor::new(cfg.data_dir.clone()),
             exit: Exit::default(),
             lines: Lines::default(),
+            servers: Servers::new(cfg.data_dir.join("servers.json")),
             tunnel: Tunnel::new(cfg.data_dir.join("tunnel")),
             updates: Updates::default(),
             routes: RefCell::new(st.at(Clock::now()).device_routes()),
@@ -114,6 +117,7 @@ impl App {
     fn render(&self, s: &State, hosts: &Hosts) -> Result<String, String> {
         let profile = builder::load_profiles(&self.cfg.profiles_dir)?;
         let mut config = builder::build(&profile, s, hosts, &self.cfg, &self.lines.ready());
+        self.servers.pin(&mut config);
         config["secret"] = self.clash.secret.borrow().as_str().into();
         serde_yaml_ng::to_string(&config).map_err(|e| e.to_string())
     }
@@ -317,6 +321,7 @@ impl App {
         if let Err(e) = self.lines.sync(&self.docker, &st.lines).await {
             eprintln!("[dashboard] lines: {e}");
         }
+        self.servers.follow(&self.clash, &st).await;
         self.push(&st, &hosts).await?;
         if **self.hosts.borrow() != hosts {
             let b = serde_json::to_vec(&hosts).map_err(|e| e.to_string())?;

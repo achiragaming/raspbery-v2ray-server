@@ -54,19 +54,15 @@ impl Exit {
     pub async fn run(&self, app: &App) {
         let (mut through, mut next) = (String::new(), 0);
         loop {
-            let state = app.state();
-            let hidden_only = state.protect.vpn_only;
             let via = app.clash.exit(VPN).await.unwrap_or_default();
-            let key = format!("{via} {hidden_only}");
-            if key != through {
+            if via != through {
                 // The old one would be wrong now.
                 self.seen.replace(None);
-                (through, next) = (key, 0);
+                (through, next) = (via.clone(), 0);
             }
             if !via.is_empty() && now() >= next {
                 let seen = app.clash.ask(VPN, PLACE.0, PLACE.1).await.ok().and_then(|b| place(&b));
-                // With the kill switch on, nothing asks without the VPN.
-                let home = if hidden_only { None } else { app.clash.ask("DIRECT", TRACE.0, TRACE.1).await.ok().and_then(|b| trace(&b)) };
+                let home = app.clash.ask("DIRECT", TRACE.0, TRACE.1).await.ok().and_then(|b| trace(&b));
                 next = now() + if seen.is_some() { AGAIN_SECS } else { RETRY_SECS };
                 self.seen.replace(seen);
                 self.home.replace(home);

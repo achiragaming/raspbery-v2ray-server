@@ -159,14 +159,7 @@ export type Routing = {
   kinds: string[]
 }
 export type Protect = Record<
-  | "approved_only"
-  | "dns"
-  | "ports"
-  | "vpn_only"
-  | "vpns"
-  | "torrents"
-  | "rebind"
-  | "forget",
+  "approved_only" | "dns" | "ports" | "vpns" | "torrents" | "rebind" | "forget",
   boolean
 >
 export type Updates = {

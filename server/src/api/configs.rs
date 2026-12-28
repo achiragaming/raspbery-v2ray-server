@@ -116,6 +116,7 @@ fn mask(v: &mut Value) {
 pub fn yaml(app: &App) -> Res {
     let profile = builder::load_profiles(&app.cfg.profiles_dir)?;
     let mut config = builder::build(&profile, &app.state(), &app.hosts(), &app.cfg, &app.lines.ready());
+    app.servers.pin(&mut config);
     mask(&mut config);
     Ok(json!({"yaml": serde_yaml_ng::to_string(&config).map_err(|e| e.to_string())?}))
 }
@@ -123,8 +124,7 @@ pub fn yaml(app: &App) -> Res {
 /// The part under every config.
 pub fn system(app: &App) -> Res {
     let (state, cfg) = (app.state(), &app.cfg);
-    let used = if state.protect.vpn_only { builder::without_direct(&state) } else { State::clone(&state) };
-    let rules = builder::system_rules(&used, &app.hosts(), cfg);
+    let rules = builder::system_rules(&state, &app.hosts(), cfg);
     Ok(json!({
         "router": cfg.lan_gateway, "subnet": cfg.lan_subnet, "pihole_ip": cfg.pihole_ip, "clash_ip": cfg.clash_ip,
         "dhcp": state.pihole.dhcp_active, "dns": state.clash.dns, "config": state.config, "default": state.default_target,

@@ -15,6 +15,7 @@ mod newline;
 mod pihole;
 mod pihole_backups;
 mod second;
+mod servers;
 mod state;
 mod status;
 mod tunnel;

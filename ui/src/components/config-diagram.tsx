@@ -54,23 +54,6 @@ const ownHeight = (id: string) => BOX + OWN[id].length * LINE + 10
 
 const lineId = (name: string) => `line:${name}`
 
-/** The same config as it runs with the kill switch on: nothing you chose goes around the VPN. */
-function tight(config: Config): Config {
-  const closed = <T extends { target: string }>(item: T): T =>
-    item.target === "DIRECT" ? { ...item, target: "VPN" } : item
-  return {
-    ...config,
-    rules: config.rules.map(closed),
-    devices: config.devices.map(closed),
-    default: config.default === "DIRECT" ? "VPN" : config.default,
-    groups: config.groups.map((g) => {
-      if (g.kind === "chain") return g
-      const members = g.members.filter((m) => m !== "DIRECT")
-      return { ...g, members: members.length ? members : ["REJECT"] }
-    }),
-  }
-}
-
 /** The rules in the order Clash reads them, joined where they lead to the same place. */
 function sourcesOf(config: Config, system: System) {
   const list: Source[] = []
@@ -313,7 +296,7 @@ const NO_LINES: Lines = {
 
 /** Everything Clash does with a connection, from the device to the internet. */
 export function ConfigDiagram({
-  config: saved,
+  config,
   proxies = {},
 }: {
   config: Config
@@ -321,10 +304,7 @@ export function ConfigDiagram({
 }) {
   const system = useQuery(queries.system).data
   const lines = useQuery(queries.lines).data ?? NO_LINES
-  const live = useQuery({ ...queries.live, enabled: saved.active }).data
-  const killed =
-    useQuery(queries.devices).data?.protect.vpn_only && saved.active
-  const config = killed ? tight(saved) : saved
+  const live = useQuery({ ...queries.live, enabled: config.active }).data
   const tunnel = useQuery(queries.tunnel).data
   const outer = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
@@ -555,18 +535,6 @@ export function ConfigDiagram({
       >
         <ExpandIcon />
       </Button>
-      {killed && (
-        <p className="border-t px-6 py-3 text-[13px] text-muted-foreground">
-          <Link
-            to="/clash/protection"
-            className="font-medium text-foreground underline-offset-4 hover:underline"
-          >
-            Kill switch is on.
-          </Link>{" "}
-          What you set to Direct uses the VPN, and is blocked while the VPN is
-          down.
-        </p>
-      )}
       <div ref={outer} className="mx-6 overflow-x-auto pt-2 pb-6">
         <div
           className="mx-auto"

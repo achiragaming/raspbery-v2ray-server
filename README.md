@@ -80,7 +80,9 @@ A change that leaves no working VPN node is undone. The dashboard's settings are
 
 What connects Pi-hole and Clash is applied on top of every config and can't be changed by one: ports, DNS, and the rules for the local network, local DNS records and the VPN servers.
 
-DNS lookups go through the VPN unless you pick another way under Clash, DNS. With Direct, sites that don't use the VPN keep opening while it is down, but your internet provider can see which DNS servers you use. The kill switch sends DNS through the VPN again.
+DNS lookups go through the VPN unless you pick another way under Clash, DNS. With Direct, sites that don't use the VPN keep opening while it is down, but your internet provider can see which DNS servers you use.
+
+The addresses of the VPN servers are looked up through the VPN and remembered, so the VPN also connects when your data plan has run out and nothing else gets through. Your router is asked only the first time, or when no node has worked for a while.
 
 The addresses of Clash and Pi-hole can be changed later under Common, Home network, and the dashboard's under Settings, Addresses.
 
@@ -96,7 +98,6 @@ Everything here is off until you turn it on, under Clash, Protection.
 
 | Switch | What it does |
 | --- | --- |
-| Kill switch | Nothing leaves without the VPN. What rules and groups send direct uses the VPN too, and what the VPN can't carry is stopped |
 | No way around Pi-hole | Blocks other DNS servers, encrypted ones too |
 | No other VPNs or Tor | Blocks their sites and usual ports. Wi-Fi calling needs two of those ports |
 | Malware, throwaway addresses, devices reporting on you | Block lists by HaGeZi, in Pi-hole |

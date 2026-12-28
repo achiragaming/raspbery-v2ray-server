@@ -30,7 +30,6 @@ export const Route = createFileRoute("/clash/diagram")({
     queries.lines,
     queries.live,
     queries.tunnel,
-    queries.devices,
     queries.overview,
   ]),
   component: Diagram,

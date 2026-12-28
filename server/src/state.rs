@@ -175,8 +175,6 @@ pub struct Protect {
     pub dns: bool,
     /// Ports that are for the home network only, and that worms look for on the internet.
     pub ports: bool,
-    /// Nothing goes to the internet without the VPN, whatever the rules say.
-    pub vpn_only: bool,
     /// Devices can't use a VPN or Tor of their own, which would go around every rule here.
     pub vpns: bool,
     pub torrents: bool,

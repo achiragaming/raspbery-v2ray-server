@@ -688,7 +688,6 @@
       "approved_only": false,
       "dns": false,
       "ports": false,
-      "vpn_only": false,
       "vpns": false,
       "torrents": false,
       "rebind": false,

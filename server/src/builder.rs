@@ -187,7 +187,7 @@ fn system(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -> Value {
         "dns": {
             "enable": true, "respect-rules": true, "use-hosts": true, "enhanced-mode": "redir-host",
             "listen": format!("{}:53", cfg.clash_ip),
-            "nameserver": s.clash.dns,
+            "nameserver": s.clash.dns.iter().map(|d| dns_server(d, s)).collect::<Vec<_>>(),
             // Node hostnames must resolve outside the VPN, or it could never start.
             "proxy-server-nameserver": [cfg.lan_dns],
             "default-nameserver": [cfg.lan_dns]
@@ -214,6 +214,15 @@ fn is_ip(s: &str) -> bool {
 
 fn servers(s: &State) -> BTreeSet<&str> {
     s.nodes.iter().filter_map(|n| n["server"].as_str()).collect()
+}
+
+/// Plain DNS is UDP, which Clash sends direct when a node can't carry it. TCP goes through every node.
+fn dns_server(server: &str, s: &State) -> String {
+    let plain = server.strip_prefix("udp://").or((!server.contains("://") && server != "system").then_some(server));
+    match plain {
+        Some(plain) if !s.dns_target.starts_with("DIRECT") && s.nodes.iter().any(|n| n["udp"] != true) => format!("tcp://{plain}"),
+        _ => server.into(),
+    }
 }
 
 /// `https://1.1.1.1/dns-query` becomes `1.1.1.1`.
@@ -304,37 +313,9 @@ fn protection(s: &State, cfg: &Config) -> Vec<String> {
     rules
 }
 
-/// The same settings with every way around the VPN closed.
-pub fn without_direct(s: &State) -> State {
-    let mut s = s.clone();
-    let closed = |target: &mut String| {
-        if target == "DIRECT" {
-            *target = VPN.into();
-        }
-    };
-    for g in s.groups.iter_mut().filter(|g| g.kind != "chain") {
-        g.members.retain(|m| m != "DIRECT");
-        if g.members.is_empty() {
-            g.members.push("REJECT".into());
-        }
-    }
-    s.rules.iter_mut().for_each(|r| closed(&mut r.target));
-    s.devices.values_mut().for_each(|d| closed(&mut d.target));
-    closed(&mut s.default_target);
-    closed(&mut s.dns_target);
-    s
-}
-
 pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: &Config, lines: &Ready) -> Value {
     let mut c: Map<String, Value> = profile.as_object().cloned().unwrap_or_default();
 
-    let tight;
-    let s = if s.protect.vpn_only {
-        tight = without_direct(s);
-        &tight
-    } else {
-        s
-    };
     let spread;
     let s = if lines.is_empty() {
         s
@@ -347,7 +328,7 @@ pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: 
         &spread
     };
     let (proxies, mut groups) = proxies_and_groups(s, lines);
-    let ways: Vec<String> = s.targets().into_iter().filter(|t| t != "REJECT" && (t != "DIRECT" || !s.protect.vpn_only)).collect();
+    let ways: Vec<String> = s.targets().into_iter().filter(|t| t != "REJECT").collect();
     groups.push(json!({"name": SPEED_TEST, "type": "select", "hidden": true, "proxies": ways}));
     c.insert("proxies".into(), json!(proxies));
     c.insert("proxy-groups".into(), json!(groups));
@@ -370,10 +351,6 @@ pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: 
     rules.extend(s.rules.iter().filter(|r| r.enabled && !s.devices.get(&r.from).is_some_and(|d| d.sites_only)).map(rule));
     rules.extend(devices(false));
     rules.push(format!("MATCH,{}", s.default_target));
-    if s.protect.vpn_only {
-        // Clash skips a way out that can't carry UDP, and sends what no rule took direct.
-        rules.push("MATCH,REJECT".into());
-    }
     c.insert("rules".into(), json!(rules));
     c.extend(system(s, hosts, cfg).as_object().cloned().unwrap_or_default());
     Value::Object(c)
@@ -508,33 +485,6 @@ mod tests {
     }
 
     #[test]
-    fn the_kill_switch_leaves_no_way_around_the_vpn() {
-        let (p, c) = (profile(), cfg());
-        let mut s = State::import(&p, &c);
-        s.groups[0].members.push("DIRECT".into());
-        s.groups.push(named("Free", "select", &["DIRECT"]));
-        s.devices.insert("192.168.8.150".into(), Device { target: "DIRECT".into(), ..Device::default() });
-        s.default_target = "DIRECT".into();
-        s.dns_target = "DIRECT".into();
-        s.protect.vpn_only = true;
-        s.validate(&c).unwrap();
-        let line = vec![("Second".to_string(), "eth1".to_string())];
-        for lines in [vec![], line] {
-            let out = build(&p, &s, &BTreeMap::new(), &c, &lines);
-            let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-            // Only home itself and the VPN servers.
-            let direct: Vec<_> = rules.iter().filter(|r| r.contains(",DIRECT")).copied().collect();
-            assert_eq!(direct.len(), 3, "{direct:?}");
-            assert_eq!(rules[rules.len() - 2..], ["MATCH,VPN", "MATCH,REJECT"]);
-            assert!(rules.contains(&"DST-PORT,123,VPN") && rules.contains(&"SRC-IP-CIDR,192.168.8.150/32,VPN"));
-            let of = |name: &str| out["proxy-groups"].as_array().unwrap().iter().find(|g| g["name"] == name).unwrap()["proxies"].clone();
-            assert_eq!((of("VPN"), of("Free")), (json!(["A", "B"]), json!(["REJECT"])));
-        }
-        s.protect.vpn_only = false;
-        assert_eq!(build(&p, &s, &BTreeMap::new(), &c, &vec![])["proxy-groups"][1]["proxies"], json!(["DIRECT"]));
-    }
-
-    #[test]
     fn a_device_with_only_its_own_sites() {
         let (p, c) = (profile(), cfg());
         let mut s = State::import(&p, &c);
@@ -613,6 +563,20 @@ mod tests {
         s.dns_target = "A".into();
         s.rename("A", "Z");
         assert_eq!((s.dns_target.as_str(), s.current().dns_target.as_str()), ("Z", "Z"));
+    }
+
+    #[test]
+    fn plain_dns_never_slips_past_a_node_without_udp() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.clash.dns = ["1.1.1.1", "udp://8.8.8.8:53", "tls://9.9.9.9", "system"].map(String::from).into();
+        let servers = |s: &State| build(&p, s, &BTreeMap::new(), &c, &vec![])["dns"]["nameserver"].clone();
+        assert_eq!(servers(&s), json!(["tcp://1.1.1.1", "tcp://8.8.8.8:53", "tls://9.9.9.9", "system"]));
+        s.dns_target = "DIRECT".into();
+        assert_eq!(servers(&s), json!(s.clash.dns));
+        s.dns_target = VPN.into();
+        s.nodes.iter_mut().for_each(|n| n["udp"] = json!(true));
+        assert_eq!(servers(&s), json!(s.clash.dns));
     }
 
     #[test]

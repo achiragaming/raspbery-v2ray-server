@@ -207,9 +207,6 @@ pub async fn protect(app: &App, to: Protect) -> Res {
     if turned_on && !state.devices.values().any(|d| d.access == Access::Approved) {
         return Err("Approve your own devices first, or nobody gets online".into());
     }
-    if to.vpn_only && state.nodes.is_empty() {
-        return Err("Add a VPN server first, or nothing gets online".into());
-    }
     done(
         app.update(|s| {
             s.protect = to;

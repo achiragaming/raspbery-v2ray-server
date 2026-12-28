@@ -11,7 +11,6 @@ import {
   HistoryIcon,
   LockIcon,
   MonitorSmartphoneIcon,
-  OctagonXIcon,
   RouterIcon,
   ShareIcon,
   ShieldIcon,
@@ -175,18 +174,8 @@ function Protection() {
         }
         const sections: [title: string, rows: Row[]][] = [
           [
-            "Hiding behind the VPN",
+            "No way around your rules",
             [
-              {
-                icon: OctagonXIcon,
-                title: "Kill switch",
-                text: "Nothing leaves without the VPN. If it's down, the internet stops. What you set to Direct uses the VPN too.",
-                ...own(
-                  "vpn_only",
-                  "Nothing leaves without the VPN",
-                  "Direct connections are allowed"
-                ),
-              },
               {
                 icon: GlobeIcon,
                 title: "No way around Pi-hole",

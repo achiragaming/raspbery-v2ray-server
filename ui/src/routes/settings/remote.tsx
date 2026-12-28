@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
-import { toast } from "sonner"
 import { Choices } from "@/components/choices"
 import { useConfirm } from "@/components/confirm"
 import { AreaField, text, TextField } from "@/components/form"
@@ -16,26 +15,12 @@ import { Load, Panel } from "@/components/panel"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { queries, useAction, type Tunnel } from "@/lib/api"
+import { copy } from "@/lib/copy"
 import { load } from "@/lib/load"
 import { useQuery } from "@/lib/query"
 
 const CLOUDFLARE =
   "https://one.dash.cloudflare.com/?to=/:account/networks/tunnels"
-
-/** Browsers offer the clipboard only on secure pages, and at home this isn't one. */
-async function copy(value: string) {
-  try {
-    await navigator.clipboard.writeText(value)
-  } catch {
-    const field = document.createElement("textarea")
-    field.value = value
-    document.body.append(field)
-    field.select()
-    document.execCommand("copy")
-    field.remove()
-  }
-  toast.success("Copied")
-}
 
 function Steps({ target }: { target: string }) {
   return (

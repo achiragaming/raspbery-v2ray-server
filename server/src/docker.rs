@@ -195,6 +195,14 @@ impl Docker {
             .map_err(|e| format!("Pi-hole wouldn't take the password: {e}"))
     }
 
+    /// For the few settings that Pi-hole's API can't change.
+    pub async fn set_pihole_option(&self, key: &str, value: &str) -> Result<(), String> {
+        self.exec("pihole", &["pihole-FTL", "--config", key, value], &[], 30)
+            .await
+            .map(|_| ())
+            .map_err(|e| format!("Pi-hole wouldn't take {key}: {e}"))
+    }
+
     pub async fn update_lists(&self) -> Result<(), String> {
         self.exec("pihole", &["pihole", "-g"], &[], 900).await.map(|_| ())
     }
@@ -215,18 +223,36 @@ impl Docker {
     /// Run a script in the host's network, in a container of Clash's image that is gone afterwards.
     pub async fn on_host(&self, script: &str, env: &[String]) -> Result<String, String> {
         let _g = self.helper.lock().await;
-        self.help(script, env, json!({"NetworkMode": "host", "CapDrop": ["ALL"], "CapAdd": ["NET_ADMIN", "NET_RAW"]})).await
+        self.help(script, env, json!({"NetworkMode": "host", "CapDrop": ["ALL"], "CapAdd": ["NET_ADMIN", "NET_RAW"]}), LIMIT).await
+    }
+
+    /// Download a file into a folder of the machine, over the machine's own connection. Says what went wrong, if anything.
+    pub async fn fetch(&self, url: &str, folder: &str, file: &str, limit: Duration) -> Result<String, String> {
+        let _g = self.helper.lock().await;
+        let env = [format!("URL={url}"), format!("FILE=/out/{file}")];
+        let host = json!({"NetworkMode": "host", "CapDrop": ["ALL"], "Binds": [format!("{folder}:/out")]});
+        self.help("wget -q -T 30 -O \"$FILE\" \"$URL\" 2>&1", &env, host, limit).await
+    }
+
+    /// Run the installer on the machine itself. It outlives this container, and leaves its output and how it ended next to it.
+    pub async fn run_installer(&self, folder: &str, file: &str) -> Result<(), String> {
+        let _g = self.helper.lock().await;
+        let script = "nsenter -t 1 -m -u -i -n -p -- systemd-run --collect --unit=gateway-update --setenv=HOME=/root --setenv=DIR=\"$DIR\" --setenv=FILE=\"$FILE\" \\
+            bash -c 'cd \"$DIR\"; bash \"$FILE\" -y > log 2>&1; echo $? > result.new; mv result.new result' && echo started";
+        let env = [format!("DIR={folder}"), format!("FILE={file}")];
+        let output = self.help(script, &env, json!({"Privileged": true, "PidMode": "host"}), LIMIT).await?;
+        if output.contains("started") { Ok(()) } else { Err(format!("The machine refused: {}", output.trim())) }
     }
 
     /// Restart or shut down the machine itself, a moment later so that the answer still gets out.
     pub async fn power(&self, action: &str) -> Result<(), String> {
         let _g = self.helper.lock().await;
         let script = "nsenter -t 1 -m -u -i -n -p -- systemd-run --on-active=2 systemctl $ACTION && echo started";
-        let output = self.help(script, &[format!("ACTION={action}")], json!({"Privileged": true, "PidMode": "host"})).await?;
+        let output = self.help(script, &[format!("ACTION={action}")], json!({"Privileged": true, "PidMode": "host"}), LIMIT).await?;
         if output.contains("started") { Ok(()) } else { Err(format!("The machine refused: {}", output.trim())) }
     }
 
-    async fn help(&self, script: &str, env: &[String], host: Value) -> Result<String, String> {
+    async fn help(&self, script: &str, env: &[String], host: Value, limit: Duration) -> Result<String, String> {
         let _ = self.raw("DELETE", HELPER, None, LIMIT).await;
         let image = self.find("clash").await?.map_or(json!(CLASH_IMAGE), |c| c["Image"].clone());
         let container = json!({
@@ -236,7 +262,7 @@ impl Docker {
         self.raw("POST", "/containers/create?name=gateway-helper", Some(container), LIMIT).await?;
         let output = async {
             self.raw("POST", &format!("{HELPER_PATH}/start"), None, LIMIT).await?;
-            self.raw("POST", &format!("{HELPER_PATH}/wait"), None, LIMIT).await?;
+            self.raw("POST", &format!("{HELPER_PATH}/wait"), None, limit).await?;
             self.raw("GET", &format!("{HELPER_PATH}/logs?stdout=1&stderr=1"), None, LIMIT).await
         }
         .await;

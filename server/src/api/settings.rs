@@ -4,6 +4,7 @@ use crate::{
     auth,
     docker::CONTAINERS,
     pihole::Pihole,
+    pihole_backups,
     state::{self, ClashSettings, PiholeSettings},
 };
 use gateway_runtime::spawn;
@@ -111,7 +112,12 @@ pub async fn container(app: &App, name: &str, action: &str) -> Res {
 }
 
 pub fn backups(app: &App) -> Res {
-    Ok(json!(state::list_backups(&app.cfg.data_dir)))
+    Ok(json!({"dashboard": state::list_backups(&app.cfg.data_dir), "pihole": pihole_backups::list(app)}))
+}
+
+pub async fn restore_pihole(app: &App, id: &str) -> Res {
+    pihole_backups::restore(app, id.parse().map_err(|_| "Unknown backup")?).await?;
+    done(app.sync_now().await.err())
 }
 
 pub async fn restore(app: &App, id: &str) -> Res {

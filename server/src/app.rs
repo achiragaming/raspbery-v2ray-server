@@ -6,11 +6,13 @@ use crate::{
     clash::Clash,
     docker::Docker,
     engine::{self, Engine},
+    exit::Exit,
     lines::Lines,
     monitor::Monitor,
     pihole::{BAD_PASSWORD, Pihole},
     state::{self, Clock, State, write_atomic},
     tunnel::Tunnel,
+    updates::Updates,
 };
 use gateway_runtime::{
     sleep,
@@ -40,8 +42,10 @@ pub struct App {
     pub docker: Docker,
     pub engine: Engine,
     pub monitor: Monitor,
+    pub exit: Exit,
     pub lines: Lines,
     pub tunnel: Tunnel,
+    pub updates: Updates,
     state: RefCell<Rc<State>>,
     hosts: RefCell<Rc<Hosts>>,
     /// Where Clash sends each device right now.
@@ -84,8 +88,10 @@ impl App {
             docker: Docker::new(&cfg.docker_socket),
             engine: Engine::default(),
             monitor: Monitor::new(cfg.data_dir.clone()),
+            exit: Exit::default(),
             lines: Lines::default(),
             tunnel: Tunnel::new(cfg.data_dir.join("tunnel")),
+            updates: Updates::default(),
             routes: RefCell::new(st.at(Clock::now()).device_routes()),
             state: RefCell::new(Rc::new(st)),
             hosts: RefCell::new(Rc::new(hosts)),
@@ -189,15 +195,32 @@ impl App {
         let new = Rc::new(new);
         *self.state.borrow_mut() = new.clone();
 
-        if new.default_target != old.default_target || new.config != old.config {
+        let protection = new.protect.on_connections() != old.protect.on_connections();
+        if new.default_target != old.default_target || new.config != old.config || protection || new.blocks_more_than(&old) {
             self.clash.close_connections(None).await;
         }
-        if (new.pihole != old.pihole || new.devices != old.devices)
-            && let Err(e) = self.pihole.wire(&new, &self.cfg).await
+        if new.protect.forget && !old.protect.forget {
+            self.monitor.save(&new);
+        }
+        if (new.pihole != old.pihole || new.devices != old.devices || new.protect != old.protect)
+            && let Err(e) = self.follow_pihole(&old, &new).await
         {
             return Ok(Some(format!("Saved, but Pi-hole hasn't taken it yet: {e}")));
         }
         Ok(None)
+    }
+
+    async fn follow_pihole(&self, old: &State, new: &State) -> Result<(), String> {
+        self.pihole.follow(old, new, &self.cfg).await?;
+        if new.protect.rebind != old.protect.rebind { self.guard_home(new.protect.rebind).await } else { Ok(()) }
+    }
+
+    /// Whether names on the internet may point at devices at home.
+    async fn guard_home(&self, on: bool) -> Result<(), String> {
+        match self.pihole.rebind_lines(on).await? {
+            Some(lines) => self.docker.set_pihole_option("misc.dnsmasq_lines", &lines.to_string()).await,
+            None => Ok(()),
+        }
     }
 
     /// Set Pi-hole's password and wait until it works, which takes a moment.
@@ -298,6 +321,9 @@ impl App {
             let b = serde_json::to_vec(&hosts).map_err(|e| e.to_string())?;
             write_atomic(&self.cfg.data_dir.join("hosts.json"), &b).map_err(|e| e.to_string())?;
             *self.hosts.borrow_mut() = Rc::new(hosts);
+        }
+        if st.protect.rebind {
+            self.guard_home(true).await?;
         }
         if self.pihole.wire(&st, &self.cfg).await? {
             println!("[dashboard] Pi-hole settings updated to point at Clash");

@@ -4,7 +4,7 @@ use crate::{
     api,
     app::App,
     clash::now,
-    state::{VPN, node_name, write_atomic},
+    state::{State, VPN, node_name, write_atomic},
     status::Status,
     usage::Usage,
 };
@@ -71,8 +71,8 @@ impl Monitor {
         }
     }
 
-    pub fn save(&self, keep_days: i64) {
-        self.usage.borrow_mut().trim(&Zoned::now(), keep_days);
+    pub fn save(&self, state: &State) {
+        self.usage.borrow_mut().trim(&Zoned::now(), state.history_days.into(), state.protect.forget);
         self.write("usage.json", &*self.usage.borrow());
         self.write("pings.json", &self.internet.usual_times());
     }
@@ -174,7 +174,7 @@ impl Monitor {
                 self.new_devices(app).await;
             }
             if tick.is_multiple_of(SAVE_EVERY) {
-                self.save(app.state().history_days.into());
+                self.save(&app.state());
             }
             tick += 1;
             sleep(SAMPLE).await;

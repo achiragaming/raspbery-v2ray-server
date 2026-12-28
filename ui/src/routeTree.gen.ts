@@ -50,6 +50,8 @@ import { Route as SettingsAddressesRouteImport } from './routes/settings/address
 import { Route as SettingsBackupsRouteImport } from './routes/settings/backups'
 import { Route as SettingsContainersRouteImport } from './routes/settings/containers'
 import { Route as SettingsRemoteRouteImport } from './routes/settings/remote'
+import { Route as SettingsSignInRouteImport } from './routes/settings/sign-in'
+import { Route as SettingsUpdatesRouteImport } from './routes/settings/updates'
 import { Route as ClashDevicesIpRouteImport } from './routes/clash/devices_.$ip'
 import { Route as PiholeDevicesIpRouteImport } from './routes/pihole/devices_.$ip'
 
@@ -258,6 +260,16 @@ const SettingsRemoteRoute = SettingsRemoteRouteImport.update({
   path: '/remote',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsSignInRoute = SettingsSignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
+const SettingsUpdatesRoute = SettingsUpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 const ClashDevicesIpRoute = ClashDevicesIpRouteImport.update({
   id: '/devices_/$ip',
   path: '/devices/$ip',
@@ -307,6 +319,8 @@ export interface FileRoutesByFullPath {
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
   '/settings/remote': typeof SettingsRemoteRoute
+  '/settings/sign-in': typeof SettingsSignInRoute
+  '/settings/updates': typeof SettingsUpdatesRoute
   '/clash/': typeof ClashIndexRoute
   '/common/': typeof CommonIndexRoute
   '/pihole/': typeof PiholeIndexRoute
@@ -348,6 +362,8 @@ export interface FileRoutesByTo {
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
   '/settings/remote': typeof SettingsRemoteRoute
+  '/settings/sign-in': typeof SettingsSignInRoute
+  '/settings/updates': typeof SettingsUpdatesRoute
   '/clash': typeof ClashIndexRoute
   '/common': typeof CommonIndexRoute
   '/pihole': typeof PiholeIndexRoute
@@ -394,6 +410,8 @@ export interface FileRoutesById {
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
   '/settings/remote': typeof SettingsRemoteRoute
+  '/settings/sign-in': typeof SettingsSignInRoute
+  '/settings/updates': typeof SettingsUpdatesRoute
   '/clash/': typeof ClashIndexRoute
   '/common/': typeof CommonIndexRoute
   '/pihole/': typeof PiholeIndexRoute
@@ -441,6 +459,8 @@ export interface FileRouteTypes {
     | '/settings/backups'
     | '/settings/containers'
     | '/settings/remote'
+    | '/settings/sign-in'
+    | '/settings/updates'
     | '/clash/'
     | '/common/'
     | '/pihole/'
@@ -482,6 +502,8 @@ export interface FileRouteTypes {
     | '/settings/backups'
     | '/settings/containers'
     | '/settings/remote'
+    | '/settings/sign-in'
+    | '/settings/updates'
     | '/clash'
     | '/common'
     | '/pihole'
@@ -527,6 +549,8 @@ export interface FileRouteTypes {
     | '/settings/backups'
     | '/settings/containers'
     | '/settings/remote'
+    | '/settings/sign-in'
+    | '/settings/updates'
     | '/clash/'
     | '/common/'
     | '/pihole/'
@@ -832,6 +856,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRemoteRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/sign-in': {
+      id: '/settings/sign-in'
+      path: '/sign-in'
+      fullPath: '/settings/sign-in'
+      preLoaderRoute: typeof SettingsSignInRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/updates': {
+      id: '/settings/updates'
+      path: '/updates'
+      fullPath: '/settings/updates'
+      preLoaderRoute: typeof SettingsUpdatesRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
     '/clash/devices_/$ip': {
       id: '/clash/devices_/$ip'
       path: '/devices/$ip'
@@ -950,6 +988,8 @@ interface SettingsRouteRouteChildren {
   SettingsBackupsRoute: typeof SettingsBackupsRoute
   SettingsContainersRoute: typeof SettingsContainersRoute
   SettingsRemoteRoute: typeof SettingsRemoteRoute
+  SettingsSignInRoute: typeof SettingsSignInRoute
+  SettingsUpdatesRoute: typeof SettingsUpdatesRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
@@ -958,6 +998,8 @@ const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsBackupsRoute: SettingsBackupsRoute,
   SettingsContainersRoute: SettingsContainersRoute,
   SettingsRemoteRoute: SettingsRemoteRoute,
+  SettingsSignInRoute: SettingsSignInRoute,
+  SettingsUpdatesRoute: SettingsUpdatesRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }
 

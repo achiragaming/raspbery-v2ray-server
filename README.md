@@ -36,9 +36,10 @@ device -> Pi-hole (blocks ads, gives out addresses) -> Clash (decides the route)
 
 ## Install
 
-1. Copy `gateway-install.sh` to the computer and run it as root:
+1. Download the newest version on that computer and run it as root:
 
    ```sh
+   wget https://github.com/achiragaming/raspbery-v2ray-server/releases/latest/download/gateway-install.sh
    sudo bash gateway-install.sh
    ```
 
@@ -62,27 +63,44 @@ Pi-hole's own website is off, and Clash's control port answers only the dashboar
 ## Update
 
 - **Clash and Pi-hole**: Settings, Containers, Update. The download uses the computer's main network card, not the VPN. If the new version doesn't work, the old one comes back.
-- **Dashboard**: run a newer `gateway-install.sh`. Settings stay.
+- **Dashboard**: Settings, Updates. It looks at the releases here on GitHub only when you open that page, downloads over the normal internet and not the VPN, and checks the file against GitHub's checksum. If the new version doesn't start, the old one comes back. Running a newer `gateway-install.sh` yourself does the same.
 
 ## Dashboard
 
 | Tab | What it has |
 | --- | --- |
-| Overview | What is slowing the internet down, traffic, nodes, containers, events |
+| Overview | What is slowing the internet down, the address websites see and where it is, traffic, nodes, containers, events |
 | Common | All devices, schedules, site lookup, system config |
-| Clash | Traffic by node, line, device and site, devices (route, pause the internet), protection, connections, internal network (what Clash, Pi-hole and the tunnel do themselves), logs, internet lines, and configs, each with its own diagram, nodes, groups, rules, services and rule sets |
+| Clash | Traffic by node, line, device and site, devices (route, pause or block the internet, their own blocked and allowed websites), protection, connections, internal network (what Clash, Pi-hole and the tunnel do themselves), logs, internet lines, and configs, each with its own diagram, nodes, groups, rules, services and rule sets |
 | Pi-hole | Activity, devices (filter, pause DNS, sites), query log, internal network, logs, lists, domains, clients, local records, DHCP |
-| Settings | Passwords, addresses, remote access, containers, backups, restart and shut down |
+| Settings | Passwords, two-step sign-in and signed-in browsers, addresses, remote access, containers, updates, backups, restart and shut down |
 
-A change that leaves no working VPN node is undone. Older versions are under Settings, Backups.
+A change that leaves no working VPN node is undone. The dashboard's settings are saved before every change and Pi-hole's once a day. Both are under Settings, Backups.
 
 What connects Pi-hole and Clash is applied on top of every config and can't be changed by one: ports, DNS, and the rules for the local network, local DNS records and the VPN servers.
 
 The three addresses can be changed later under Settings, Addresses.
 
+## Protection
+
+Everything here is off until you turn it on, under Clash, Protection.
+
+| Switch | What it does |
+| --- | --- |
+| Kill switch | Nothing leaves without the VPN. What rules and groups send direct uses the VPN too, and what the VPN can't carry is stopped |
+| No way around Pi-hole | Blocks other DNS servers, encrypted ones too |
+| No other VPNs or Tor | Blocks their sites and usual ports. Wi-Fi calling needs two of those ports |
+| Malware, throwaway addresses, devices reporting on you | Block lists by HaGeZi, in Pi-hole |
+| Websites can't reach into your home | Drops answers from the internet that point at a device at home |
+| Torrents, worm ports | Blocks their trackers and usual ports |
+| Forget visited sites | Pi-hole and the dashboard delete them after a day, and Clash stops writing down connections |
+| New devices | They wait until you allow them, or only named ones get online |
+
+A device's page has its own list of websites, and a switch that blocks everything else on it.
+
 ## From outside your home
 
-Settings, Remote access opens the dashboard through a Cloudflare tunnel. Nothing has to be opened on the router. Take a quick link, which needs no account and changes whenever Pi-hole restarts, or an address on your own domain. The tunnel goes to the internet through Clash, like Pi-hole. It works only with a dashboard password. An address that guesses wrong five times has to wait 15 minutes, and every sign-in from outside is listed on the overview.
+Settings, Remote access opens the dashboard through a Cloudflare tunnel. Nothing has to be opened on the router. Take a quick link, which needs no account and changes whenever Pi-hole restarts, or an address on your own domain. The tunnel goes to the internet through Clash, like Pi-hole. It works only with a dashboard password. An address that guesses wrong five times has to wait 15 minutes, and every sign-in is listed on the overview. Turn on two-step sign-in too, under Settings, Sign-in: a stolen password alone then opens nothing.
 
 ## A second internet line
 
@@ -99,7 +117,7 @@ Put in a second network card, connect it to the other router and add it under Cl
 
 | Problem | What to do |
 | --- | --- |
-| Forgot the password | `rm /opt/gateway/data/login && docker restart gateway-dashboard`, then open the dashboard. `docker logs gateway-dashboard` shows the setup code it asks for |
+| Forgot the password, or lost the phone and the recovery codes | `rm -f /opt/gateway/data/login /opt/gateway/data/login.second && docker restart gateway-dashboard`, then open the dashboard. `docker logs gateway-dashboard` shows the setup code it asks for |
 | The dashboard doesn't open | `docker logs gateway-dashboard` |
 | No internet on any device | Turn DHCP on the router back on and reconnect the devices |
 
@@ -127,7 +145,7 @@ Turn DHCP on the router back on first.
 ./installer/build.sh
 ```
 
-This needs Docker. It builds the dashboard and writes `gateway-install.sh`. With `--full`, Clash and Pi-hole are in the file too, for a computer that can't reach Docker's servers before the VPN runs.
+This needs Docker. It builds the dashboard and writes `gateway-install.sh`. With `--full`, Clash and Pi-hole are in the file too, for a computer that can't reach Docker's servers before the VPN runs. `./installer/release.sh "What's new"` publishes the version in `server/Cargo.toml` as a release.
 
 ```sh
 cd server && cargo fmt --check && cargo clippy --all-targets && cargo test

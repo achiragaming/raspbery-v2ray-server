@@ -173,6 +173,12 @@ function LineUse({
   )
 }
 
+/** How big the network is comes from its router. Nobody has to know what the /24 behind an address means. */
+function split(line?: { router?: string; address?: string }) {
+  const [address = "", size = "24"] = line?.address?.split("/") ?? []
+  return { router: line?.router ?? "", address, size }
+}
+
 function LineDialog({
   all,
   line,
@@ -190,14 +196,11 @@ function LineDialog({
   const [picked, setPicked] = useState(line?.card ?? "")
   const card =
     picked || (free.find((c) => c.cable)?.name ?? free[0]?.name ?? "")
-  const [found, setFound] = useState({
-    router: line?.router ?? "",
-    address: line?.address ?? "",
-  })
+  const [found, setFound] = useState(() => split(line))
   const detect = useMutation({
     mutationFn: () =>
       api<{ router: string; address: string }>(`/cards/${card}`, "POST"),
-    onSuccess: setFound,
+    onSuccess: (there) => setFound(split(there)),
     onError: (e) => toast.error(e.message),
   })
   const { mutate: find } = detect
@@ -212,10 +215,11 @@ function LineDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       submit={(data) => {
+        const [address, size = found.size] = found.address.trim().split("/")
         const next = {
           name: text(data, "name"),
           card,
-          address: found.address.trim(),
+          address: `${address}/${size}`,
           router: found.router.trim(),
         }
         const { mode, first, shares, lines } = saved(all)
@@ -275,7 +279,7 @@ function LineDialog({
           label="Clash's address there"
           name="address"
           required
-          placeholder="192.168.1.250/24"
+          placeholder="192.168.1.250"
           value={found.address}
           onChange={(e) => setFound({ ...found, address: e.target.value })}
         />

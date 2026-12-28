@@ -175,7 +175,9 @@ fn system(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -> Value {
     exclude.extend(servers(s).into_iter().filter(|s| is_ip(s)).map(|s| format!("{s}/32")));
     json!({
         "mixed-port": 7890, "socks-port": 7891, "redir-port": 7892, "tproxy-port": 7893,
-        "allow-lan": true, "bind-address": "*", "mode": "rule", "log-level": "info", "ipv6": false,
+        "allow-lan": true, "bind-address": "*", "mode": "rule", "ipv6": false,
+        // At `info` it writes down every connection.
+        "log-level": if s.protect.forget { "warning" } else { "info" },
         // One round trip, like a ping, without the time it takes to connect first.
         "unified-delay": true,
         "geo-auto-update": true, "geo-update-interval": 168,
@@ -189,6 +191,15 @@ fn system(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -> Value {
             // Node hostnames must resolve outside the VPN, or it could never start.
             "proxy-server-nameserver": [cfg.lan_dns],
             "default-nameserver": [cfg.lan_dns]
+        },
+        // Connections go to an address. This reads the name of the site from their first message.
+        "sniffer": {
+            "enable": true,
+            "sniff": {
+                "HTTP": {"ports": [80, "8080-8880"], "override-destination": true},
+                "TLS": {"ports": [443, 8443], "override-destination": true},
+                "QUIC": {"ports": [443, 8443], "override-destination": true}
+            }
         },
         "tun": {
             "enable": true, "stack": "system", "auto-route": true, "strict-route": false,
@@ -244,6 +255,10 @@ const DNS_ELSEWHERE: [&str; 18] = [
     "doh.pub",
     "use-application-dns.net",
 ];
+/// WireGuard, OpenVPN, IPsec, L2TP, PPTP and Tor.
+const VPN_PORTS: [&str; 8] = ["51820", "1194", "500", "4500", "1701", "1723", "9001", "9030"];
+const VPN_SITES: [&str; 3] = ["GEOSITE,category-vpnservices", "GEOSITE,tor", "DOMAIN-SUFFIX,torproject.org"];
+const TORRENT_PORTS: &str = "6881-6889";
 /// Telnet and Windows file sharing.
 const HOME_PORTS: [&str; 3] = ["23", "135-139", "445"];
 
@@ -259,6 +274,7 @@ fn protection(s: &State, cfg: &Config) -> Vec<String> {
     }
     if s.protect.dns {
         rules.push(format!("AND,({home},(DST-PORT,853)),REJECT"));
+        rules.push(format!("AND,({home},(GEOSITE,category-doh)),REJECT"));
         rules.extend(DNS_ELSEWHERE.iter().map(|host| format!("AND,({home},(DOMAIN-SUFFIX,{host})),REJECT")));
         rules.extend(
             s.clash
@@ -269,15 +285,50 @@ fn protection(s: &State, cfg: &Config) -> Vec<String> {
                 .map(|ip| format!("AND,({home},(IP-CIDR,{ip}/32,no-resolve)),REJECT")),
         );
     }
+    if s.protect.vpns {
+        rules.extend(VPN_SITES.iter().map(|sites| format!("AND,({home},({sites})),REJECT")));
+        rules.extend(VPN_PORTS.iter().map(|port| format!("AND,({home},(DST-PORT,{port})),REJECT")));
+    }
+    if s.protect.torrents {
+        rules.push(format!("AND,({home},(GEOSITE,category-public-tracker)),REJECT"));
+        rules.push(format!("AND,({home},(DST-PORT,{TORRENT_PORTS})),REJECT"));
+    }
     if s.protect.ports {
         rules.extend(HOME_PORTS.iter().map(|port| format!("DST-PORT,{port},REJECT")));
     }
     rules
 }
 
+/// The same settings with every way around the VPN closed.
+fn without_direct(s: &State) -> State {
+    let mut s = s.clone();
+    let closed = |target: &mut String| {
+        if target == "DIRECT" {
+            *target = VPN.into();
+        }
+    };
+    for g in s.groups.iter_mut().filter(|g| g.kind != "chain") {
+        g.members.retain(|m| m != "DIRECT");
+        if g.members.is_empty() {
+            g.members.push("REJECT".into());
+        }
+    }
+    s.rules.iter_mut().for_each(|r| closed(&mut r.target));
+    s.devices.values_mut().for_each(|d| closed(&mut d.target));
+    closed(&mut s.default_target);
+    s
+}
+
 pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: &Config, lines: &Ready) -> Value {
     let mut c: Map<String, Value> = profile.as_object().cloned().unwrap_or_default();
 
+    let tight;
+    let s = if s.protect.vpn_only {
+        tight = without_direct(s);
+        &tight
+    } else {
+        s
+    };
     let spread;
     let s = if lines.is_empty() {
         s
@@ -290,24 +341,33 @@ pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: 
         &spread
     };
     let (proxies, mut groups) = proxies_and_groups(s, lines);
-    let ways: Vec<String> = s.targets().into_iter().filter(|t| t != "REJECT").collect();
+    let ways: Vec<String> = s.targets().into_iter().filter(|t| t != "REJECT" && (t != "DIRECT" || !s.protect.vpn_only)).collect();
     groups.push(json!({"name": SPEED_TEST, "type": "select", "hidden": true, "proxies": ways}));
     c.insert("proxies".into(), json!(proxies));
     c.insert("proxy-groups".into(), json!(groups));
     c.insert("rule-providers".into(), rule_providers(s));
 
-    // First match wins: the system, blocked devices, your rules, the other devices, everything else.
+    // First match wins: the home network, blocked devices, protection, the system, your rules, the other devices, everything else.
     let mut rules: Vec<String> = system_rules(s, hosts, cfg).into_iter().map(|(_, rule)| rule).collect();
-    // After the first rule, so the home network itself always works.
-    rules.splice(1..1, protection(s, cfg));
     let devices = |blocked: bool| {
         let chosen = s.devices.iter().filter(move |(_, d)| d.target != DEFAULT && (d.target == "REJECT") == blocked);
         chosen.map(|(ip, d)| format!("SRC-IP-CIDR,{ip}/32,{}", d.target))
     };
-    rules.extend(devices(true));
-    rules.extend(s.rules.iter().filter(|r| r.enabled).map(rule));
+    // After the first rule, so the home network itself always works.
+    rules.splice(1..1, devices(true).chain(protection(s, cfg)));
+    let mut own_rules = vec![];
+    for (ip, _) in s.devices.iter().filter(|(_, d)| d.sites_only) {
+        own_rules.extend(s.rules.iter().filter(|r| r.enabled && r.from == *ip).map(rule));
+        own_rules.push(format!("SRC-IP-CIDR,{ip}/32,REJECT"));
+    }
+    rules.extend(own_rules);
+    rules.extend(s.rules.iter().filter(|r| r.enabled && !s.devices.get(&r.from).is_some_and(|d| d.sites_only)).map(rule));
     rules.extend(devices(false));
     rules.push(format!("MATCH,{}", s.default_target));
+    if s.protect.vpn_only {
+        // Clash skips a way out that can't carry UDP, and sends what no rule took direct.
+        rules.push("MATCH,REJECT".into());
+    }
     c.insert("rules".into(), json!(rules));
     c.extend(system(s, hosts, cfg).as_object().cloned().unwrap_or_default());
     Value::Object(c)
@@ -364,7 +424,7 @@ mod tests {
         let mut s = State::import(&p, &c);
         s.devices.insert("192.168.8.150".into(), Device { name: "pc".into(), ..Device::default() });
         s.devices.insert("192.168.8.151".into(), Device::default());
-        s.protect = crate::state::Protect { named_only: true, dns: true, ports: true };
+        s.protect = crate::state::Protect { named_only: true, dns: true, ports: true, ..Default::default() };
         let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
         let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert_eq!(rules[0], "IP-CIDR,192.168.8.0/24,DIRECT,no-resolve");
@@ -375,6 +435,72 @@ mod tests {
         assert_eq!(rules[2], "AND,((SRC-IP-CIDR,192.168.8.0/24),(DST-PORT,853)),REJECT");
         assert!(rules.contains(&"DST-PORT,445,REJECT") && rules.last() == Some(&"MATCH,VPN"));
         assert!(rules.iter().all(|r| r.matches('(').count() == r.matches(')').count()));
+    }
+
+    #[test]
+    fn a_blocked_device_reaches_nothing_but_home() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.devices.insert("192.168.8.150".into(), Device { target: "REJECT".into(), ..Device::default() });
+        s.protect.vpns = true;
+        let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
+        assert_eq!(out["rules"][1], "SRC-IP-CIDR,192.168.8.150/32,REJECT");
+        assert_eq!(out["rules"][2], "AND,((SRC-IP-CIDR,192.168.8.0/24),(GEOSITE,category-vpnservices)),REJECT");
+    }
+
+    #[test]
+    fn the_kill_switch_leaves_no_way_around_the_vpn() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.groups[0].members.push("DIRECT".into());
+        s.groups.push(named("Free", "select", &["DIRECT"]));
+        s.devices.insert("192.168.8.150".into(), Device { target: "DIRECT".into(), ..Device::default() });
+        s.default_target = "DIRECT".into();
+        s.protect.vpn_only = true;
+        s.validate(&c).unwrap();
+        let line = vec![("Second".to_string(), "eth1".to_string())];
+        for lines in [vec![], line] {
+            let out = build(&p, &s, &BTreeMap::new(), &c, &lines);
+            let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+            // Only home itself and the VPN servers.
+            let direct: Vec<_> = rules.iter().filter(|r| r.contains(",DIRECT")).copied().collect();
+            assert_eq!(direct.len(), 3, "{direct:?}");
+            assert_eq!(rules[rules.len() - 2..], ["MATCH,VPN", "MATCH,REJECT"]);
+            assert!(rules.contains(&"DST-PORT,123,VPN") && rules.contains(&"SRC-IP-CIDR,192.168.8.150/32,VPN"));
+            let of = |name: &str| out["proxy-groups"].as_array().unwrap().iter().find(|g| g["name"] == name).unwrap()["proxies"].clone();
+            assert_eq!((of("VPN"), of("Free")), (json!(["A", "B"]), json!(["REJECT"])));
+        }
+        s.protect.vpn_only = false;
+        assert_eq!(build(&p, &s, &BTreeMap::new(), &c, &vec![])["proxy-groups"][1]["proxies"], json!(["DIRECT"]));
+    }
+
+    #[test]
+    fn a_device_with_only_its_own_sites() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.devices.insert("192.168.8.150".into(), Device { target: DEFAULT.into(), sites_only: true, ..Device::default() });
+        let own = Rule {
+            kind: "DOMAIN-SUFFIX".into(),
+            value: "school.lk".into(),
+            from: "192.168.8.150".into(),
+            target: "VPN".into(),
+            enabled: true,
+            note: String::new(),
+        };
+        s.rules.push(own);
+        s.validate(&c).unwrap();
+        let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
+        let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        assert_eq!(
+            rules[rules.len() - 5..],
+            [
+                "AND,((SRC-IP-CIDR,192.168.8.150/32),(DOMAIN-SUFFIX,school.lk)),VPN",
+                "SRC-IP-CIDR,192.168.8.150/32,REJECT",
+                "DST-PORT,123,DIRECT",
+                "DOMAIN-SUFFIX,docker.io,B",
+                "MATCH,VPN"
+            ]
+        );
     }
 
     fn named(name: &str, kind: &str, members: &[&str]) -> Group {

@@ -7,6 +7,50 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { queries, useAction } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 
+function History({
+  title,
+  text,
+  ids,
+  busy,
+  onRestore,
+}: {
+  title: string
+  text: string
+  ids: number[]
+  busy: boolean
+  onRestore: (id: number) => void
+}) {
+  return (
+    <Panel title={title} flush>
+      <p className="px-6 pb-4 text-[13px] text-muted-foreground">{text}</p>
+      {ids.length === 0 ? (
+        <Blank>None yet</Blank>
+      ) : (
+        <ul className="divide-y border-t">
+          {ids.map((id) => (
+            <li
+              key={id}
+              className="flex h-12 items-center justify-between gap-4 px-6 text-sm"
+            >
+              <time className="tabular-nums">
+                {new Date(id).toLocaleString()}
+              </time>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => onRestore(id)}
+              >
+                Restore
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
 function Backups() {
   const query = useQuery(queries.backups)
   const file = useRef<HTMLInputElement>(null)
@@ -22,6 +66,16 @@ function Backups() {
       })
     )
       mutate({ path: `/backups/${id}`, done: "Restored" })
+  }
+  const restorePihole = async (id: number) => {
+    if (
+      await confirm({
+        title: `Go back to ${new Date(id).toLocaleString()}?`,
+        body: "Replaces all lists, domains, groups and settings in Pi-hole.",
+        action: "Restore",
+      })
+    )
+      mutate({ path: `/backups/pihole/${id}`, done: "Restored" })
   }
   const upload = async (picked: File) => {
     if (
@@ -43,7 +97,7 @@ function Backups() {
   return (
     <>
       <Panel
-        title="Teleporter"
+        title="Pi-hole backup file"
         actions={
           <>
             <a
@@ -75,36 +129,26 @@ function Backups() {
           </>
         }
       />
-      <Panel title="Dashboard history" flush>
-        <Load query={query}>
-          {(ids) =>
-            ids.length === 0 ? (
-              <Blank>No changes yet</Blank>
-            ) : (
-              <ul className="divide-y">
-                {ids.map((id) => (
-                  <li
-                    key={id}
-                    className="flex h-12 items-center justify-between gap-4 px-6 text-sm"
-                  >
-                    <time className="tabular-nums">
-                      {new Date(id).toLocaleString()}
-                    </time>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => restore(id)}
-                    >
-                      Restore
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </Load>
-      </Panel>
+      <Load query={query}>
+        {(all) => (
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <History
+              title="Dashboard"
+              text="Saved before every change, the last 30 are kept."
+              ids={all.dashboard}
+              busy={isPending}
+              onRestore={(id) => void restore(id)}
+            />
+            <History
+              title="Pi-hole"
+              text="Saved once a day, the last 7 are kept."
+              ids={all.pihole}
+              busy={isPending}
+              onRestore={(id) => void restorePihole(id)}
+            />
+          </div>
+        )}
+      </Load>
     </>
   )
 }

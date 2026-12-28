@@ -43,8 +43,10 @@ const PAGES = [
   ["/pihole/tools", "DNS tools"],
   ["/pihole/settings", "Pi-hole settings"],
   ["/settings", "Passwords"],
+  ["/settings/sign-in", "Two-step sign-in and browsers"],
   ["/settings/containers", "Containers"],
   ["/settings/remote", "Remote access"],
+  ["/settings/updates", "Updates"],
   ["/settings/backups", "Backups"],
 ] as const
 

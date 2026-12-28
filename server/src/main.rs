@@ -6,15 +6,19 @@ mod builder;
 mod clash;
 mod docker;
 mod engine;
+mod exit;
 mod http;
 mod lines;
 mod links;
 mod monitor;
 mod newline;
 mod pihole;
+mod pihole_backups;
+mod second;
 mod state;
 mod status;
 mod tunnel;
+mod updates;
 mod usage;
 
 use std::{
@@ -156,7 +160,14 @@ const SERVER: Options =
 
 fn main() {
     // The image has no shell or curl, so the binary doubles as its own health check.
-    let result = if std::env::args().nth(1).as_deref() == Some("health") { health() } else { run() };
+    let result = match std::env::args().nth(1).as_deref() {
+        Some("health") => health(),
+        Some("version") => {
+            println!("{}", updates::VERSION);
+            Ok(())
+        }
+        _ => run(),
+    };
     if let Err(e) = result {
         eprintln!("[dashboard] fatal: {e}");
         std::process::exit(1);
@@ -207,6 +218,12 @@ fn run() -> Result<(), String> {
             let a = app.clone();
             spawn(async move { a.monitor.run(&a).await });
             let a = app.clone();
+            spawn(async move { a.exit.run(&a).await });
+            let a = app.clone();
+            spawn(async move { a.updates.run(&a).await });
+            let a = app.clone();
+            spawn(async move { pihole_backups::run(&a).await });
+            let a = app.clone();
             spawn(async move {
                 loop {
                     a.monitor.about.refresh(&a).await;
@@ -217,7 +234,7 @@ fn run() -> Result<(), String> {
             let a = app.clone();
             let server = serve(listener, SERVER, move |request| api::handle(a.clone(), request));
             race(server, race(shutdown.requested(), app.restart.notified())).await;
-            app.monitor.save(app.state().history_days.into());
+            app.monitor.save(&app.state());
             app.pihole.logout().await;
             Ok(())
         })

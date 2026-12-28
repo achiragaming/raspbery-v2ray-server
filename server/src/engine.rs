@@ -320,7 +320,7 @@ pub fn start(app: &App) {
 }
 
 /// Where a folder of this container is on the machine.
-async fn outside(docker: &Docker, inside: &std::path::Path) -> Result<String, String> {
+pub async fn outside(docker: &Docker, inside: &std::path::Path) -> Result<String, String> {
     let me = docker.find("gateway-dashboard").await?.ok_or("The dashboard's own container isn't called gateway-dashboard")?;
     let mounts = me["Mounts"].as_array().cloned().unwrap_or_default();
     let mount = mounts.iter().find(|m| m["Destination"].as_str().is_some_and(|d| inside == std::path::Path::new(d)));

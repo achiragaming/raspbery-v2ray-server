@@ -16,7 +16,7 @@ me=$(readlink -f "$0")
 cd /
 
 if [[ "${1:-}" == remove ]]; then
-  docker rm -f gateway-dashboard gateway-tunnel clash pihole &>/dev/null || true
+  docker rm -f gateway-dashboard gateway-dashboard-old gateway-tunnel clash pihole &>/dev/null || true
   docker network ls -q --filter name=^gateway-line- | xargs -r docker network rm >/dev/null || true
   docker network rm clash_net pihole_net &>/dev/null || true
   docker rmi $IMAGE &>/dev/null || true
@@ -173,18 +173,30 @@ before=$(docker image inspect -f '{{.Id}}' $IMAGE 2>/dev/null || true)
 docker load -q -i "$here/image.tar" >/dev/null
 [[ $fresh == no || ! -f "$here/more.tar" ]] || docker load -q -i "$here/more.tar" >/dev/null
 cp "$here/seccomp.json" "$DIR/seccomp.json"
-docker rm -f gateway-dashboard &>/dev/null || true
+# The old one waits until the new one works.
+docker rm -f gateway-dashboard-old &>/dev/null || true
+if docker rename gateway-dashboard gateway-dashboard-old 2>/dev/null; then docker stop gateway-dashboard-old >/dev/null; fi
 ports=(-p "$DASHBOARD_PORT:8088"); url=$WEB_IP:$DASHBOARD_PORT
 if [[ -z "$(ss -Hltn 'sport = :80')" ]]; then ports+=(-p 80:8088); url=$WEB_IP; fi
 # Docker's socket gives control over the machine. The dashboard limits itself to its own containers.
 docker run -d --name gateway-dashboard --restart unless-stopped --env-file "$DIR/.env" "${ports[@]}" \
   -v /var/run/docker.sock:/var/run/docker.sock -v "$DIR/data:/data" -v "$DIR/clash:/clash" -v "$DIR/profiles:/profiles:ro" \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true --security-opt seccomp="$DIR/seccomp.json" \
-  --log-opt max-size=5m --log-opt max-file=2 $IMAGE >/dev/null
-[[ -z "$before" || "$before" == "$(docker image inspect -f '{{.Id}}' $IMAGE)" ]] || docker rmi "$before" &>/dev/null || true
+  --log-opt max-size=5m --log-opt max-file=2 $IMAGE >/dev/null || true
 
-for _ in $(seq 20); do docker logs gateway-dashboard 2>&1 | grep -q listening && break; sleep 0.5; done
-docker logs gateway-dashboard 2>&1 | grep -q listening || { docker logs gateway-dashboard; stop "The dashboard didn't start"; }
+works() { docker exec gateway-dashboard /gateway-dashboard health &>/dev/null; }
+for _ in $(seq 40); do works && break; sleep 0.5; done
+if ! works; then
+  docker logs --tail 40 gateway-dashboard || true
+  docker inspect gateway-dashboard-old &>/dev/null || stop "The dashboard didn't start"
+  docker rm -f gateway-dashboard &>/dev/null || true
+  docker rename gateway-dashboard-old gateway-dashboard
+  [[ -z "$before" ]] || docker tag "$before" $IMAGE
+  docker start gateway-dashboard >/dev/null
+  stop "The new dashboard didn't start, so the old one is back"
+fi
+docker rm -f gateway-dashboard-old &>/dev/null || true
+[[ -z "$before" || "$before" == "$(docker image inspect -f '{{.Id}}' $IMAGE)" ]] || docker rmi "$before" &>/dev/null || true
 echo
 say "Dashboard      http://$url"
 code=$(docker logs gateway-dashboard 2>&1 | sed -n 's/.*SETUP CODE: \([0-9A-F]*\).*/\1/p' | tail -1)

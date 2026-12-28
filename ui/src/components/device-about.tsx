@@ -14,11 +14,10 @@ import {
   type Icon,
 } from "@/components/icons"
 import { PauseMenu } from "@/components/pause-menu"
-import { Dot, Load, Panel, surface } from "@/components/panel"
+import { Dot, surface } from "@/components/panel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { queries, useAction, type Device, type DeviceKind } from "@/lib/api"
-import { useQuery } from "@/lib/query"
+import { useAction, type Device, type DeviceKind } from "@/lib/api"
 import { ago, bytes, day, hour, isPast } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -48,6 +47,7 @@ export const isNew = (d: Device) =>
 export function heldBy(d: Device) {
   const by: string[] = []
   if (d.target === "REJECT") by.push("Blocked by Clash")
+  if (d.sites_only) by.push("Only its own websites")
   if (d.paused_until) by.push(`Paused by Clash until ${hour(d.paused_until)}`)
   if (d.dns_paused_until)
     by.push(`DNS paused by Pi-hole until ${hour(d.dns_paused_until)}`)
@@ -92,7 +92,7 @@ export function useDevice() {
     block: async (d: Device) => {
       if (
         await confirm({
-          title: `Block ${nameOf(d)}?`,
+          title: `Block the internet on ${nameOf(d)}?`,
           body: "It gets no internet until you unblock it. To keep someone out for good, change your Wi-Fi password.",
           action: "Block",
         })
@@ -140,7 +140,13 @@ export function RenameDevice({
   )
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+export function Fact({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
   return (
     <div className="grid gap-0.5 px-6 py-4">
       <dt className="text-[13px] text-muted-foreground">{label}</dt>
@@ -215,7 +221,7 @@ export function DeviceAbout({
               onClick={() => (blocked ? unblock(d) : void block(d))}
             >
               {!blocked && <BlockIcon />}
-              {blocked ? "Unblock" : "Block"}
+              {blocked ? "Unblock internet" : "Block internet"}
             </Button>
           )}
         </div>
@@ -250,74 +256,5 @@ export function DeviceAbout({
         onClose={() => setRenaming(false)}
       />
     </section>
-  )
-}
-
-/** What people most often want to keep off a device, with the list that knows its addresses. */
-const APPS: [name: string, list: string][] = [
-  ["YouTube", "youtube"],
-  ["TikTok", "tiktok"],
-  ["Facebook", "facebook"],
-  ["Instagram", "instagram"],
-  ["WhatsApp", "whatsapp"],
-  ["Snapchat", "snap"],
-  ["Telegram", "telegram"],
-  ["Discord", "discord"],
-  ["Netflix", "netflix"],
-  ["Spotify", "spotify"],
-  ["Steam", "steam"],
-  ["Roblox", "roblox"],
-  ["X", "twitter"],
-  ["Reddit", "reddit"],
-  ["Adult sites", "category-porn"],
-]
-
-/** One tap keeps an app off this device only. */
-export function BlockApps({ device: d }: { device: Device }) {
-  const query = useQuery(queries.routing)
-  const { mutate, isPending } = useAction()
-  return (
-    <Panel title="Block on this device">
-      <Load query={query}>
-        {({ rules }) => (
-          <div className="flex flex-wrap gap-2">
-            {APPS.map(([name, list]) => {
-              const same = (r: (typeof rules)[number]) =>
-                r.kind === "GEOSITE" && r.value === list && r.from === d.ip
-              const on = rules.some((r) => same(r) && r.target === "REJECT")
-              const others = rules.filter((r) => !same(r))
-              const rule = {
-                kind: "GEOSITE",
-                value: list,
-                from: d.ip,
-                target: "REJECT",
-                enabled: true,
-                note: "",
-              }
-              return (
-                <Button
-                  key={list}
-                  size="sm"
-                  variant={on ? "destructive" : "outline"}
-                  aria-pressed={on}
-                  disabled={isPending}
-                  onClick={() =>
-                    mutate({
-                      path: "/rules",
-                      method: "PUT",
-                      body: on ? others : [rule, ...others],
-                      done: `${name} is ${on ? "allowed" : "blocked"} on ${nameOf(d)}`,
-                    })
-                  }
-                >
-                  {on && <BlockIcon />}
-                  {name}
-                </Button>
-              )
-            })}
-          </div>
-        )}
-      </Load>
-    </Panel>
   )
 }

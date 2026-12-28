@@ -28,7 +28,10 @@
       ],
       "culprit": null
     },
-    "clash": { "up": true, "version": "v1.19.36" },
+    "clash": {
+      "up": true,
+      "version": "v1.19.36"
+    },
     "active": "Singapore",
     "default": "VPN",
     "nodes": [
@@ -112,7 +115,10 @@
           "BLOB": 0
         }
       },
-      "blocking": { "blocking": "enabled", "timer": null }
+      "blocking": {
+        "blocking": "enabled",
+        "timer": null
+      }
     },
     "containers": [
       {
@@ -155,10 +161,35 @@
         "ok": null,
         "text": "Internet was slow for 14 minutes: Nora's phone was uploading to Google backup"
       },
-      { "time": 0, "ok": true, "text": "Tokyo is back up" },
-      { "time": 0, "ok": false, "text": "Tokyo is down" }
+      {
+        "time": 0,
+        "ok": true,
+        "text": "Tokyo is back up"
+      },
+      {
+        "time": 0,
+        "ok": false,
+        "text": "Tokyo is down"
+      }
     ],
-    "problems": { "hour": 0, "recent": [] }
+    "problems": {
+      "hour": 0,
+      "recent": []
+    },
+    "exit": {
+      "seen": {
+        "address": "203.0.113.7",
+        "country": "SG",
+        "city": "Singapore",
+        "provider": "Example Hosting"
+      },
+      "home": {
+        "address": "198.51.100.4",
+        "country": "LK",
+        "city": "",
+        "provider": ""
+      }
+    }
   },
   "traffic": [
     [1798423207298, 2405309, 1040000],
@@ -335,11 +366,36 @@
     "yaml": "mixed-port: 7890\nsocks-port: 7891\nredir-port: 7892\ntproxy-port: 7893\nallow-lan: true\nbind-address: '*'\nmode: rule\nlog-level: info\nipv6: false\nfind-process-mode: strict\ntcp-concurrent: true\nprofile:\n  store-selected: true\n  store-fake-ip: true\ngeodata-mode: false\nproxy-groups:\n- name: VPN\n  type: fallback\n  proxies:\n  - Singapore\n  - Tokyo\n  url: https://cp.cloudflare.com/generate_204"
   },
   "proxies": {
-    "VPN": { "alive": true, "delay": null, "now": "Singapore", "pinned": null },
-    "Tokyo": { "alive": true, "delay": 351, "now": null, "pinned": null },
-    "Singapore": { "alive": true, "delay": 342, "now": null, "pinned": null },
-    "DIRECT": { "alive": true, "delay": null, "now": null, "pinned": null },
-    "REJECT": { "alive": true, "delay": null, "now": null, "pinned": null }
+    "VPN": {
+      "alive": true,
+      "delay": null,
+      "now": "Singapore",
+      "pinned": null
+    },
+    "Tokyo": {
+      "alive": true,
+      "delay": 351,
+      "now": null,
+      "pinned": null
+    },
+    "Singapore": {
+      "alive": true,
+      "delay": 342,
+      "now": null,
+      "pinned": null
+    },
+    "DIRECT": {
+      "alive": true,
+      "delay": null,
+      "now": null,
+      "pinned": null
+    },
+    "REJECT": {
+      "alive": true,
+      "delay": null,
+      "now": null,
+      "pinned": null
+    }
   },
   "rule-sets": {},
   "connections": {
@@ -626,34 +682,139 @@
     "schedules": [],
     "error": null,
     "ask_first": false,
-    "protect": { "named_only": false, "dns": false, "ports": false }
+    "protect": {
+      "named_only": false,
+      "dns": false,
+      "ports": false,
+      "vpn_only": false,
+      "vpns": false,
+      "torrents": false,
+      "rebind": false,
+      "forget": false
+    }
   },
   "usage": {
     "points": [
-      { "t": 1798416000, "down": 38263625, "up": 4865984 },
-      { "t": 1798419600, "down": 46461810, "up": 4601603 },
-      { "t": 1798423200, "down": 138509030, "up": 44564234 },
-      { "t": 1798426800, "down": 0, "up": 0 },
-      { "t": 1798430400, "down": 0, "up": 0 },
-      { "t": 1798434000, "down": 0, "up": 0 },
-      { "t": 1798437600, "down": 0, "up": 0 },
-      { "t": 1798441200, "down": 0, "up": 0 },
-      { "t": 1798444800, "down": 0, "up": 0 },
-      { "t": 1798448400, "down": 0, "up": 0 },
-      { "t": 1798452000, "down": 0, "up": 0 },
-      { "t": 1798455600, "down": 0, "up": 0 },
-      { "t": 1798459200, "down": 0, "up": 0 },
-      { "t": 1798462800, "down": 0, "up": 0 },
-      { "t": 1798466400, "down": 0, "up": 0 },
-      { "t": 1798470000, "down": 0, "up": 0 },
-      { "t": 1798473600, "down": 0, "up": 0 },
-      { "t": 1798477200, "down": 0, "up": 0 },
-      { "t": 1798480800, "down": 0, "up": 0 },
-      { "t": 1798484400, "down": 0, "up": 0 },
-      { "t": 1798488000, "down": 0, "up": 0 },
-      { "t": 1798491600, "down": 0, "up": 0 },
-      { "t": 1798495200, "down": 0, "up": 0 },
-      { "t": 1798498800, "down": 0, "up": 0 }
+      {
+        "t": 1798416000,
+        "down": 38263625,
+        "up": 4865984
+      },
+      {
+        "t": 1798419600,
+        "down": 46461810,
+        "up": 4601603
+      },
+      {
+        "t": 1798423200,
+        "down": 138509030,
+        "up": 44564234
+      },
+      {
+        "t": 1798426800,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798430400,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798434000,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798437600,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798441200,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798444800,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798448400,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798452000,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798455600,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798459200,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798462800,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798466400,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798470000,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798473600,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798477200,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798480800,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798484400,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798488000,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798491600,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798495200,
+        "down": 0,
+        "up": 0
+      },
+      {
+        "t": 1798498800,
+        "down": 0,
+        "up": 0
+      }
     ],
     "total": [223234465, 54031821],
     "devices": [
@@ -681,39 +842,135 @@
         "up": 1208391,
         "ip": "10.0.0.153"
       },
-      { "name": "", "down": 234, "up": 234, "ip": "" }
+      {
+        "name": "",
+        "down": 234,
+        "up": 234,
+        "ip": ""
+      }
     ],
     "nodes": [
-      { "name": "Singapore", "down": 206289378, "up": 52138303 },
-      { "name": "Tokyo", "down": 10167052, "up": 1136110 },
-      { "name": "DIRECT", "down": 6778034, "up": 757406 }
+      {
+        "name": "Singapore",
+        "down": 206289378,
+        "up": 52138303
+      },
+      {
+        "name": "Tokyo",
+        "down": 10167052,
+        "up": 1136110
+      },
+      {
+        "name": "DIRECT",
+        "down": 6778034,
+        "up": 757406
+      }
     ],
     "lines": [
-      { "name": "Main", "down": 206289377, "up": 52138302 },
-      { "name": "Second", "down": 16945087, "up": 1893517 }
+      {
+        "name": "Main",
+        "down": 206289377,
+        "up": 52138302
+      },
+      {
+        "name": "Second",
+        "down": 16945087,
+        "up": 1893517
+      }
     ],
     "sites": [
-      { "name": "steamcontent.com", "down": 93374503, "up": 0 },
-      { "name": "googlevideo.com", "down": 45134293, "up": 0 },
-      { "name": "googleapis.com", "down": 0, "up": 44564000 },
-      { "name": "youtube.com", "down": 14664017, "up": 1638619 },
-      { "name": "netflix.com", "down": 13034680, "up": 1456549 },
-      { "name": "icloud.com", "down": 11405345, "up": 1274481 },
-      { "name": "tiktok.com", "down": 9776010, "up": 1092411 },
-      { "name": "steampowered.com", "down": 8146674, "up": 910342 },
-      { "name": "instagram.com", "down": 6517339, "up": 728274 },
-      { "name": "docker.io", "down": 4888003, "up": 546204 },
-      { "name": "github.com", "down": 4888003, "up": 546204 },
-      { "name": "apple.com", "down": 3258669, "up": 364136 },
-      { "name": "spotify.com", "down": 3258669, "up": 364136 },
-      { "name": "whatsapp.net", "down": 3258669, "up": 364136 },
-      { "name": "cloudflare.com", "down": 1629333, "up": 182067 },
-      { "name": "1.1.1.1", "down": 117, "up": 117 },
-      { "name": "8.8.8.8", "down": 117, "up": 117 }
+      {
+        "name": "steamcontent.com",
+        "down": 93374503,
+        "up": 0
+      },
+      {
+        "name": "googlevideo.com",
+        "down": 45134293,
+        "up": 0
+      },
+      {
+        "name": "googleapis.com",
+        "down": 0,
+        "up": 44564000
+      },
+      {
+        "name": "youtube.com",
+        "down": 14664017,
+        "up": 1638619
+      },
+      {
+        "name": "netflix.com",
+        "down": 13034680,
+        "up": 1456549
+      },
+      {
+        "name": "icloud.com",
+        "down": 11405345,
+        "up": 1274481
+      },
+      {
+        "name": "tiktok.com",
+        "down": 9776010,
+        "up": 1092411
+      },
+      {
+        "name": "steampowered.com",
+        "down": 8146674,
+        "up": 910342
+      },
+      {
+        "name": "instagram.com",
+        "down": 6517339,
+        "up": 728274
+      },
+      {
+        "name": "docker.io",
+        "down": 4888003,
+        "up": 546204
+      },
+      {
+        "name": "github.com",
+        "down": 4888003,
+        "up": 546204
+      },
+      {
+        "name": "apple.com",
+        "down": 3258669,
+        "up": 364136
+      },
+      {
+        "name": "spotify.com",
+        "down": 3258669,
+        "up": 364136
+      },
+      {
+        "name": "whatsapp.net",
+        "down": 3258669,
+        "up": 364136
+      },
+      {
+        "name": "cloudflare.com",
+        "down": 1629333,
+        "up": 182067
+      },
+      {
+        "name": "1.1.1.1",
+        "down": 117,
+        "up": 117
+      },
+      {
+        "name": "8.8.8.8",
+        "down": 117,
+        "up": 117
+      }
     ],
     "plan_used": 190730801209,
     "plan_since": 0,
-    "plan": { "gb": 600, "day": 1 },
+    "plan": {
+      "gb": 600,
+      "day": 1
+    },
     "history_days": 30
   },
   "live": {
@@ -794,64 +1051,260 @@
     "last": 0,
     "unique": 22,
     "points": [
-      { "timestamp": 1798338600, "total": 0, "blocked": 0 },
-      { "timestamp": 1798340400, "total": 0, "blocked": 0 },
-      { "timestamp": 1798342200, "total": 0, "blocked": 0 },
-      { "timestamp": 1798344000, "total": 0, "blocked": 0 },
-      { "timestamp": 1798345800, "total": 0, "blocked": 0 },
-      { "timestamp": 1798347600, "total": 0, "blocked": 0 },
-      { "timestamp": 1798349400, "total": 0, "blocked": 0 },
-      { "timestamp": 1798351200, "total": 0, "blocked": 0 },
-      { "timestamp": 1798353000, "total": 0, "blocked": 0 },
-      { "timestamp": 1798354800, "total": 0, "blocked": 0 },
-      { "timestamp": 1798356600, "total": 0, "blocked": 0 },
-      { "timestamp": 1798358400, "total": 0, "blocked": 0 },
-      { "timestamp": 1798360200, "total": 0, "blocked": 0 },
-      { "timestamp": 1798362000, "total": 0, "blocked": 0 },
-      { "timestamp": 1798363800, "total": 0, "blocked": 0 },
-      { "timestamp": 1798365600, "total": 0, "blocked": 0 },
-      { "timestamp": 1798367400, "total": 0, "blocked": 0 },
-      { "timestamp": 1798369200, "total": 0, "blocked": 0 },
-      { "timestamp": 1798371000, "total": 0, "blocked": 0 },
-      { "timestamp": 1798372800, "total": 0, "blocked": 0 },
-      { "timestamp": 1798374600, "total": 0, "blocked": 0 },
-      { "timestamp": 1798376400, "total": 0, "blocked": 0 },
-      { "timestamp": 1798378200, "total": 0, "blocked": 0 },
-      { "timestamp": 1798380000, "total": 0, "blocked": 0 }
+      {
+        "timestamp": 1798338600,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798340400,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798342200,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798344000,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798345800,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798347600,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798349400,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798351200,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798353000,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798354800,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798356600,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798358400,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798360200,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798362000,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798363800,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798365600,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798367400,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798369200,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798371000,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798372800,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798374600,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798376400,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798378200,
+        "total": 0,
+        "blocked": 0
+      },
+      {
+        "timestamp": 1798380000,
+        "total": 0,
+        "blocked": 0
+      }
     ],
     "sites": [
-      { "name": "tiktok.com", "count": 654, "blocked": 79, "last": 0 },
-      { "name": "discord.com", "count": 381, "blocked": 0, "last": 0 },
-      { "name": "doubleclick.net", "count": 349, "blocked": 169, "last": 0 },
-      { "name": "instagram.com", "count": 349, "blocked": 0, "last": 0 },
-      { "name": "nflxvideo.net", "count": 340, "blocked": 0, "last": 0 },
-      { "name": "github.com", "count": 337, "blocked": 2, "last": 0 },
-      { "name": "whatsapp.net", "count": 336, "blocked": 0, "last": 0 },
-      { "name": "weather.com", "count": 324, "blocked": 0, "last": 0 },
-      { "name": "wikipedia.org", "count": 322, "blocked": 0, "last": 0 },
-      { "name": "spotify.com", "count": 318, "blocked": 0, "last": 0 },
+      {
+        "name": "tiktok.com",
+        "count": 654,
+        "blocked": 79,
+        "last": 0
+      },
+      {
+        "name": "discord.com",
+        "count": 381,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "doubleclick.net",
+        "count": 349,
+        "blocked": 169,
+        "last": 0
+      },
+      {
+        "name": "instagram.com",
+        "count": 349,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "nflxvideo.net",
+        "count": 340,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "github.com",
+        "count": 337,
+        "blocked": 2,
+        "last": 0
+      },
+      {
+        "name": "whatsapp.net",
+        "count": 336,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "weather.com",
+        "count": 324,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "wikipedia.org",
+        "count": 322,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "spotify.com",
+        "count": 318,
+        "blocked": 0,
+        "last": 0
+      },
       {
         "name": "googlesyndication.com",
         "count": 317,
         "blocked": 68,
         "last": 0
       },
-      { "name": "apple.com", "count": 309, "blocked": 0, "last": 0 },
+      {
+        "name": "apple.com",
+        "count": 309,
+        "blocked": 0,
+        "last": 0
+      },
       {
         "name": "google-analytics.com",
         "count": 309,
         "blocked": 162,
         "last": 0
       },
-      { "name": "facebook.com", "count": 309, "blocked": 0, "last": 0 },
-      { "name": "icloud.com", "count": 309, "blocked": 0, "last": 0 },
-      { "name": "app-measurement.com", "count": 303, "blocked": 83, "last": 0 },
-      { "name": "netflix.com", "count": 246, "blocked": 0, "last": 0 },
-      { "name": "googlevideo.com", "count": 143, "blocked": 0, "last": 0 },
-      { "name": "youtube.com", "count": 72, "blocked": 0, "last": 0 },
-      { "name": "example.com", "count": 18, "blocked": 0, "last": 0 },
-      { "name": "cloudflare.com", "count": 16, "blocked": 0, "last": 0 },
-      { "name": "example.org", "count": 2, "blocked": 2, "last": 0 }
+      {
+        "name": "facebook.com",
+        "count": 309,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "icloud.com",
+        "count": 309,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "app-measurement.com",
+        "count": 303,
+        "blocked": 83,
+        "last": 0
+      },
+      {
+        "name": "netflix.com",
+        "count": 246,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "googlevideo.com",
+        "count": 143,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "youtube.com",
+        "count": 72,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "example.com",
+        "count": 18,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "cloudflare.com",
+        "count": 16,
+        "blocked": 0,
+        "last": 0
+      },
+      {
+        "name": "example.org",
+        "count": 2,
+        "blocked": 2,
+        "last": 0
+      }
     ],
     "partial": false
   },
@@ -865,10 +1318,26 @@
     "config": "Home",
     "default": "VPN",
     "rules": [
-      { "what": "Local network", "value": "10.0.0.0/24", "target": "DIRECT" },
-      { "what": "VPN server", "value": "10.0.0.30/32", "target": "DIRECT" },
-      { "what": "DNS server", "value": "1.1.1.1/32", "target": "VPN" },
-      { "what": "DNS server", "value": "8.8.8.8/32", "target": "VPN" }
+      {
+        "what": "Local network",
+        "value": "10.0.0.0/24",
+        "target": "DIRECT"
+      },
+      {
+        "what": "VPN server",
+        "value": "10.0.0.30/32",
+        "target": "DIRECT"
+      },
+      {
+        "what": "DNS server",
+        "value": "1.1.1.1/32",
+        "target": "VPN"
+      },
+      {
+        "what": "DNS server",
+        "value": "8.8.8.8/32",
+        "target": "VPN"
+      }
     ]
   },
   "tunnel": {
@@ -881,7 +1350,11 @@
     "password": true
   },
   "addresses": {
-    "now": { "web": "", "pihole": "10.0.0.2", "clash": "10.0.0.6" },
+    "now": {
+      "web": "",
+      "pihole": "10.0.0.2",
+      "clash": "10.0.0.6"
+    },
     "machine": "",
     "subnet": "10.0.0.0/24",
     "router": "10.0.0.1",
@@ -924,11 +1397,19 @@
     "drift": {},
     "drift_error": null
   },
-  "backups": [
-    1798423100538, 1798423099690, 1798422663466, 1798422661906, 1798422661097,
-    1798422610601, 1798422513221, 1798422513133
-  ],
-  "lists-update": { "state": "" },
+  "backups": {
+    "dashboard": [
+      1798423100538, 1798423099690, 1798422663466, 1798422661906, 1798422661097,
+      1798422610601, 1798422513221, 1798422513133
+    ],
+    "pihole": [
+      1798423100538, 1798423099690, 1798422663466, 1798422661906, 1798422661097,
+      1798422610601, 1798422513221
+    ]
+  },
+  "lists-update": {
+    "state": ""
+  },
   "containers/clash/logs": {
     "text": "2026-01-01T00:00:00.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.0:5000 --> abc.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:01.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.1:5001 --> abcd.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:02.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.2:5002 --> abcde.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:03.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.3:5003 --> abcdef.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:04.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.4:5004 --> abcdefg.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:05.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.5:5005 --> abcdefgh.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:06.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.6:5006 --> abcdefghi.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:07.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.7:5007 --> abc.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:08.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.8:5008 --> abcd.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:09.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.9:5009 --> abcde.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:10.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.10:5010 --> abcdef.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:11.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.11:5011 --> abcdefg.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:12.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.12:5012 --> abcdefgh.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:13.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.13:5013 --> abcdefghi.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:14.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.14:5014 --> abc.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:15.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.15:5015 --> abcd.example.com:443 match Match using VPN[Node]\""
   },
@@ -1541,10 +2022,18 @@
         },
         "piholePTR": {
           "allowed": [
-            { "item": "NONE" },
-            { "item": "HOSTNAME" },
-            { "item": "HOSTNAMEFQDN" },
-            { "item": "PI.HOLE" }
+            {
+              "item": "NONE"
+            },
+            {
+              "item": "HOSTNAME"
+            },
+            {
+              "item": "HOSTNAMEFQDN"
+            },
+            {
+              "item": "PI.HOLE"
+            }
           ],
           "type": "enum (string)",
           "value": "PI.HOLE",
@@ -1666,10 +2155,18 @@
       "misc": {
         "privacylevel": {
           "allowed": [
-            { "item": 0 },
-            { "item": 1 },
-            { "item": 2 },
-            { "item": 3 }
+            {
+              "item": 0
+            },
+            {
+              "item": 1
+            },
+            {
+              "item": 2
+            },
+            {
+              "item": 3
+            }
           ],
           "type": "enum (unsigned integer)",
           "value": 0,
@@ -1735,12 +2232,26 @@
   "pihole/info/version": {
     "version": {
       "core": {
-        "local": { "version": "v6.7", "branch": "master", "hash": "f961c0b3" },
-        "remote": { "version": "v6.7", "hash": "f961c0b3" }
+        "local": {
+          "version": "v6.7",
+          "branch": "master",
+          "hash": "f961c0b3"
+        },
+        "remote": {
+          "version": "v6.7",
+          "hash": "f961c0b3"
+        }
       },
       "web": {
-        "local": { "version": "null", "branch": "null", "hash": "null" },
-        "remote": { "version": null, "hash": null }
+        "local": {
+          "version": "null",
+          "branch": "null",
+          "hash": "null"
+        },
+        "remote": {
+          "version": null,
+          "hash": null
+        }
       },
       "ftl": {
         "local": {
@@ -1749,9 +2260,15 @@
           "version": "v6.9.1",
           "date": "2026-12-20 15:16:40 +0000"
         },
-        "remote": { "version": "v6.9.1", "hash": "c7990ff1" }
+        "remote": {
+          "version": "v6.9.1",
+          "hash": "c7990ff1"
+        }
       },
-      "docker": { "local": "2026.12.0", "remote": "2026.12.0" }
+      "docker": {
+        "local": "2026.12.0",
+        "remote": "2026.12.0"
+      }
     }
   },
   "pihole/info/system": {
@@ -1776,9 +2293,15 @@
       "cpu": {
         "nprocs": 24,
         "%cpu": 13.74,
-        "load": { "raw": [2.02, 2.6, 2.45], "percent": [8.42, 10.83, 10.21] }
+        "load": {
+          "raw": [2.02, 2.6, 2.45],
+          "percent": [8.42, 10.83, 10.21]
+        }
       },
-      "ftl": { "%mem": 0.11, "%cpu": 0.01 }
+      "ftl": {
+        "%mem": 0.11,
+        "%cpu": 0.01
+      }
     }
   },
   "pihole/info/database": {
@@ -1789,8 +2312,15 @@
     "mtime": 1798422185,
     "ctime": 1798422185,
     "owner": {
-      "user": { "uid": 1000, "name": "pihole", "info": "" },
-      "group": { "gid": 1000, "name": "pihole" }
+      "user": {
+        "uid": 1000,
+        "name": "pihole",
+        "info": ""
+      },
+      "group": {
+        "gid": 1000,
+        "name": "pihole"
+      }
     },
     "queries": 18010,
     "earliest_timestamp": 1798336800,
@@ -1798,7 +2328,9 @@
     "earliest_timestamp_disk": 1798421974.49,
     "sqlite_version": "3.54.1"
   },
-  "pihole/info/messages": { "messages": [] },
+  "pihole/info/messages": {
+    "messages": []
+  },
   "pihole/config/dns": {
     "config": {
       "dns": {
@@ -1825,21 +2357,33 @@
         "port": 53,
         "localise": true,
         "revServers": [],
-        "domain": { "name": "lan", "local": true },
+        "domain": {
+          "name": "lan",
+          "local": true
+        },
         "cache": {
           "size": 10000,
           "optimizer": 3600,
           "upstreamBlockedTTL": 86400,
           "rrtype": "ANY"
         },
-        "blocking": { "active": true, "mode": "NULL", "edns": "TEXT" },
+        "blocking": {
+          "active": true,
+          "mode": "NULL",
+          "edns": "TEXT"
+        },
         "specialDomains": {
           "mozillaCanary": true,
           "iCloudPrivateRelay": true,
           "designatedResolver": true
         },
         "reply": {
-          "host": { "force4": false, "IPv4": "", "force6": false, "IPv6": "" },
+          "host": {
+            "force4": false,
+            "IPv4": "",
+            "force6": false,
+            "IPv6": ""
+          },
           "blocking": {
             "force4": false,
             "IPv4": "",
@@ -1847,7 +2391,10 @@
             "IPv6": ""
           }
         },
-        "rateLimit": { "count": 900, "interval": 60 }
+        "rateLimit": {
+          "count": 900,
+          "interval": 60
+        }
       }
     }
   },
@@ -1913,10 +2460,19 @@
         "dnssec": "UNKNOWN",
         "domain": "www.graph.facebook.com",
         "upstream": null,
-        "reply": { "type": "NXDOMAIN", "time": 0 },
-        "client": { "ip": "10.0.0.10", "name": null },
+        "reply": {
+          "type": "NXDOMAIN",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.10",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       },
       {
@@ -1927,10 +2483,19 @@
         "dnssec": "UNKNOWN",
         "domain": "wikipedia.org",
         "upstream": null,
-        "reply": { "type": "IP", "time": 0 },
-        "client": { "ip": "10.0.0.10", "name": null },
+        "reply": {
+          "type": "IP",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.10",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       },
       {
@@ -1941,10 +2506,19 @@
         "dnssec": "UNKNOWN",
         "domain": "cdn.whatsapp.net",
         "upstream": null,
-        "reply": { "type": "NODATA", "time": 0 },
-        "client": { "ip": "10.0.0.151", "name": null },
+        "reply": {
+          "type": "NODATA",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.151",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       },
       {
@@ -1955,10 +2529,19 @@
         "dnssec": "UNKNOWN",
         "domain": "api.netflix.com",
         "upstream": null,
-        "reply": { "type": "CNAME", "time": 0 },
-        "client": { "ip": "10.0.0.151", "name": null },
+        "reply": {
+          "type": "CNAME",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.151",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       },
       {
@@ -1969,10 +2552,19 @@
         "dnssec": "UNKNOWN",
         "domain": "cdn.github.com",
         "upstream": null,
-        "reply": { "type": "NODATA", "time": 0 },
-        "client": { "ip": "10.0.0.151", "name": null },
+        "reply": {
+          "type": "NODATA",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.151",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       },
       {
@@ -1983,10 +2575,19 @@
         "dnssec": "UNKNOWN",
         "domain": "api.weather.com",
         "upstream": null,
-        "reply": { "type": "CNAME", "time": 0 },
-        "client": { "ip": "10.0.0.10", "name": null },
+        "reply": {
+          "type": "CNAME",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.10",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       },
       {
@@ -1997,10 +2598,19 @@
         "dnssec": "UNKNOWN",
         "domain": "cdn.weather.com",
         "upstream": null,
-        "reply": { "type": "NXDOMAIN", "time": 0 },
-        "client": { "ip": "10.0.0.151", "name": null },
+        "reply": {
+          "type": "NXDOMAIN",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.151",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       },
       {
@@ -2011,10 +2621,19 @@
         "dnssec": "UNKNOWN",
         "domain": "www.wikipedia.org",
         "upstream": null,
-        "reply": { "type": "CNAME", "time": 0 },
-        "client": { "ip": "10.0.0.10", "name": null },
+        "reply": {
+          "type": "CNAME",
+          "time": 0
+        },
+        "client": {
+          "ip": "10.0.0.10",
+          "name": null
+        },
         "list_id": null,
-        "ede": { "code": -1, "text": null },
+        "ede": {
+          "code": -1,
+          "text": null
+        },
         "cname": null
       }
     ],
@@ -2293,34 +2912,93 @@
       }
     ],
     "clients": {
-      "10.0.0.10": { "name": null, "total": 6063 },
-      "10.0.0.151": { "name": null, "total": 5965 },
-      "10.0.0.152": { "name": null, "total": 5943 },
-      "127.0.0.1": { "name": "localhost", "total": 31 },
-      "10.0.0.2": { "name": "pi.hole", "total": 8 }
+      "10.0.0.10": {
+        "name": null,
+        "total": 6063
+      },
+      "10.0.0.151": {
+        "name": null,
+        "total": 5965
+      },
+      "10.0.0.152": {
+        "name": null,
+        "total": 5943
+      },
+      "127.0.0.1": {
+        "name": "localhost",
+        "total": 31
+      },
+      "10.0.0.2": {
+        "name": "pi.hole",
+        "total": 8
+      }
     }
   },
   "pihole/stats/top_clients": {
     "clients": [
-      { "name": "", "ip": "10.0.0.10", "count": 6063 },
-      { "name": "", "ip": "10.0.0.151", "count": 5965 },
-      { "name": "", "ip": "10.0.0.152", "count": 5943 },
-      { "name": "localhost", "ip": "127.0.0.1", "count": 31 },
-      { "name": "pi.hole", "ip": "10.0.0.2", "count": 8 }
+      {
+        "name": "",
+        "ip": "10.0.0.10",
+        "count": 6063
+      },
+      {
+        "name": "",
+        "ip": "10.0.0.151",
+        "count": 5965
+      },
+      {
+        "name": "",
+        "ip": "10.0.0.152",
+        "count": 5943
+      },
+      {
+        "name": "localhost",
+        "ip": "127.0.0.1",
+        "count": 31
+      },
+      {
+        "name": "pi.hole",
+        "ip": "10.0.0.2",
+        "count": 8
+      }
     ],
     "total_queries": 18010,
     "blocked_queries": 1718
   },
   "pihole/stats/top_domains": {
     "domains": [
-      { "domain": "www.spotify.com", "count": 275 },
-      { "domain": "api.discord.com", "count": 272 },
-      { "domain": "www.ads.tiktok.com", "count": 271 },
-      { "domain": "instagram.com", "count": 271 },
-      { "domain": "cdn.weather.com", "count": 269 },
-      { "domain": "cdn.discord.com", "count": 269 },
-      { "domain": "www.nflxvideo.net", "count": 266 },
-      { "domain": "discord.com", "count": 265 }
+      {
+        "domain": "www.spotify.com",
+        "count": 275
+      },
+      {
+        "domain": "api.discord.com",
+        "count": 272
+      },
+      {
+        "domain": "www.ads.tiktok.com",
+        "count": 271
+      },
+      {
+        "domain": "instagram.com",
+        "count": 271
+      },
+      {
+        "domain": "cdn.weather.com",
+        "count": 269
+      },
+      {
+        "domain": "cdn.discord.com",
+        "count": 269
+      },
+      {
+        "domain": "www.nflxvideo.net",
+        "count": 266
+      },
+      {
+        "domain": "discord.com",
+        "count": 265
+      }
     ],
     "total_queries": 18010,
     "blocked_queries": 1718
@@ -2390,9 +3068,51 @@
         "BLOB": 0
       }
     },
-    "clients": { "active": 5, "total": 5 },
-    "gravity": { "domains_being_blocked": 86049, "last_update": 0 }
+    "clients": {
+      "active": 5,
+      "total": 5
+    },
+    "gravity": {
+      "domains_being_blocked": 86049,
+      "last_update": 0
+    }
   },
-  "pihole/dns/blocking": { "blocking": "enabled", "timer": null },
-  "me": { "setup": false, "signed_in": true, "open": false, "installed": true }
+  "pihole/dns/blocking": {
+    "blocking": "enabled",
+    "timer": null
+  },
+  "me": {
+    "setup": false,
+    "signed_in": true,
+    "open": false,
+    "installed": true
+  },
+  "two-factor": {
+    "on": false,
+    "recovery": null,
+    "password": true
+  },
+  "sessions": [
+    {
+      "id": "0",
+      "this": true,
+      "browser": "Chrome on Windows",
+      "from": null,
+      "since": 1798423100,
+      "seen": 1798423100
+    }
+  ],
+  "updates": {
+    "version": "1.1.0",
+    "latest": {
+      "version": "1.1.0",
+      "notes": "",
+      "published": "2026-12-28T10:00:00Z"
+    },
+    "newer": false,
+    "looking": false,
+    "step": null,
+    "problem": null,
+    "card": "eth0"
+  }
 }

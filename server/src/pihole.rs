@@ -15,6 +15,10 @@ use std::{
 const LIMIT: Duration = Duration::from_secs(60);
 /// Pi-hole restarts its server after some changes, which takes a moment.
 const RESTART: Duration = Duration::from_secs(8);
+/// Answers from the internet that point at home are dropped. Plex relies on such names.
+const NO_REBIND: [&str; 2] = ["stop-dns-rebind", "rebind-domain-ok=/plex.direct/"];
+/// Pi-hole's own default.
+const HISTORY_DAYS: u64 = 91;
 const SILENT: &str = "Pi-hole isn't answering";
 pub const BAD_PASSWORD: &str = "Pi-hole rejected its password";
 
@@ -29,6 +33,19 @@ pub struct Pihole {
 pub fn refusal(answer: &Value) -> String {
     let hint = answer["error"]["hint"].as_str().map(|h| format!(" ({h})")).unwrap_or_default();
     format!("{}{hint}", answer["error"]["message"].as_str().unwrap_or("Pi-hole refused the request"))
+}
+
+/// Adds our reservations. One for the same address goes, since a device got new hardware there and Pi-hole takes only one.
+fn reserve(have: &[Value], pins: &[Value]) -> Vec<Value> {
+    let mut all = have.to_vec();
+    for pin in pins {
+        let (mac, ip) = pin.as_str().and_then(|p| p.split_once(',')).unwrap_or_default();
+        if !all.iter().any(|r| r.as_str().unwrap_or("").to_lowercase().contains(&mac.to_lowercase())) {
+            all.retain(|r| !r.as_str().unwrap_or("").split(',').any(|part| part.trim() == ip));
+            all.push(pin.clone());
+        }
+    }
+    all
 }
 
 impl Pihole {
@@ -156,15 +173,9 @@ impl Pihole {
                 };
                 // Reservations made in Pi-hole itself are kept: only add what's missing.
                 if k == "hosts" {
-                    let mut merged: Vec<Value> = cur.as_array().cloned().unwrap_or_default();
-                    let before = merged.len();
-                    for pin in want.as_array().unwrap() {
-                        let mac = pin.as_str().unwrap_or("").split(',').next().unwrap_or("").to_lowercase();
-                        if !merged.iter().any(|m| m.as_str().unwrap_or("").to_lowercase().contains(&mac)) {
-                            merged.push(pin.clone());
-                        }
-                    }
-                    if merged.len() != before {
+                    let have = cur.as_array().cloned().unwrap_or_default();
+                    let merged = reserve(&have, want.as_array().unwrap());
+                    if merged != have {
                         out[section][k] = json!(merged);
                     }
                 } else if !cur.is_null() && !same {
@@ -172,7 +183,30 @@ impl Pihole {
                 }
             }
         }
+        if s.protect.forget && have["config"]["database"]["maxDBdays"] != 1 {
+            out["database"]["maxDBdays"] = json!(1);
+        }
         Ok(out)
+    }
+
+    /// Take back what protection had set here, then bring Pi-hole in line with the new settings.
+    pub async fn follow(&self, old: &State, new: &State, cfg: &Config) -> Result<(), String> {
+        if old.protect.forget && !new.protect.forget {
+            let back = json!({"config": {"database": {"maxDBdays": HISTORY_DAYS}}});
+            self.call("PATCH", &["config"], &[], Some(back)).await?;
+        }
+        self.wire(new, cfg).await.map(|_| ())
+    }
+
+    /// Its own lines for dnsmasq with ours added or taken out, when that changes them.
+    pub async fn rebind_lines(&self, on: bool) -> Result<Option<Value>, String> {
+        let have = self.get(&["config", "misc", "dnsmasq_lines"]).await?;
+        let have = have["config"]["misc"]["dnsmasq_lines"].as_array().cloned().unwrap_or_default();
+        let mut lines: Vec<Value> = have.iter().filter(|l| !NO_REBIND.iter().any(|ours| l == ours)).cloned().collect();
+        if on {
+            lines.extend(NO_REBIND.map(Value::from));
+        }
+        Ok((lines != have).then(|| json!(lines)))
     }
 
     pub async fn wire(&self, s: &State, cfg: &Config) -> Result<bool, String> {
@@ -182,5 +216,19 @@ impl Pihole {
         }
         self.call("PATCH", &["config"], &[], Some(json!({"config": d}))).await?;
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_reservation_for_each_address() {
+        let list = |all: &[&str]| all.iter().map(|r| json!(r)).collect::<Vec<Value>>();
+        let have = list(&["AA:AA:AA:AA:AA:01,10.0.0.5", "aa:aa:aa:aa:aa:02,10.0.0.6,printer"]);
+        assert_eq!(reserve(&have, &list(&["aa:aa:aa:aa:aa:01,10.0.0.5"])), have);
+        let after = reserve(&have, &list(&["bb:bb:bb:bb:bb:09,10.0.0.6", "bb:bb:bb:bb:bb:08,10.0.0.60"]));
+        assert_eq!(after, list(&["AA:AA:AA:AA:AA:01,10.0.0.5", "bb:bb:bb:bb:bb:09,10.0.0.6", "bb:bb:bb:bb:bb:08,10.0.0.60"]));
     }
 }

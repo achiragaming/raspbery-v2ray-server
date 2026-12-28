@@ -15,6 +15,7 @@ mod session;
 mod settings;
 mod stream;
 mod tunnel;
+mod updates;
 mod usage;
 
 pub use device_dns::resume_due;
@@ -127,6 +128,14 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
         ("POST", ["logout"]) => session::logout(app, r, cookie),
         ("POST", ["password"]) => session::password(app, r, body(r)?, cookie).await,
 
+        ("GET", ["sessions"]) => session::sessions(app, r),
+        ("DELETE", ["sessions"]) => session::sign_out_others(app, r),
+        ("DELETE", ["sessions", id]) => session::sign_out(app, id),
+        ("GET", ["two-factor"]) => session::second(app),
+        ("POST", ["two-factor"]) => session::offer_second(app, body(r)?).await,
+        ("PUT", ["two-factor"]) => session::accept_second(app, body(r)?),
+        ("DELETE", ["two-factor"]) => session::drop_second(app, body(r)?).await,
+
         ("GET", ["install"]) => install::show(app).await,
         ("POST", ["install", "download"]) => install::download(app),
         ("POST", ["install"]) => install::start(app, body(r)?).await,
@@ -152,6 +161,7 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
 
         ("POST", ["devices", ip, "dns-pause"]) => device_dns::pause(app, ip, body::<devices::Pause>(r)?.minutes).await,
         ("POST", ["devices", ip, "pause"]) => devices::pause(app, ip, body(r)?).await,
+        ("PUT", ["devices", ip, "sites-only"]) => devices::sites_only(app, ip, body(r)?).await,
         ("GET", ["devices", ip, "queries"]) => device_queries::show(app, ip, r).await,
         ("GET", ["devices", ip, "dns"]) => device_dns::show(app, ip).await,
         ("PUT", ["devices", ip, "dns"]) => device_dns::set(app, ip, r).await,
@@ -191,6 +201,10 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
         ("GET", ["addresses"]) => addresses::show(app),
         ("PUT", ["addresses"]) => addresses::change(app, body(r)?).await,
 
+        ("GET", ["updates"]) => updates::show(app, r).await,
+        ("POST", ["updates", "check"]) => updates::check(app).await,
+        ("POST", ["updates"]) => updates::start(app),
+
         ("GET", ["tunnel"]) => app.tunnel.show(app).await.map_err(Into::into),
         ("PUT", ["tunnel"]) => tunnel::set(app, body(r)?).await,
 
@@ -206,6 +220,7 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
         ("POST", ["containers", name, action]) => settings::container(app, name, action).await,
         ("POST", ["power", action]) => settings::power(app, action).await,
         ("GET", ["backups"]) => settings::backups(app),
+        ("POST", ["backups", "pihole", id]) => settings::restore_pihole(app, id).await,
         ("POST", ["backups", id]) => settings::restore(app, id).await,
 
         _ => Err(Fail(404, "Not found".into())),

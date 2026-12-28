@@ -35,7 +35,7 @@ pub async fn overview(app: &App) -> Res {
     let recent: Vec<Value> = problems.iter().rev().take(20).map(|(t, m)| json!({"time": t, "text": m})).collect();
     let hour = problems.iter().filter(|(t, _)| now() - t < 3600).count();
     Ok(json!({
-        "internet": app.monitor.internet.describe(),
+        "internet": app.monitor.internet.describe(), "exit": app.exit,
         "clash": {"up": version.is_ok(), "version": version.ok().map(|v| v["version"].clone())},
         "active": proxies["proxies"][VPN]["now"], "default": st.default_target, "nodes": nodes,
         "connections": conns["connections"].as_array().map(Vec::len).unwrap_or(0),

@@ -102,7 +102,16 @@ export type Container = {
   error?: string
 }
 export type User = { ip: string; doing: string; down: number; up: number }
+export type Place = {
+  address: string
+  /** Two letters. */
+  country: string
+  city: string
+  provider: string
+}
 export type Overview = {
+  /** What websites see, and what they would see without the VPN. */
+  exit: { seen: Place | null; home: Place | null }
   internet: {
     slow: boolean
     silent: boolean
@@ -147,7 +156,44 @@ export type Routing = {
   targets: string[]
   kinds: string[]
 }
-export type Protect = { named_only: boolean; dns: boolean; ports: boolean }
+export type Protect = Record<
+  | "named_only"
+  | "dns"
+  | "ports"
+  | "vpn_only"
+  | "vpns"
+  | "torrents"
+  | "rebind"
+  | "forget",
+  boolean
+>
+export type Updates = {
+  version: string
+  latest: { version: string; notes: string; published: string } | null
+  newer: boolean
+  looking: boolean
+  step: { text: string; percent: number | null } | null
+  problem: string | null
+  /** The network card that reaches the internet. */
+  card: string
+}
+export type TwoFactor = {
+  on: boolean
+  /** Recovery codes that are left. */
+  recovery: number | null
+  /** Whether the dashboard has one. */
+  password: boolean
+}
+export type Session = {
+  id: string
+  this: boolean
+  /** Empty when it was opened by an older version. */
+  browser: string
+  /** Where from on the internet, or null at home. */
+  from: string | null
+  since: number
+  seen: number
+}
 export type DeviceKind =
   | "phone"
   | "computer"
@@ -181,6 +227,8 @@ export type Device = {
   paused_until?: number
   /** By Pi-hole: no DNS. */
   dns_paused_until?: number
+  /** Opens nothing but what its own rules allow. */
+  sites_only?: boolean
   schedule?: { name: string; target: string }
   connections?: number
   down?: number
@@ -456,6 +504,9 @@ export const queries = {
     staleTime: Infinity,
   }),
   addresses: get<Addresses>("addresses"),
+  twoFactor: get<TwoFactor>("two-factor"),
+  sessions: get<Session[]>("sessions"),
+  updates: get<Updates>("updates?check=1", 2000),
   tunnel: get<Tunnel>("tunnel", 3000),
   install: get<Installation>("install", 1000),
   overview: get<Overview>("overview", 2000),
@@ -488,7 +539,7 @@ export const queries = {
     get<DeviceQueries>(`devices/${ip}/queries?${params({ days })}`, 30000),
   system: get<System>("system"),
   settings: get<Settings>("settings"),
-  backups: get<number[]>("backups"),
+  backups: get<{ dashboard: number[]; pihole: number[] }>("backups"),
   listsUpdate: get<{ state: string }>("lists-update", 3000),
   // The stream extends a log, so asking for it again would only lose or repeat lines.
   logs: (name: string) => ({
@@ -521,9 +572,12 @@ export function useAction() {
       else if (done) toast.success(done)
     },
     onError: (error) => toast.error(error.message),
-    onSettled: () =>
-      cache.invalidateQueries({
-        predicate: (q) => !/^me$|\/?logs(\/|$)/.test(String(q.queryKey[0])),
-      }),
+    onSettled: () => askAgain(cache),
   })
 }
+
+/** After a change, everything on the page may be different. */
+export const askAgain = (cache = client) =>
+  cache.invalidateQueries({
+    predicate: (q) => !/^me$|\/?logs(\/|$)/.test(String(q.queryKey[0])),
+  })

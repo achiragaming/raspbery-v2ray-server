@@ -117,6 +117,28 @@ impl Clash {
         }
     }
 
+    /// The node at the end of a group, as a group can use a group.
+    pub async fn exit(&self, group: &str) -> Result<String, String> {
+        let all = self.get(&["proxies"]).await?;
+        let mut node = group;
+        for _ in 0..16 {
+            match all["proxies"][node]["now"].as_str().filter(|n| !n.is_empty()) {
+                Some(next) => node = next,
+                None => break,
+            }
+        }
+        Ok(node.into())
+    }
+
+    /// Get a small page through one node or group, past the rules.
+    pub async fn ask(&self, target: &str, host: &str, path: &str) -> Result<Vec<u8>, String> {
+        let _one_at_a_time = self.measuring.lock().await;
+        self.pick(SPEED_TEST, Some(target)).await?;
+        let request = http::request("GET", format!("http://{host}{path}"), &[("host", host), ("connection", "close")], None);
+        let response = self.speed.send(&request, LIMIT).await.map_err(|e| e.to_string())?;
+        if response.is_ok() { Ok(response.body) } else { Err("No answer".into()) }
+    }
+
     /// Download through one node or group for a few seconds. Gives bytes and seconds.
     pub async fn speed(&self, target: &str) -> Result<(usize, f64), String> {
         let _one_at_a_time = self.measuring.lock().await;

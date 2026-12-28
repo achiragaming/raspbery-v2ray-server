@@ -151,8 +151,8 @@ export function Devices() {
               items={[
                 { label: "Rename", run: () => setEditing(d) },
                 d.target === "REJECT"
-                  ? { label: "Unblock", run: () => unblock(d) }
-                  : { label: "Block", run: () => void block(d) },
+                  ? { label: "Unblock internet", run: () => unblock(d) }
+                  : { label: "Block internet", run: () => void block(d) },
               ]}
             />
           </div>

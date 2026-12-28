@@ -75,6 +75,9 @@ pub struct Device {
     /// Pi-hole answers nothing until this time.
     #[serde(default)]
     pub dns_paused_until: u64,
+    /// Only what its own rules allow, nothing else.
+    #[serde(default)]
+    pub sites_only: bool,
 }
 
 /// Sends devices somewhere else at set times. May run past midnight; the day is the one it starts on.
@@ -155,6 +158,22 @@ pub struct Protect {
     pub dns: bool,
     /// Ports that are for the home network only, and that worms look for on the internet.
     pub ports: bool,
+    /// Nothing goes to the internet without the VPN, whatever the rules say.
+    pub vpn_only: bool,
+    /// Devices can't use a VPN or Tor of their own, which would go around every rule here.
+    pub vpns: bool,
+    pub torrents: bool,
+    /// Names on the internet can't point at devices at home.
+    pub rebind: bool,
+    /// What was visited is deleted after a day.
+    pub forget: bool,
+}
+
+impl Protect {
+    /// The part that Clash enforces on connections.
+    pub fn on_connections(self) -> Protect {
+        Protect { rebind: false, forget: false, ..self }
+    }
 }
 
 /// The mobile data plan. No limit when `gb` is 0.
@@ -554,9 +573,22 @@ impl State {
         state
     }
 
-    /// Where every device with a route of its own goes.
+    /// What every device with settings of its own may do, to notice when that changes.
     pub fn device_routes(&self) -> BTreeMap<String, String> {
-        self.devices.iter().filter(|(_, d)| d.target != DEFAULT).map(|(ip, d)| (ip.clone(), d.target.clone())).collect()
+        let mut all: BTreeMap<String, String> =
+            self.devices.iter().filter(|(_, d)| d.target != DEFAULT).map(|(ip, d)| (ip.clone(), d.target.clone())).collect();
+        for (ip, _) in self.devices.iter().filter(|(_, d)| d.sites_only) {
+            all.entry(ip.clone()).or_default().push_str(" only");
+        }
+        for r in self.rules.iter().filter(|r| r.enabled && !r.from.is_empty()) {
+            *all.entry(r.from.clone()).or_default() += &format!(" {},{},{}", r.kind, r.value, r.target);
+        }
+        all
+    }
+
+    /// A site that was just blocked for everyone should stop working right away.
+    pub fn blocks_more_than(&self, old: &State) -> bool {
+        self.rules.iter().any(|r| r.enabled && r.from.is_empty() && r.target == "REJECT" && !old.rules.contains(r))
     }
 
     fn validate_schedules(&self, targets: &[String]) -> Result<(), String> {
@@ -602,7 +634,7 @@ impl State {
             }
             let router = l.router.parse::<Ipv4Addr>();
             if !valid_cidr(&l.address) || !router.is_ok_and(|r| in_subnet(r, &l.subnet())) || l.ip() == l.router {
-                return Err(format!("\"{name}\" needs an address like 192.168.1.250/24 and a router in the same range"));
+                return Err(format!("\"{name}\" needs an address like 192.168.1.250 and a router in the same range"));
             }
             let lan = |ip: &str| ip.parse().is_ok_and(|ip| in_subnet(ip, &cfg.lan_subnet));
             if lan(l.ip()) || lan(&l.router) || cfg.lan_gateway.parse().is_ok_and(|ip| in_subnet(ip, &l.subnet())) {
@@ -845,11 +877,16 @@ pub fn save(dir: &Path, s: &State) -> Result<(), String> {
 
 /// Newest first; ids are the save time in milliseconds.
 pub fn list_backups(dir: &Path) -> Vec<u64> {
-    let mut v: Vec<u64> = fs::read_dir(dir.join("backups"))
+    stamps(&dir.join("backups"), ".json")
+}
+
+/// The times in the names of a folder's files, newest first.
+pub fn stamps(folder: &Path, end: &str) -> Vec<u64> {
+    let mut v: Vec<u64> = fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()
-        .filter_map(|e| e.file_name().to_str()?.strip_suffix(".json")?.parse().ok())
+        .filter_map(|e| e.file_name().to_str()?.strip_suffix(end)?.parse().ok())
         .collect();
     v.sort_unstable_by(|a, b| b.cmp(a));
     v

@@ -44,6 +44,7 @@ pub async fn devices(app: &App) -> Res {
     for (ip, d) in &st.devices {
         let e = all.entry(ip.clone()).or_insert_with(|| json!({"ip": ip, "mac": d.mac}));
         e["target"] = json!(d.target);
+        e["sites_only"] = json!(d.sites_only);
         if d.paused_until > clock.time {
             e["paused_until"] = json!(d.paused_until);
         }
@@ -129,6 +130,22 @@ pub async fn pause(app: &App, ip: &str, p: Pause) -> Res {
     )
 }
 
+#[derive(Deserialize)]
+pub struct SitesOnly {
+    on: bool,
+}
+
+pub async fn sites_only(app: &App, ip: &str, to: SitesOnly) -> Res {
+    let device = identify(app, ip).await?;
+    done(
+        app.update(|s| {
+            s.devices.entry(ip.into()).or_insert(device).sites_only = to.on;
+            Ok(())
+        })
+        .await?,
+    )
+}
+
 pub async fn set_schedules(app: &App, schedules: Vec<Schedule>) -> Res {
     let state = app.state();
     let mut found = vec![];
@@ -156,8 +173,10 @@ pub async fn set_device(app: &App, ip: &str, mut d: Device) -> Res {
     }
     done(
         app.update(|s| {
-            (d.paused_until, d.dns_paused_until) = s.devices.get(ip).map_or((0, 0), |old| (old.paused_until, old.dns_paused_until));
-            if d.target == DEFAULT && d.name.is_empty() && d.mac.is_empty() && d.paused_until == 0 && d.dns_paused_until == 0 {
+            let old = s.devices.get(ip).cloned().unwrap_or_default();
+            (d.paused_until, d.dns_paused_until, d.sites_only) = (old.paused_until, old.dns_paused_until, old.sites_only);
+            let empty = Device { target: DEFAULT.into(), ..Device::default() };
+            if d == empty {
                 s.devices.remove(ip);
             } else {
                 s.devices.insert(ip.to_string(), d);
@@ -171,6 +190,9 @@ pub async fn set_device(app: &App, ip: &str, mut d: Device) -> Res {
 pub async fn protect(app: &App, to: Protect) -> Res {
     if to.named_only && !app.state().devices.values().any(|d| !d.name.is_empty()) {
         return Err("Name your own devices first, or nobody gets online".into());
+    }
+    if to.vpn_only && app.state().nodes.is_empty() {
+        return Err("Add a VPN server first, or nothing gets online".into());
     }
     done(
         app.update(|s| {

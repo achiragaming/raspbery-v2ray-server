@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useContext, useState } from "react"
 import { DayBars, DOWN, UP, UsageChart } from "@/components/charts"
-import { BlockApps, DeviceAbout } from "@/components/device-about"
+import { DeviceAbout, nameOf } from "@/components/device-about"
+import { DeviceSites } from "@/components/device-sites"
 import { ArrowLeftIcon } from "@/components/icons"
 import { Blank, ChartPanel, Load, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
@@ -23,7 +24,10 @@ function ClashDevice() {
     (d) => d.ip === ip
   )
   const usage = useQuery(queries.usage(days, { device: ip }))
-  const siteRule = useSiteRule()
+  const siteRule = useSiteRule({
+    ip,
+    name: device ? nameOf(device) : ip,
+  })
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -60,7 +64,7 @@ function ClashDevice() {
           )}
         />
       )}
-      {device && <BlockApps device={device} />}
+      {device && <DeviceSites device={device} />}
       <Load query={usage}>
         {(u) => (
           <>

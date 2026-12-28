@@ -230,13 +230,18 @@ impl Usage {
         json!({"nodes": series(|r| split(r).0), "lines": series(|r| split(r).1)})
     }
 
-    pub fn trim(&mut self, now: &Zoned, keep: i64) {
+    /// `forget` drops which sites were visited before today.
+    pub fn trim(&mut self, now: &Zoned, keep: i64, forget: bool) {
         let today = day_start(now);
         self.hours.retain(|t, _| today - t < keep * 86400);
         self.route_hours.retain(|t, _| today - t < keep * 86400);
         self.days.retain(|t, _| today - t < keep.max(PLAN_DAYS) * 86400);
         for (_, day) in self.days.range_mut(..today) {
-            day.sites.values_mut().for_each(|s| largest(s, SITES));
+            if forget {
+                day.sites.clear();
+            } else {
+                day.sites.values_mut().for_each(|s| largest(s, SITES));
+            }
         }
     }
 
@@ -331,7 +336,7 @@ mod tests {
         assert_eq!(u.report(&now, 1, &node("N1", "Main"), 1)["points"][10]["down"], 650);
         assert_eq!(u.report(&now, 1, &node("N1", "Second"), 1)["total"], json!([0, 0]));
         assert_eq!(u.live()["lines"]["Main"].as_array().map(Vec::len), Some(4));
-        u.trim(&at("2026-06-05T10:20:00+05:30[Asia/Colombo]"), 30);
+        u.trim(&at("2026-06-05T10:20:00+05:30[Asia/Colombo]"), 30, false);
         assert!(u.days.is_empty() && u.hours.is_empty());
     }
 

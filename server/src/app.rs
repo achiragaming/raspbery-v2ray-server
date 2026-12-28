@@ -169,11 +169,11 @@ impl App {
     }
 
     /// Change settings while there is no Clash yet that could take them.
-    pub async fn preset(&self, ours: [&str; 2], f: impl FnOnce(&mut State) -> Result<(), String>) -> Result<(), String> {
+    pub async fn preset(&self, cfg: &Config, f: impl FnOnce(&mut State) -> Result<(), String>) -> Result<(), String> {
         let _g = self.change.lock().await;
         let mut new = State::clone(&self.state());
         f(&mut new)?;
-        new.validate_with(&self.cfg, ours)?;
+        new.validate(cfg)?;
         state::save(&self.cfg.data_dir, &new)?;
         *self.state.borrow_mut() = Rc::new(new);
         Ok(())
@@ -212,12 +212,13 @@ impl App {
 
     async fn follow_pihole(&self, old: &State, new: &State) -> Result<(), String> {
         self.pihole.follow(old, new, &self.cfg).await?;
-        if new.protect.rebind != old.protect.rebind { self.guard_home(new.protect.rebind).await } else { Ok(()) }
+        if new.protect.rebind != old.protect.rebind { self.set_dns_lines(new.protect.rebind).await } else { Ok(()) }
     }
 
-    /// Whether names on the internet may point at devices at home.
-    async fn guard_home(&self, on: bool) -> Result<(), String> {
-        match self.pihole.rebind_lines(on).await? {
+    /// Whether names on the internet may point at devices at home, and that the machine itself takes no address from Pi-hole.
+    async fn set_dns_lines(&self, no_rebind: bool) -> Result<(), String> {
+        let own_card = self.cfg.home.as_ref().map(|h| h.mac.as_str()).filter(|mac| !mac.is_empty());
+        match self.pihole.own_lines(no_rebind, own_card).await? {
             Some(lines) => self.docker.set_pihole_option("misc.dnsmasq_lines", &lines.to_string()).await,
             None => Ok(()),
         }
@@ -322,8 +323,8 @@ impl App {
             write_atomic(&self.cfg.data_dir.join("hosts.json"), &b).map_err(|e| e.to_string())?;
             *self.hosts.borrow_mut() = Rc::new(hosts);
         }
-        if st.protect.rebind {
-            self.guard_home(true).await?;
+        if st.protect.rebind || self.cfg.home.is_some() {
+            self.set_dns_lines(st.protect.rebind).await?;
         }
         if self.pihole.wire(&st, &self.cfg).await? {
             println!("[dashboard] Pi-hole settings updated to point at Clash");

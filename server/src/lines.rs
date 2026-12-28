@@ -15,7 +15,7 @@ const LIST: &str = r#"for d in /sys/class/net/*; do n=${d##*/}
 ip link set $n up
 done; sleep 2
 for d in /sys/class/net/*; do n=${d##*/}
-[ -e $d/device ] && echo "card $n $(cat $d/carrier 2>/dev/null || echo 0) $(cat $d/speed 2>/dev/null || echo 0) $(ip -o -4 addr show dev $n | awk '{print $4; exit}')"
+[ -e $d/device ] && echo "card $n $(cat $d/carrier 2>/dev/null || echo 0) $(cat $d/speed 2>/dev/null || echo 0)"
 done; true"#;
 
 /// Ask the router behind a card what network it has, without taking the address it offers.
@@ -23,13 +23,31 @@ const ASK: &str = r#"ip link set $CARD up; sleep 2
 printf '#!/bin/sh\n[ "$1" = bound ] && echo "lease $ip $mask $router"\nexit 0\n' > /tmp/lease; chmod +x /tmp/lease
 udhcpc -i $CARD -f -n -q -t 4 -T 2 -s /tmp/lease 2>/dev/null; true"#;
 
+/// A card without a router: its hardware address, which of these addresses are taken there, and whether a router answers after all.
+const CARD: &str = r#"ip link set $CARD up || exit 0
+sleep 2; echo "mac $(cat /sys/class/net/$CARD/address)"
+printf '#!/bin/sh\n[ "$1" = bound ] && echo "lease $ip"\nexit 0\n' > /tmp/lease; chmod +x /tmp/lease
+[ -z "$ALONE" ] || udhcpc -i $CARD -f -n -q -t 3 -T 2 -s /tmp/lease 2>/dev/null &
+for ip in $IPS; do { arping -D -q -c 2 -w 2 -I $CARD $ip || echo "taken $ip"; } & done; wait; true"#;
+
+/// Devices can open the page of the router on `$card`, but nobody there starts a connection to them, or uses Clash.
+pub const GUARD: &str = r#"range=$(ip -4 route show dev $card scope link | awk '/\// {print $1; exit}')
+while read -r rule; do iptables -t ${rule%% *} -C ${rule#* } 2>/dev/null || iptables -t ${rule%% *} -A ${rule#* }; done <<END
+nat POSTROUTING -o $card -d $range -j MASQUERADE
+filter INPUT -i $card -m conntrack --ctstate NEW -j DROP
+filter FORWARD -i $card -m conntrack --ctstate NEW -j DROP
+END
+"#;
+
 /// Tell the kernel about the second router. The first one stays the default.
-const WIRE: &str = r#"main=$(ip -o -4 addr show to $CLASH_IP | awk '{print $2; exit}')
+const WIRE: &str = r#"main=$(ip -o -4 addr show to ${LINE_IP:-$CLASH_IP} | awk '{print $2; exit}')
 [ -z "$GATEWAY_IP" ] || ip route replace default via $GATEWAY_IP dev $main
 metric=200
 for l in $LINES; do a=${l%%=*}; r=${l#*=}
 dev=$(ip -o -4 addr show to $a | awk '{print $2; exit}'); [ -n "$dev" ] || continue
 ip route replace default via $r dev $dev metric $metric && echo "wired $a $dev"
+card=$dev
+@GUARD@
 metric=$((metric+1))
 done; true"#;
 
@@ -50,12 +68,10 @@ fn words<'a>(text: &'a str, first: &'a str) -> impl Iterator<Item = Vec<&'a str>
 
 pub async fn cards(docker: &Docker, cfg: &Config) -> Result<Value, String> {
     let text = docker.on_host(LIST, &[]).await?;
-    let inside =
-        |a: &str| a.split('/').next().and_then(|ip| ip.parse().ok()).is_some_and(|ip| crate::state::in_subnet(ip, &cfg.lan_subnet));
     let list = words(&text, "card").map(|w| {
         json!({
             "name": w.get(1), "cable": w.get(2) == Some(&"1"), "speed": w.get(3).and_then(|s| s.parse::<i64>().ok()).filter(|s| *s > 0),
-            "main": w.get(4).is_some_and(|a| inside(a))
+            "main": w.get(1) == Some(&cfg.card.as_str()), "home": cfg.home.as_ref().is_some_and(|h| w.get(1) == Some(&h.card.as_str()))
         })
     });
     Ok(json!(list.collect::<Vec<_>>()))
@@ -71,6 +87,24 @@ pub async fn detect(docker: &Docker, card: &str) -> Result<Value, String> {
     let net = ip.rsplit_once('.').map_or(*ip, |(net, _)| net);
     let last = if router.ends_with(".250") { 249 } else { 250 };
     Ok(json!({"router": router, "address": format!("{net}.{last}/{mask}")}))
+}
+
+pub fn is_card(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 15 && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+}
+
+/// Whether these addresses are free on this card, and with `alone` that no router is there. Two that give out addresses there would get in each other's way.
+pub async fn look_at_card(docker: &Docker, card: &str, alone: bool, ips: &[&str]) -> Result<String, String> {
+    let env = [format!("CARD={card}"), format!("IPS={}", ips.join(" ")), format!("ALONE={}", if alone { "yes" } else { "" })];
+    let text = docker.on_host(CARD, &env).await?;
+    let mac = words(&text, "mac").next().and_then(|w| w.get(1).map(|m| m.to_string())).ok_or(format!("There is no network card {card}"))?;
+    if let Some(ip) = words(&text, "taken").next().and_then(|w| w.get(1).copied()) {
+        return Err(format!("{ip} is taken by another device"));
+    }
+    if words(&text, "lease").next().is_some() {
+        return Err(format!("A router already gives out addresses on {card}. Turn off its DHCP server, or use that card for the internet"));
+    }
+    Ok(mac)
 }
 
 impl Lines {
@@ -106,7 +140,7 @@ impl Lines {
             }
         }
         let pairs: Vec<String> = wanted.iter().map(|l| format!("{}={}", l.ip(), l.router)).collect();
-        let text = docker.in_clash(WIRE, &[format!("LINES={}", pairs.join(" "))]).await?;
+        let text = docker.in_clash(&WIRE.replace("@GUARD@", GUARD), &[format!("LINES={}", pairs.join(" "))]).await?;
         let devices: BTreeMap<&str, &str> = words(&text, "wired").filter_map(|w| Some((*w.get(1)?, *w.get(2)?))).collect();
         let ready: Ready = wanted.iter().filter_map(|l| Some((l.name.clone(), devices.get(l.ip())?.to_string()))).collect();
         for l in wanted.iter().filter(|l| !devices.contains_key(l.ip())) {

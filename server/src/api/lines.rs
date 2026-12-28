@@ -30,7 +30,7 @@ pub async fn lines(app: &App) -> Res {
     };
     let mut rows = vec![row(MAIN_LINE)];
     rows[0]["router"] = json!(app.cfg.lan_gateway);
-    rows[0]["address"] = json!(app.cfg.clash_ip);
+    rows[0]["address"] = json!(app.cfg.home.as_ref().map_or(&app.cfg.clash_ip, |h| &h.line));
     for l in &state.lines {
         let mut r = row(&l.name);
         r["card"] = json!(l.card);
@@ -72,7 +72,7 @@ pub async fn set(app: &App, wanted: Wanted) -> Res {
 }
 
 pub async fn detect(app: &App, card: &str) -> Res {
-    if !card.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+    if !lines::is_card(card) {
         return Err("That isn't a network card".into());
     }
     Ok(lines::detect(&app.docker, card).await?)

@@ -1,90 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
-import { text, TextField } from "@/components/form"
+import { SettingsIcon } from "@/components/icons"
 import { Blank, Load, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
-import { queries, useAction, type Settings } from "@/lib/api"
+import { queries, useAction } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 
 type Lease = { ip: string; name: string; hwaddr: string; expires: number }
-
-function Form({ settings }: { settings: Settings }) {
-  const run = useAction()
-  const p = settings.pihole
-  const [active, setActive] = useState(p.dhcp_active)
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        const pihole = {
-          dhcp_active: active,
-          dhcp_start: text(data, "start"),
-          dhcp_end: text(data, "end"),
-          dhcp_lease: text(data, "lease"),
-          dhcp_domain: text(data, "domain"),
-        }
-        run.mutate({
-          path: "/settings",
-          method: "PUT",
-          body: { clash: settings.clash, pihole },
-          done: "DHCP settings saved",
-        })
-      }}
-    >
-      <Panel
-        title="DHCP server"
-        detail={settings.subnet}
-        actions={
-          <Switch
-            aria-label="DHCP server"
-            checked={active}
-            onCheckedChange={setActive}
-          />
-        }
-        footer={
-          <Button type="submit" disabled={run.isPending}>
-            Save
-          </Button>
-        }
-      >
-        <div className="grid max-w-md gap-5">
-          <div className="grid grid-cols-2 gap-4">
-            <TextField
-              label="Range start"
-              name="start"
-              required
-              defaultValue={p.dhcp_start}
-            />
-            <TextField
-              label="Range end"
-              name="end"
-              required
-              defaultValue={p.dhcp_end}
-            />
-            <TextField
-              label="Lease time"
-              name="lease"
-              required
-              defaultValue={p.dhcp_lease}
-              placeholder="24h"
-            />
-            <TextField
-              label="Domain"
-              name="domain"
-              required
-              defaultValue={p.dhcp_domain}
-            />
-          </div>
-        </div>
-      </Panel>
-    </form>
-  )
-}
 
 function Leases() {
   const query = useQuery(
@@ -93,7 +17,21 @@ function Leases() {
   const { mutate } = useAction()
   const confirm = useConfirm()
   return (
-    <Panel title="Leases" flush>
+    <Panel
+      title="Leases"
+      flush
+      actions={
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<Link to="/common/home" />}
+        >
+          <SettingsIcon />
+          DHCP server
+        </Button>
+      }
+    >
       <Load query={query}>
         {(d) =>
           d.leases.length === 0 ? (
@@ -154,19 +92,7 @@ function Leases() {
   )
 }
 
-function Dhcp() {
-  const query = useQuery(queries.settings)
-  return (
-    <>
-      <Load query={query}>
-        {(s) => <Form key={JSON.stringify(s.pihole)} settings={s} />}
-      </Load>
-      <Leases />
-    </>
-  )
-}
-
 export const Route = createFileRoute("/pihole/dhcp")({
-  loader: load([queries.settings, queries.pihole("dhcp/leases")]),
-  component: Dhcp,
+  loader: load([queries.pihole("dhcp/leases")]),
+  component: Leases,
 })

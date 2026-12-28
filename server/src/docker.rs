@@ -226,6 +226,13 @@ impl Docker {
         self.help(script, env, json!({"NetworkMode": "host", "CapDrop": ["ALL"], "CapAdd": ["NET_ADMIN", "NET_RAW"]}), LIMIT).await
     }
 
+    /// The same with the machine's own tools, which know more kinds of network cards than the small ones in Clash's image.
+    pub async fn with_host_tools(&self, script: &str, env: &[String]) -> Result<String, String> {
+        let _g = self.helper.lock().await;
+        let env: Vec<String> = env.iter().cloned().chain([format!("SCRIPT={script}")]).collect();
+        self.help("nsenter -t 1 -m -n -- sh -c \"$SCRIPT\"", &env, json!({"Privileged": true, "PidMode": "host"}), LIMIT).await
+    }
+
     /// Download a file into a folder of the machine, over the machine's own connection. Says what went wrong, if anything.
     pub async fn fetch(&self, url: &str, folder: &str, file: &str, limit: Duration) -> Result<String, String> {
         let _g = self.helper.lock().await;
@@ -274,6 +281,14 @@ impl Docker {
         let all = self.json("/networks").await?;
         let names = all.as_array().into_iter().flatten().filter_map(|n| n["Name"].as_str());
         Ok(names.filter(|n| n.starts_with(prefix)).map(String::from).collect())
+    }
+
+    pub async fn network(&self, name: &str) -> Result<Option<Value>, String> {
+        if self.networks(name).await?.iter().any(|n| n == name) {
+            self.json(&format!("/networks/{name}")).await.map(Some)
+        } else {
+            Ok(None)
+        }
     }
 
     pub async fn drop_network(&self, name: &str) -> Result<(), String> {

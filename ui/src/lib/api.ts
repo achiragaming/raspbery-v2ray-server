@@ -292,7 +292,10 @@ export type Card = {
   name: string
   cable: boolean
   speed: number | null
+  /** The router is on it. */
   main: boolean
+  /** Only the devices are on it. */
+  home: boolean
 }
 export type Seconds = [time: number, down: number, up: number][]
 export type Live = {
@@ -410,21 +413,36 @@ export type Me = {
   open: boolean
   installed: boolean
 }
+export type Places = {
+  web: string
+  /** The card the dashboard is on, which can be any. */
+  web_card: string
+  pihole: string
+  clash: string
+  /** The devices' own card, and Clash's address at the router. Null when they share the router's. */
+  home: { card: string; line: string; inner?: string } | null
+}
 export type Addresses = {
-  now: { web: string; pihole: string; clash: string }
+  now: Places
+  /** What to start with on the router's card, and on one of their own. */
+  suggested: { shared: Places; own: Places }
   machine: string
   subnet: string
   router: string
+  router_subnet: string
   card: string
+}
+/** An internet line on another card, as it is saved. */
+export type ExtraLine = {
+  name: string
+  card: string
+  address: string
+  router: string
 }
 export type Installation = {
   step: "new" | "download" | "started" | "ready"
   containers: (Container & { downloaded: boolean })[]
-  card: string
-  subnet: string
-  router: string
-  gateway: string
-  dns: string
+  addresses: Addresses
   dhcp: [start: string, end: string]
   servers: string[]
 }

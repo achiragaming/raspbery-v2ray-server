@@ -122,7 +122,7 @@ pub async fn restore_pihole(app: &App, id: &str) -> Res {
 
 pub async fn restore(app: &App, id: &str) -> Res {
     let id = id.parse().map_err(|_| "Unknown backup".to_string())?;
-    let old = state::load_backup(&app.cfg.data_dir, id)?;
+    let old = state::load_backup(&app.cfg.data_dir, id)?.at_home_in(&app.cfg.lan_subnet)?;
     done(
         app.update(|s| {
             *s = old;

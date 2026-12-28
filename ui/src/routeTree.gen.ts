@@ -30,6 +30,7 @@ import { Route as ClashRulesRouteImport } from './routes/clash/rules'
 import { Route as ClashServicesRouteImport } from './routes/clash/services'
 import { Route as ClashSettingsRouteImport } from './routes/clash/settings'
 import { Route as CommonIndexRouteImport } from './routes/common/index'
+import { Route as CommonHomeRouteImport } from './routes/common/home'
 import { Route as CommonLookupRouteImport } from './routes/common/lookup'
 import { Route as CommonSchedulesRouteImport } from './routes/common/schedules'
 import { Route as CommonSystemRouteImport } from './routes/common/system'
@@ -46,7 +47,6 @@ import { Route as PiholeRecordsRouteImport } from './routes/pihole/records'
 import { Route as PiholeSettingsRouteImport } from './routes/pihole/settings'
 import { Route as PiholeToolsRouteImport } from './routes/pihole/tools'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
-import { Route as SettingsAddressesRouteImport } from './routes/settings/addresses'
 import { Route as SettingsBackupsRouteImport } from './routes/settings/backups'
 import { Route as SettingsContainersRouteImport } from './routes/settings/containers'
 import { Route as SettingsRemoteRouteImport } from './routes/settings/remote'
@@ -160,6 +160,11 @@ const CommonIndexRoute = CommonIndexRouteImport.update({
   path: '/',
   getParentRoute: () => CommonRouteRoute,
 } as any)
+const CommonHomeRoute = CommonHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => CommonRouteRoute,
+} as any)
 const CommonLookupRoute = CommonLookupRouteImport.update({
   id: '/lookup',
   path: '/lookup',
@@ -240,11 +245,6 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
-const SettingsAddressesRoute = SettingsAddressesRouteImport.update({
-  id: '/addresses',
-  path: '/addresses',
-  getParentRoute: () => SettingsRouteRoute,
-} as any)
 const SettingsBackupsRoute = SettingsBackupsRouteImport.update({
   id: '/backups',
   path: '/backups',
@@ -301,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
+  '/common/home': typeof CommonHomeRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
@@ -315,7 +316,6 @@ export interface FileRoutesByFullPath {
   '/pihole/records': typeof PiholeRecordsRoute
   '/pihole/settings': typeof PiholeSettingsRoute
   '/pihole/tools': typeof PiholeToolsRoute
-  '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
   '/settings/remote': typeof SettingsRemoteRoute
@@ -344,6 +344,7 @@ export interface FileRoutesByTo {
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
+  '/common/home': typeof CommonHomeRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
@@ -358,7 +359,6 @@ export interface FileRoutesByTo {
   '/pihole/records': typeof PiholeRecordsRoute
   '/pihole/settings': typeof PiholeSettingsRoute
   '/pihole/tools': typeof PiholeToolsRoute
-  '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
   '/settings/remote': typeof SettingsRemoteRoute
@@ -392,6 +392,7 @@ export interface FileRoutesById {
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
+  '/common/home': typeof CommonHomeRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
@@ -406,7 +407,6 @@ export interface FileRoutesById {
   '/pihole/records': typeof PiholeRecordsRoute
   '/pihole/settings': typeof PiholeSettingsRoute
   '/pihole/tools': typeof PiholeToolsRoute
-  '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
   '/settings/remote': typeof SettingsRemoteRoute
@@ -441,6 +441,7 @@ export interface FileRouteTypes {
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
+    | '/common/home'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
@@ -455,7 +456,6 @@ export interface FileRouteTypes {
     | '/pihole/records'
     | '/pihole/settings'
     | '/pihole/tools'
-    | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
     | '/settings/remote'
@@ -484,6 +484,7 @@ export interface FileRouteTypes {
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
+    | '/common/home'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
@@ -498,7 +499,6 @@ export interface FileRouteTypes {
     | '/pihole/records'
     | '/pihole/settings'
     | '/pihole/tools'
-    | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
     | '/settings/remote'
@@ -531,6 +531,7 @@ export interface FileRouteTypes {
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
+    | '/common/home'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
@@ -545,7 +546,6 @@ export interface FileRouteTypes {
     | '/pihole/records'
     | '/pihole/settings'
     | '/pihole/tools'
-    | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
     | '/settings/remote'
@@ -716,6 +716,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CommonIndexRouteImport
       parentRoute: typeof CommonRouteRoute
     }
+    '/common/home': {
+      id: '/common/home'
+      path: '/home'
+      fullPath: '/common/home'
+      preLoaderRoute: typeof CommonHomeRouteImport
+      parentRoute: typeof CommonRouteRoute
+    }
     '/common/lookup': {
       id: '/common/lookup'
       path: '/lookup'
@@ -828,13 +835,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
-    '/settings/addresses': {
-      id: '/settings/addresses'
-      path: '/addresses'
-      fullPath: '/settings/addresses'
-      preLoaderRoute: typeof SettingsAddressesRouteImport
-      parentRoute: typeof SettingsRouteRoute
-    }
     '/settings/backups': {
       id: '/settings/backups'
       path: '/backups'
@@ -930,6 +930,7 @@ const ClashRouteRouteWithChildren = ClashRouteRoute._addFileChildren(
 )
 
 interface CommonRouteRouteChildren {
+  CommonHomeRoute: typeof CommonHomeRoute
   CommonLookupRoute: typeof CommonLookupRoute
   CommonSchedulesRoute: typeof CommonSchedulesRoute
   CommonSystemRoute: typeof CommonSystemRoute
@@ -937,6 +938,7 @@ interface CommonRouteRouteChildren {
 }
 
 const CommonRouteRouteChildren: CommonRouteRouteChildren = {
+  CommonHomeRoute: CommonHomeRoute,
   CommonLookupRoute: CommonLookupRoute,
   CommonSchedulesRoute: CommonSchedulesRoute,
   CommonSystemRoute: CommonSystemRoute,
@@ -984,7 +986,6 @@ const PiholeRouteRouteWithChildren = PiholeRouteRoute._addFileChildren(
 )
 
 interface SettingsRouteRouteChildren {
-  SettingsAddressesRoute: typeof SettingsAddressesRoute
   SettingsBackupsRoute: typeof SettingsBackupsRoute
   SettingsContainersRoute: typeof SettingsContainersRoute
   SettingsRemoteRoute: typeof SettingsRemoteRoute
@@ -994,7 +995,6 @@ interface SettingsRouteRouteChildren {
 }
 
 const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
-  SettingsAddressesRoute: SettingsAddressesRoute,
   SettingsBackupsRoute: SettingsBackupsRoute,
   SettingsContainersRoute: SettingsContainersRoute,
   SettingsRemoteRoute: SettingsRemoteRoute,

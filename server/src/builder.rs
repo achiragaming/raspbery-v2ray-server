@@ -228,6 +228,9 @@ pub fn system_rules(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -
         if is_ip(host) { format!("IP-CIDR,{host}/32,{target},no-resolve") } else { format!("DOMAIN,{host},{target}") }
     };
     let mut rules = vec![("Local network", format!("IP-CIDR,{},DIRECT,no-resolve", cfg.lan_subnet))];
+    if cfg.home.is_some() {
+        rules.push(("Router", format!("IP-CIDR,{},DIRECT,no-resolve", cfg.router_subnet)));
+    }
     rules.extend(hosts.keys().map(|h| ("Local name", format!("DOMAIN,{h},DIRECT"))));
     rules.extend(servers(s).into_iter().map(|host| ("VPN server", to(host, "DIRECT"))));
     rules.extend(s.clash.dns.iter().map(|d| ("DNS server", to(dns_host(d), VPN))));

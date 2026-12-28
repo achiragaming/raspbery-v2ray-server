@@ -1,84 +1,82 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { load } from "@/lib/load"
-import { useMutation } from "@tanstack/react-query"
-import { toast } from "sonner"
-import { useConfirm } from "@/components/confirm"
-import { text, TextField } from "@/components/form"
+import { useState } from "react"
+import { Labelled, TextField } from "@/components/form"
+import { inRange, rangeOf } from "@/components/home-fields"
+import { cardLabel } from "@/components/line-dialog"
+import { OptionSelect } from "@/components/option-select"
 import { Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
-import { api, queries, type Addresses } from "@/lib/api"
+import { queries, type Addresses } from "@/lib/api"
+import { load } from "@/lib/load"
+import { useMove } from "@/lib/move"
 import { useQuery } from "@/lib/query"
 
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
-
-function Form({ addresses: a }: { addresses: Addresses }) {
-  const confirm = useConfirm()
-  const move = useMutation({
-    mutationFn: async (now: Addresses["now"]) => {
-      await api("/addresses", "PUT", now)
-      // The dashboard starts over. An address of the machine always leads to it.
-      await pause(3000)
-      const { hostname } = location
-      if (hostname === a.now.web && now.web !== a.now.web)
-        location.href = location.href.replace(hostname, now.web)
-      else location.reload()
-      await pause(10_000)
-    },
-    onError: (error) => toast.error(error.message),
-  })
-  const save = async (data: FormData) => {
-    const now = {
-      web: text(data, "web"),
-      pihole: text(data, "pihole"),
-      clash: text(data, "clash"),
-    }
-    const inside = now.pihole !== a.now.pihole || now.clash !== a.now.clash
-    if (now.web === a.now.web && !inside) return
-    if (
-      !inside ||
-      (await confirm({
-        title: "Change the addresses?",
-        body: "Internet stops for about a minute. Devices then have to reconnect to the network to find the new addresses.",
-        action: "Change",
-      }))
+function Dashboard({ addresses: a }: { addresses: Addresses }) {
+  const { now, suggested } = a
+  const [card, setCard] = useState(now.web_card)
+  const [web, setWeb] = useState(now.web)
+  const cards = useQuery(queries.cards)
+  const lines = useQuery(queries.lines).data?.lines ?? []
+  const move = useMove(a)
+  const free = (cards.data ?? []).filter(
+    (c) => !lines.some((l) => l.card === c.name)
+  )
+  const options = free.some((c) => c.name === now.web_card)
+    ? free.map((c) => ({ value: c.name, label: cardLabel(c) }))
+    : [{ value: now.web_card, label: now.web_card }]
+  const pick = (name: string) => {
+    setCard(name)
+    setWeb(
+      name === now.web_card
+        ? now.web
+        : name === a.card
+          ? a.machine
+          : name === now.home?.card
+            ? (now.home.inner ?? now.web)
+            : inRange("0.0.0.3", rangeOf(suggested.own.clash))
     )
-      move.mutate(now)
   }
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        void save(new FormData(event.currentTarget))
+        move.mutate({ ...now, web, web_card: card })
       }}
     >
       <Panel
-        title="Addresses"
-        detail={`${a.subnet} on ${a.card}`}
+        title="Dashboard"
         footer={
-          <Button type="submit" disabled={move.isPending}>
+          <Button
+            type="submit"
+            disabled={
+              (web === now.web && card === now.web_card) || move.isPending
+            }
+          >
             {move.isPending ? "Changing" : "Save"}
           </Button>
         }
       >
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Labelled label="Network card">
+            {cards.isPending ? (
+              <div className="h-9 w-full animate-pulse rounded-full bg-muted" />
+            ) : (
+              <OptionSelect
+                label="Network card"
+                className="w-full"
+                value={card}
+                onChange={pick}
+                options={options}
+              />
+            )}
+          </Labelled>
           <TextField
-            label="Dashboard"
+            label="Address"
             name="web"
             required
-            defaultValue={a.now.web}
-            hint={`${a.machine} always works too`}
-          />
-          <TextField
-            label="Pi-hole"
-            name="pihole"
-            required
-            defaultValue={a.now.pihole}
-          />
-          <TextField
-            label="Clash"
-            name="clash"
-            required
-            defaultValue={a.now.clash}
+            value={web}
+            onChange={(e) => setWeb(e.target.value.trim())}
+            hint={`${a.machine} on ${a.card} always works too`}
           />
         </div>
       </Panel>
@@ -88,10 +86,14 @@ function Form({ addresses: a }: { addresses: Addresses }) {
 
 function AddressesPage() {
   const query = useQuery(queries.addresses)
-  return <Load query={query}>{(a) => <Form addresses={a} />}</Load>
+  return (
+    <Load query={query}>
+      {(a) => <Dashboard key={JSON.stringify(a.now)} addresses={a} />}
+    </Load>
+  )
 }
 
 export const Route = createFileRoute("/settings/addresses")({
-  loader: load([queries.addresses]),
+  loader: load([queries.addresses, queries.lines]),
   component: AddressesPage,
 })

@@ -138,6 +138,7 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
 
         ("GET", ["install"]) => install::show(app).await,
         ("POST", ["install", "download"]) => install::download(app),
+        ("POST", ["install", "check"]) => install::check(app, body(r)?).await,
         ("POST", ["install"]) => install::start(app, body(r)?).await,
 
         ("GET", ["overview"]) => overview::overview(app).await,

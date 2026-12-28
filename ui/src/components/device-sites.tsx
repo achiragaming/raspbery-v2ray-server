@@ -215,8 +215,8 @@ export function DeviceSites({ device: d }: { device: Device }) {
               <ul>
                 <SwitchRow
                   icon={LockIcon}
-                  title="Only the websites above"
-                  text="Everything that isn't listed with a way out is blocked on this device. Many sites load parts from other addresses, which need adding too."
+                  title="Block everything else"
+                  text="This device opens only what you added above and set to VPN or Direct. If a site looks broken, it needs more addresses."
                   on={!!d.sites_only}
                   busy={isPending}
                   onChange={(on) =>

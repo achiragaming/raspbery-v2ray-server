@@ -1,6 +1,6 @@
 set -e
 # With a second network card attached, the main one isn't always eth0.
-main=$(ip -o -4 addr show | awk -v ip="$CLASH_IP" '{split($4, a, "/"); if (a[1] == ip) {print $2; exit}}')
+main=$(ip -o -4 addr show | awk -v ip="${LINE_IP:-$CLASH_IP}" '{split($4, a, "/"); if (a[1] == ip) {print $2; exit}}')
 ip route replace default via "$GATEWAY_IP" dev "${main:-eth0}"
 
 # DNS questions to any other server go to Pi-hole, and its answers come back this way.
@@ -14,6 +14,12 @@ if [ -n "$DASHBOARD_IP" ]; then
   for port in $PRIVATE_PORTS; do
     iptables -A INPUT -p tcp --dport $port ! -i lo ! -s "$DASHBOARD_IP" -j DROP
   done
+fi
+
+# The devices have a card of their own.
+if [ -n "$LINE_IP" ]; then
+  card=$main
+  @GUARD@
 fi
 
 exec /mihomo -d /root/.config/mihomo

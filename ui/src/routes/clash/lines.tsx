@@ -1,33 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useMutation } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
-import { toast } from "sonner"
+import { useState } from "react"
 import { Choices } from "@/components/choices"
 import { MiniArea } from "@/components/charts"
 import { useConfirm } from "@/components/confirm"
-import { FormDialog, Labelled, text, TextField } from "@/components/form"
 import {
   EthernetIcon,
   MinusIcon,
   PinIcon,
   PlusIcon,
-  SearchIcon,
   ShareIcon,
   ShieldIcon,
   ZapIcon,
   type Icon,
 } from "@/components/icons"
+import { LineDialog } from "@/components/line-dialog"
 import { OptionSelect } from "@/components/option-select"
 import { Load, Panel, surface } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  api,
   queries,
   useAction,
-  type Card,
+  type ExtraLine,
   type InternetLine,
   type LineMode,
   type Lines,
@@ -36,22 +32,15 @@ import { useQuery } from "@/lib/query"
 import { mbps, recent } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-const cardLabel = (c: Card) =>
-  [
-    c.name,
-    c.cable
-      ? c.speed
-        ? c.speed >= 1000
-          ? `${c.speed / 1000} Gbps`
-          : `${c.speed} Mbps`
-        : "connected"
-      : "no cable",
-  ].join(", ")
-
-const extra = (all: Lines) =>
+const extra = (all: Lines): ExtraLine[] =>
   all.lines
     .filter((l) => l.card)
-    .map(({ name, card, address, router }) => ({ name, card, address, router }))
+    .map(({ name, card = "", address = "", router }) => ({
+      name,
+      card,
+      address,
+      router,
+    }))
 
 /** What is saved now, to change a part of it. */
 const saved = (all: Lines) => ({
@@ -173,134 +162,23 @@ function LineUse({
   )
 }
 
-/** How big the network is comes from its router. Nobody has to know what the /24 behind an address means. */
-function split(line?: { router?: string; address?: string }) {
-  const [address = "", size = "24"] = line?.address?.split("/") ?? []
-  return { router: line?.router ?? "", address, size }
-}
-
-function LineDialog({
-  all,
-  line,
-  onClose,
-}: {
-  all: Lines
-  line?: InternetLine
-  onClose: () => void
-}) {
-  const cards = useQuery({ ...queries.cards, staleTime: 0 })
-  const taken = new Set(
-    all.lines.filter((l) => l.name !== line?.name).map((l) => l.card)
-  )
-  const free = (cards.data ?? []).filter((c) => !c.main && !taken.has(c.name))
-  const [picked, setPicked] = useState(line?.card ?? "")
-  const card =
-    picked || (free.find((c) => c.cable)?.name ?? free[0]?.name ?? "")
-  const [found, setFound] = useState(() => split(line))
-  const detect = useMutation({
-    mutationFn: () =>
-      api<{ router: string; address: string }>(`/cards/${card}`, "POST"),
-    onSuccess: (there) => setFound(split(there)),
-    onError: (e) => toast.error(e.message),
-  })
-  const { mutate: find } = detect
-  const plugged = !line && free.some((c) => c.name === card && c.cable)
-  useEffect(() => {
-    if (plugged) find()
-  }, [plugged, card, find])
-  return (
-    <FormDialog
-      title={line ? `Edit ${line.name}` : "Add internet line"}
-      action={line ? "Save" : "Add"}
-      open
-      onOpenChange={(open) => !open && onClose()}
-      submit={(data) => {
-        const [address, size = found.size] = found.address.trim().split("/")
-        const next = {
-          name: text(data, "name"),
-          card,
-          address: `${address}/${size}`,
-          router: found.router.trim(),
-        }
-        const { mode, first, shares, lines } = saved(all)
-        return {
-          path: "/lines",
-          method: "PUT",
-          body: {
-            mode,
-            first: first === line?.name ? next.name : first,
-            shares: { ...shares, [next.name]: line?.share ?? 1 },
-            lines: line
-              ? lines.map((l) => (l.name === line.name ? next : l))
-              : [...lines, next],
-          },
-          done: line ? "Line saved" : "Line added",
-        }
-      }}
-    >
-      <Labelled label="Network card">
-        {cards.isPending ? (
-          <div className="h-8 w-full animate-pulse rounded-full bg-muted" />
-        ) : free.length || line ? (
-          <OptionSelect
-            label="Network card"
-            className="w-full"
-            value={card}
-            onChange={setPicked}
-            options={
-              free.length
-                ? free.map((c) => ({ value: c.name, label: cardLabel(c) }))
-                : [{ value: card, label: card }]
-            }
-          />
-        ) : (
-          <p className="flex h-9 items-center text-sm text-muted-foreground">
-            {cards.error?.message ?? "No free network card in this machine"}
-          </p>
-        )}
-      </Labelled>
-      <TextField
-        label="Name"
-        name="name"
-        required
-        maxLength={20}
-        defaultValue={line?.name ?? "Second"}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Router"
-          name="router"
-          required
-          placeholder="192.168.1.1"
-          value={found.router}
-          onChange={(e) => setFound({ ...found, router: e.target.value })}
-        />
-        <TextField
-          label="Clash's address there"
-          name="address"
-          required
-          placeholder="192.168.1.250"
-          value={found.address}
-          onChange={(e) => setFound({ ...found, address: e.target.value })}
-        />
-      </div>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={!card || detect.isPending}
-        onClick={() => detect.mutate()}
-      >
-        <SearchIcon />
-        {detect.isPending ? "Looking for the router" : "Find router"}
-      </Button>
-      <p className="text-[13px] text-muted-foreground">
-        Clash needs a free address on every router it uses. On the main one it
-        has {all.lines[0].address}. The routers can&apos;t share an address
-        range, so this one can&apos;t be{" "}
-        {all.lines[0].router.replace(/\d+$/, "x")}.
-      </p>
-    </FormDialog>
-  )
+/** Add a line, or put it in the place of the one that was edited. */
+function saveLine(all: Lines, next: ExtraLine, old: InternetLine | "new") {
+  const { mode, first, shares, lines } = saved(all)
+  const line = old === "new" ? undefined : old
+  return {
+    path: "/lines",
+    method: "PUT" as const,
+    body: {
+      mode,
+      first: first === line?.name ? next.name : first,
+      shares: { ...shares, [next.name]: line?.share ?? 1 },
+      lines: line
+        ? lines.map((l) => (l.name === line.name ? next : l))
+        : [...lines, next],
+    },
+    done: line ? "Line saved" : "Line added",
+  }
 }
 
 function LineCard({
@@ -463,8 +341,14 @@ function LinesPage() {
           />
           {editing && (
             <LineDialog
-              all={all}
-              line={editing === "new" ? undefined : editing}
+              lines={extra(all)}
+              main={all.lines[0]}
+              line={
+                editing === "new"
+                  ? undefined
+                  : extra(all).find((l) => l.name === editing.name)
+              }
+              save={(next) => saveLine(all, next, editing)}
               onClose={() => setEditing(null)}
             />
           )}

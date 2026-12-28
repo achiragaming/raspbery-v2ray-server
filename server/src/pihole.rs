@@ -17,6 +17,8 @@ const LIMIT: Duration = Duration::from_secs(60);
 const RESTART: Duration = Duration::from_secs(8);
 /// Answers from the internet that point at home are dropped. Plex relies on such names.
 const NO_REBIND: [&str; 2] = ["stop-dns-rebind", "rebind-domain-ok=/plex.direct/"];
+/// Marks the line that keeps the machine's card from asking Pi-hole for an address, and taking Clash as its router.
+const OWN_CARD: &str = "set:gateway";
 /// Pi-hole's own default.
 const HISTORY_DAYS: u64 = 91;
 const SILENT: &str = "Pi-hole isn't answering";
@@ -199,13 +201,18 @@ impl Pihole {
     }
 
     /// Its own lines for dnsmasq with ours added or taken out, when that changes them.
-    pub async fn rebind_lines(&self, on: bool) -> Result<Option<Value>, String> {
+    pub async fn own_lines(&self, no_rebind: bool, card: Option<&str>) -> Result<Option<Value>, String> {
         let have = self.get(&["config", "misc", "dnsmasq_lines"]).await?;
         let have = have["config"]["misc"]["dnsmasq_lines"].as_array().cloned().unwrap_or_default();
-        let mut lines: Vec<Value> = have.iter().filter(|l| !NO_REBIND.iter().any(|ours| l == ours)).cloned().collect();
-        if on {
+        let mut lines: Vec<Value> = have
+            .iter()
+            .filter(|l| !NO_REBIND.iter().any(|ours| l == ours) && !l.as_str().unwrap_or("").contains(OWN_CARD))
+            .cloned()
+            .collect();
+        if no_rebind {
             lines.extend(NO_REBIND.map(Value::from));
         }
+        lines.extend(card.map(|mac| json!(format!("dhcp-host={mac},{OWN_CARD},ignore"))));
         Ok((lines != have).then(|| json!(lines)))
     }
 

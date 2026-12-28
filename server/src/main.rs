@@ -36,14 +36,47 @@ use gateway_runtime::{Runtime, net::TcpListener, race, signal::Shutdown, sleep, 
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Addresses {
     pub web: String,
+    /// The card the dashboard is on. It can be a third one.
+    pub web_card: String,
     pub pihole: String,
     pub clash: String,
+    /// Nothing when the devices and the router share one card.
+    #[serde(default)]
+    pub home: Option<Home>,
 }
 
+/// A network card that is only for the devices, with an address range of its own.
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Home {
+    pub card: String,
+    /// Clash's address at the router, on the main card.
+    pub line: String,
+    /// The machine's own address there, which the dashboard has too when it is on the same card.
+    #[serde(default)]
+    pub inner: String,
+    #[serde(default, skip_serializing)]
+    pub mac: String,
+}
+
+impl Addresses {
+    /// The range of the devices. With a card of their own it is the 256 addresses around Clash's.
+    pub fn subnet(&self, router_subnet: &str) -> String {
+        match self.clash.rsplit_once('.') {
+            Some((net, _)) if self.home.is_some() => format!("{net}.0/24"),
+            _ => router_subnet.into(),
+        }
+    }
+}
+
+#[derive(Clone)]
 pub struct Config {
     /// The dashboard's own address. The machine gets it in addition to the one it has.
     pub web_ip: String,
+    pub web_card: String,
+    /// Where Clash and Pi-hole find the machine.
     pub machine_ip: String,
+    /// The machine's address at the router.
+    pub outer_ip: String,
     pub clash_ip: String,
     pub clash_port: u16,
     pub clash_secret: String,
@@ -51,7 +84,10 @@ pub struct Config {
     pub pihole_host: String,
     pub pihole_port: u16,
     pub pihole_password: String,
+    /// The range of the devices.
     pub lan_subnet: String,
+    /// The router's range. The same one, unless the devices have a card of their own.
+    pub router_subnet: String,
     pub lan_gateway: String,
     pub lan_dns: String,
     pub preferred: String,
@@ -65,6 +101,7 @@ pub struct Config {
     pub docker_socket: String,
     /// The machine's main network card.
     pub card: String,
+    pub home: Option<Home>,
     pub clash_network: String,
     pub pihole_network: String,
     pub pihole_volume: String,
@@ -83,7 +120,15 @@ impl Config {
         let opt = |k: &str, d: &str| value(k).unwrap_or_else(|| d.to_string());
         let need = |k: &str| value(k).ok_or(format!("{k} is missing from .env"));
         let port = |k: &str, d: &str| opt(k, d).parse::<u16>().map_err(|_| format!("{k} is not a port"));
-        let lan_subnet = need("LAN_SUBNET")?;
+        let router_subnet = need("LAN_SUBNET")?;
+        let home = match value("HOME_CARD") {
+            Some(card) => Some(Home { card, line: need("LINE_IP")?, inner: need("HOME_IP")?, mac: opt("HOME_MAC", "") }),
+            None => None,
+        };
+        let known = Addresses { web: String::new(), web_card: String::new(), pihole: String::new(), clash: opt("CLASH_IP", ""), home };
+        let lan_subnet = known.subnet(&router_subnet);
+        let outer_ip = opt("MACHINE_IP", "");
+        let card = opt("HOST_IFACE", "the main network card");
         // Until setup has asked, these are suggestions.
         let suggested = |part: u32| state::address_at(&lan_subnet, part).unwrap_or_default();
         let pihole_ip = opt("PIHOLE_IP", &suggested(202));
@@ -105,10 +150,14 @@ impl Config {
             dhcp_domain: opt("DHCP_DOMAIN", "lan"),
             data_dir,
             web_ip: opt("WEB_IP", ""),
-            machine_ip: opt("MACHINE_IP", ""),
+            web_card: opt("WEB_CARD", &card),
+            machine_ip: known.home.as_ref().map_or(outer_ip.clone(), |h| h.inner.clone()),
+            outer_ip,
+            home: known.home,
+            router_subnet,
             profiles_dir: opt("PROFILES_DIR", "/profiles").into(),
             clash_dir: opt("CLASH_DIR", "/clash").into(),
-            card: opt("HOST_IFACE", "the main network card"),
+            card,
             clash_network: opt("CLASH_NETWORK", "clash_net"),
             pihole_network: opt("PIHOLE_NETWORK", "pihole_net"),
             pihole_volume: opt("PIHOLE_VOLUME", "pihole_pihole_data"),
@@ -118,7 +167,26 @@ impl Config {
     }
 
     pub fn addresses(&self) -> Addresses {
-        Addresses { web: self.web_ip.clone(), pihole: self.pihole_ip.clone(), clash: self.clash_ip.clone() }
+        Addresses {
+            web: self.web_ip.clone(),
+            web_card: self.web_card.clone(),
+            pihole: self.pihole_ip.clone(),
+            clash: self.clash_ip.clone(),
+            home: self.home.clone(),
+        }
+    }
+
+    /// The same with other addresses, to check settings against them before they are used.
+    pub fn at(&self, new: &Addresses) -> Config {
+        Config {
+            web_ip: new.web.clone(),
+            web_card: new.web_card.clone(),
+            pihole_ip: new.pihole.clone(),
+            clash_ip: new.clash.clone(),
+            lan_subnet: new.subnet(&self.router_subnet),
+            home: new.home.clone(),
+            ..self.clone()
+        }
     }
 
     #[cfg(test)]
@@ -133,6 +201,7 @@ impl Config {
             pihole_port: 80,
             pihole_password: s(""),
             lan_subnet: s("192.168.8.0/24"),
+            router_subnet: s("192.168.8.0/24"),
             lan_gateway: s("192.168.8.1"),
             lan_dns: s("192.168.8.1"),
             preferred: s("A"),
@@ -147,6 +216,9 @@ impl Config {
             clash_dir: "/tmp".into(),
             docker_socket: s("/x"),
             card: s("eth0"),
+            home: None,
+            web_card: s("eth0"),
+            outer_ip: s("192.168.8.3"),
             clash_network: s("c"),
             pihole_network: s("p"),
             pihole_volume: s("v"),

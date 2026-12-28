@@ -1,6 +1,10 @@
 //! DNS filtering for one device, kept in Pi-hole as a group that only this device is in.
 use super::{Res, done};
-use crate::{app::App, clash::now};
+use crate::{
+    app::App,
+    clash::now,
+    state::{in_subnet, move_ip},
+};
 use gateway_http::server::Request;
 use gateway_runtime::join;
 use serde::{Deserialize, Serialize};
@@ -141,6 +145,51 @@ impl Pihole<'_> {
     }
 }
 
+/// `10.0.0.5` to its place in the other range, and anything else as it is.
+fn there(ip: &str, from: &str, to: &str) -> String {
+    let inside = ip.parse().is_ok_and(|i| in_subnet(i, from));
+    if inside { move_ip(ip, from, to).unwrap_or(ip.into()) } else { ip.into() }
+}
+
+/// Take what Pi-hole keeps by address along to another range: filters, reservations and local names.
+pub async fn move_devices(app: &App, from: &str, to: &str) -> Result<(), String> {
+    let pihole = Pihole { app, group: String::new() };
+    let all = pihole.get("clients").await?;
+    let known: BTreeSet<&str> = rows(&all, "clients").filter_map(|c| c["client"].as_str()).collect();
+    for c in rows(&all, "clients") {
+        let old = c["client"].as_str().unwrap_or("");
+        let new = there(old, from, to);
+        if new != old {
+            if !known.contains(new.as_str()) {
+                let body = json!({"client": new, "comment": c["comment"], "groups": c["groups"]});
+                pihole.write("POST", &["clients"], &[], Some(body)).await?;
+            }
+            pihole.write("DELETE", &["clients", old], &[], None).await?;
+        }
+    }
+    for g in rows(&pihole.get("groups").await?, "groups") {
+        let old = g["name"].as_str().unwrap_or("");
+        let Some(ip) = old.strip_prefix("device-") else { continue };
+        let new = there(ip, from, to);
+        if new != ip {
+            let body = json!({"name": format!("device-{new}"), "comment": g["comment"], "enabled": g["enabled"]});
+            pihole.write("PUT", &["groups", old], &[], Some(body)).await?;
+        }
+    }
+    let config = pihole.get("config").await?;
+    let moved = |list: &Value, between: char| -> Vec<Value> {
+        let line = |l: &str| l.split(between).map(|part| there(part, from, to)).collect::<Vec<_>>().join(&between.to_string());
+        list.as_array().into_iter().flatten().filter_map(Value::as_str).map(|l| json!(line(l))).collect()
+    };
+    let c = &config["config"];
+    let (names, pins) = (moved(&c["dns"]["hosts"], ' '), moved(&c["dhcp"]["hosts"], ','));
+    if json!(names) != c["dns"]["hosts"] || json!(pins) != c["dhcp"]["hosts"] {
+        let body = json!({"config": {"dns": {"hosts": names}, "dhcp": {"hosts": pins}}});
+        app.pihole.call("PATCH", &["config"], &[], Some(body)).await?;
+    }
+    Ok(())
+}
+
 /// The group of all devices whose DNS is paused. Nothing gets an answer in it.
 const PAUSED: &str = "paused";
 
@@ -278,5 +327,11 @@ mod tests {
         assert_eq!(plain("(\\.|^)tiktok\\.com$").as_deref(), Some("tiktok.com"));
         assert!(pattern("a.com|b").is_err() && pattern("com").is_err());
         assert_eq!(plain(EVERYTHING), None);
+    }
+
+    #[test]
+    fn devices_keep_their_place() {
+        let to = |ip| there(ip, "192.168.8.0/24", "10.50.0.0/24");
+        assert_eq!([to("192.168.8.77"), to("192.168.9.77"), to("tv.lan")], ["10.50.0.77", "192.168.9.77", "tv.lan"]);
     }
 }

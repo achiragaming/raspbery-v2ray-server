@@ -372,6 +372,18 @@ pub fn in_subnet(ip: Ipv4Addr, cidr: &str) -> bool {
     u32::from(ip) & mask == u32::from(net) & mask
 }
 
+/// The same place in another range, if that one is big enough.
+pub fn move_ip(ip: &str, from: &str, to: &str) -> Option<String> {
+    let part = |cidr: &str| {
+        let (net, bits) = cidr.split_once('/')?;
+        let mask = u32::MAX.checked_shl(32 - bits.parse::<u32>().ok()?.min(32)).unwrap_or(0);
+        Some((u32::from(net.parse::<Ipv4Addr>().ok()?) & mask, !mask))
+    };
+    let ((_, old), (net, new)) = (part(from)?, part(to)?);
+    let place = u32::from(ip.parse::<Ipv4Addr>().ok()?) & old;
+    (place < new.max(1)).then(|| Ipv4Addr::from(net | place).to_string())
+}
+
 impl Saved {
     /// Read the nodes, groups and rules of a Clash config. Says what it had to leave out.
     pub fn from_clash(profile: &Value, preferred: &str) -> (Saved, Vec<String>) {
@@ -559,6 +571,36 @@ impl State {
         Ok(())
     }
 
+    /// Everything that is kept for a device by its address, for when the whole network gets another range.
+    pub fn moved(&self, from: &str, to: &str) -> Result<State, String> {
+        let mut s = self.clone();
+        let there = |ip: &str| -> Result<String, String> {
+            if !ip.parse().is_ok_and(|i| in_subnet(i, from)) {
+                return Ok(ip.into());
+            }
+            move_ip(ip, from, to).ok_or(format!("{ip} has no place in {to}"))
+        };
+        s.devices = self.devices.iter().map(|(ip, d)| Ok((there(ip)?, d.clone()))).collect::<Result<_, String>>()?;
+        for ip in s.schedules.iter_mut().flat_map(|s| &mut s.devices) {
+            *ip = there(ip)?;
+        }
+        for saved in s.saved.values_mut() {
+            saved.devices = saved.devices.iter().map(|(ip, to)| Ok((there(ip)?, to.clone()))).collect::<Result<_, String>>()?;
+        }
+        for rule in s.rules.iter_mut().chain(s.saved.values_mut().flat_map(|s| &mut s.rules)) {
+            rule.from = match rule.from.strip_suffix("/32") {
+                Some(ip) => format!("{}/32", there(ip)?),
+                None if rule.from == from => to.into(),
+                None => there(&rule.from)?,
+            };
+        }
+        let p = &mut s.pihole;
+        for (ip, part) in [(&mut p.dhcp_start, 150), (&mut p.dhcp_end, 200)] {
+            *ip = move_ip(ip, from, to).or(address_at(to, part)).unwrap_or_default();
+        }
+        Ok(s)
+    }
+
     /// With schedules and pauses worked into the devices' routes.
     pub fn at(&self, now: Clock) -> State {
         let mut state = self.clone();
@@ -629,8 +671,11 @@ impl State {
             if !valid_name(name) || name.contains(['[', ']']) || [MAIN_LINE, ALL_LINES].contains(&name.as_str()) {
                 return Err(format!("\"{name}\" can't be used as a name for a line"));
             }
-            if l.card.is_empty() || l.card.len() > 15 || !l.card.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+            if !crate::lines::is_card(&l.card) {
                 return Err(format!("Pick a network card for \"{name}\""));
+            }
+            if cfg.home.as_ref().is_some_and(|h| h.card == l.card) {
+                return Err(format!("Your devices are on {}, so \"{name}\" needs another card", l.card));
             }
             let router = l.router.parse::<Ipv4Addr>();
             if !valid_cidr(&l.address) || !router.is_ok_and(|r| in_subnet(r, &l.subnet())) || l.ip() == l.router {
@@ -773,11 +818,6 @@ impl State {
     }
 
     pub fn validate(&self, cfg: &Config) -> Result<(), String> {
-        self.validate_with(cfg, [&cfg.clash_ip, &cfg.pihole_ip])
-    }
-
-    /// With addresses for Clash and Pi-hole that are yet to be taken into use.
-    pub fn validate_with(&self, cfg: &Config, ours: [&str; 2]) -> Result<(), String> {
         if !valid_name(&self.config) || self.saved.contains_key(&self.config) || !self.saved.keys().all(|n| valid_name(n)) {
             return Err("Every config needs its own name, without commas or slashes".into());
         }
@@ -815,7 +855,7 @@ impl State {
         if a > b || !in_subnet(a, &cfg.lan_subnet) || !in_subnet(b, &cfg.lan_subnet) {
             return Err(format!("The DHCP range must be inside {} with the start before the end", cfg.lan_subnet));
         }
-        for fixed in [ours[0], ours[1], &cfg.lan_gateway] {
+        for fixed in [&cfg.clash_ip, &cfg.pihole_ip, &cfg.lan_gateway] {
             if fixed.parse::<Ipv4Addr>().is_ok_and(|f| f >= a && f <= b) {
                 return Err(format!("The DHCP range includes {fixed}, which is already in use"));
             }

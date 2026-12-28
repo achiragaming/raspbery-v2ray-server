@@ -1,5 +1,5 @@
 //! Makes the Clash and Pi-hole containers from their official images, and swaps them for newer ones.
-use crate::{app::App, builder::SPEED_PORT, docker::Docker, state::write_atomic};
+use crate::{app::App, builder::SPEED_PORT, docker::Docker, lines::GUARD, state::write_atomic};
 use gateway_runtime::{Either, join, race, sleep, sync::Mutex};
 use serde_json::{Value, json};
 use std::{
@@ -17,7 +17,20 @@ const STARTED: &str = "started";
 const READY: &str = "ready";
 const START_CLASH: &str = include_str!("start-clash.sh");
 const START_PIHOLE: &str = "ip route replace default via $GATEWAY_IP dev eth0; exec start.sh";
-const REACHABLE: &str = r#"[ -z "$WEB" ] || ip addr show dev $CARD | grep -q " $WEB/" || ip addr add $WEB/32 dev $CARD
+/// The devices' network, when they have a card of their own.
+const HOME_NETWORK: &str = "gateway-home";
+/// What a container was made with, where a change means making it again.
+const FIXED: [&str; 4] = ["GATEWAY_IP=", "PIHOLE_IP=", "DASHBOARD_IP=", "LINE_IP="];
+const REACHABLE: &str = r#"if [ -n "$DEVICES" ]; then
+ip link set $DEVICES up
+ip -o link show gateway-home 2>/dev/null | grep -q "gateway-home@$DEVICES:" || { ip link del gateway-home 2>/dev/null; ip link add gateway-home link $DEVICES type macvlan mode bridge; }
+ip link set gateway-home up
+ip addr show dev gateway-home | grep -q " $INNER/24" || { ip -4 addr flush dev gateway-home; ip addr add $INNER/24 dev gateway-home; }
+[ "$CARD" != "$DEVICES" ] || { ip addr del $WEB/24 dev $CARD 2>/dev/null; WEB=; }
+else ip link del gateway-home 2>/dev/null; fi
+if [ -n "$WEB" ] && ! ip addr show dev $CARD | grep -q " $WEB/"; then ip link set $CARD up; ip addr add $WEB/$SIZE dev $CARD; fi
+if [ -n "$DEVICES" ]; then
+[ ! -e /sys/class/net/macvlan-clash ] || ip route replace $LINE/32 dev macvlan-clash metric 10; exit 0; fi
 [ ! -e /sys/class/net/macvlan-clash ] || ip route replace $CLASH/32 dev macvlan-clash metric 10
 [ ! -e /sys/class/net/macvlan-pihole ] || ip route replace $PIHOLE/32 dev macvlan-pihole metric 10; true"#;
 /// A download without any progress for this long has failed.
@@ -93,6 +106,14 @@ impl Engine {
                 reachable = self.be_reachable(app).await;
             }
             let mut missing = false;
+            if let Err(e) = self.home_network(app).await {
+                eprintln!("[dashboard] home network: {e}");
+                for name in ["clash", "pihole"] {
+                    self.end(name, &e, true);
+                }
+                sleep(Duration::from_secs(10)).await;
+                continue;
+            }
             for name in ["clash", "pihole"] {
                 let _g = self.working.lock().await;
                 if let Err(e) = self.ensure(app, name).await {
@@ -103,6 +124,9 @@ impl Engine {
             }
             if !missing && !ready(app) {
                 mark(app, READY);
+            }
+            if !missing && let Err(e) = self.leave_home_network(app).await {
+                eprintln!("[dashboard] home network: {e}");
             }
             sleep(Duration::from_secs(10)).await;
         }
@@ -136,9 +160,86 @@ impl Engine {
     /// The dashboard's own address, and the machine's way to the two containers. Both are gone after a restart of the machine.
     async fn be_reachable(&self, app: &App) -> bool {
         let c = &app.cfg;
-        let web = if c.web_ip == c.machine_ip { "" } else { &c.web_ip };
-        let env = [("WEB", web), ("CARD", &c.card), ("CLASH", &c.clash_ip), ("PIHOLE", &c.pihole_ip)].map(|(k, v)| format!("{k}={v}"));
-        app.docker.on_host(REACHABLE, &env).await.inspect_err(|e| eprintln!("[dashboard] addresses: {e}")).is_ok()
+        let web = if c.web_ip == c.outer_ip { "" } else { &c.web_ip };
+        let (devices, inner, line) = c.home.as_ref().map_or(("", "", ""), |h| (&h.card, &h.inner, &h.line));
+        // On a card without a router the machine has no other address, so this one brings its network along.
+        let size = if c.web_card == c.card { "32" } else { "24" };
+        let env = [
+            ("WEB", web),
+            ("CARD", &c.web_card),
+            ("SIZE", size),
+            ("CLASH", &c.clash_ip),
+            ("PIHOLE", &c.pihole_ip),
+            ("DEVICES", devices),
+            ("INNER", inner),
+            ("LINE", line),
+        ]
+        .map(|(k, v)| format!("{k}={v}"));
+        app.docker.with_host_tools(REACHABLE, &env).await.inspect_err(|e| eprintln!("[dashboard] addresses: {e}")).is_ok()
+    }
+
+    /// The network on the devices' card. Another card or range means a new one, which both containers have to leave first.
+    async fn home_network(&self, app: &App) -> Result<(), String> {
+        let (c, d) = (&app.cfg, &app.docker);
+        let Some(home) = &c.home else { return Ok(()) };
+        if let Some(here) = d.network(HOME_NETWORK).await? {
+            let range = &here["IPAM"]["Config"][0];
+            if here["Options"]["parent"] == home.card && range["Subnet"] == c.lan_subnet && range["Gateway"] == home.inner {
+                return Ok(());
+            }
+            let _g = self.working.lock().await;
+            for name in ["clash", "pihole"] {
+                if d.find(name).await?.is_some_and(|c| !c["NetworkSettings"]["Networks"][HOME_NETWORK].is_null()) {
+                    self.say(name, "Moving", None);
+                    d.remove(name).await?;
+                }
+            }
+            d.drop_network(HOME_NETWORK).await?;
+        }
+        // The machine's address stands in as the router, so that Docker gives it to nobody else.
+        d.create_line(HOME_NETWORK, &home.card, &c.lan_subnet, &home.inner).await
+    }
+
+    /// Once the devices are back at the router.
+    async fn leave_home_network(&self, app: &App) -> Result<(), String> {
+        if app.cfg.home.is_none() && app.docker.network(HOME_NETWORK).await?.is_some() {
+            app.docker.drop_network(HOME_NETWORK).await?;
+        }
+        Ok(())
+    }
+
+    /// Whether a container is where it should be, and knows where the others are.
+    async fn in_place(&self, app: &App, name: &str, here: &Value) -> Result<bool, String> {
+        let c = &app.cfg;
+        let ip = if name == "clash" { &c.clash_ip } else { &c.pihole_ip };
+        let networks = &here["NetworkSettings"]["Networks"];
+        let at = |network: &str| networks[network]["IPAMConfig"]["IPv4Address"].as_str();
+        let there = match &c.home {
+            Some(home) => at(HOME_NETWORK) == Some(ip) && (name != "clash" || at(&c.clash_network) == Some(&home.line)),
+            None => {
+                let had: Vec<_> =
+                    networks.as_object().into_iter().flatten().filter_map(|(_, n)| n["IPAMConfig"]["IPv4Address"].as_str()).collect();
+                networks[HOME_NETWORK].is_null() && (had.is_empty() || had.contains(&ip.as_str()))
+            }
+        };
+        let wanted = spec(app, name).await?;
+        let list = |v: &Value| v.as_array().into_iter().flatten().filter_map(|e| e.as_str().map(String::from)).collect::<Vec<_>>();
+        let (want, have) = (list(&wanted["Env"]), list(&here["Config"]["Env"]));
+        let value = |all: &[String], key: &str| all.iter().find_map(|e| e.strip_prefix(key).map(String::from));
+        let same = FIXED.iter().all(|key| match value(&have, key) {
+            Some(had) => value(&want, key).is_none_or(|w| w == had),
+            None => true,
+        });
+        Ok(there && same)
+    }
+
+    /// Make a container, with Clash's second foot at the router.
+    async fn make(&self, app: &App, name: &str) -> Result<(), String> {
+        app.docker.create(name, &spec(app, name).await?).await?;
+        match &app.cfg.home {
+            Some(home) if name == "clash" => app.docker.join_clash(&app.cfg.clash_network, &home.line).await,
+            _ => Ok(()),
+        }
     }
 
     async fn ensure(&self, app: &App, name: &str) -> Result<(), String> {
@@ -157,12 +258,10 @@ impl Engine {
             return if before["State"]["Running"] == true { Ok(()) } else { d.action(name, "start").await };
         }
         if let Some(here) = here {
-            let ip = if name == "clash" { &app.cfg.clash_ip } else { &app.cfg.pihole_ip };
-            let networks = here["NetworkSettings"]["Networks"].as_object();
-            let had: Vec<_> = networks.into_iter().flatten().filter_map(|(_, n)| n["IPAMConfig"]["IPv4Address"].as_str()).collect();
-            if had.is_empty() || had.contains(&ip.as_str()) {
+            if self.in_place(app, name, &here).await? {
                 return Ok(());
             }
+            let ip = if name == "clash" { &app.cfg.clash_ip } else { &app.cfg.pihole_ip };
             self.say(name, &format!("Moving to {ip}"), None);
             d.remove(name).await?;
         }
@@ -174,8 +273,11 @@ impl Engine {
         if name == "clash" {
             app.prepare_clash().await?;
         }
-        d.create(name, &spec(app, name).await?).await?;
-        if let Err(e) = d.action(name, "start").await {
+        let started = async {
+            self.make(app, name).await?;
+            d.action(name, "start").await
+        };
+        if let Err(e) = started.await {
             // Leaves nothing behind that looks installed.
             d.remove(name).await?;
             let ip = if name == "clash" { &app.cfg.clash_ip } else { &app.cfg.pihole_ip };
@@ -216,10 +318,9 @@ impl Engine {
         let _change = app.change.lock().await;
         let was_online = name == "clash" && app.online(&app.state()).await;
         let old = format!("{name}-old");
-        let new = spec(app, name).await?;
         d.rename(name, &old).await?;
         let swapped = async {
-            d.create(name, &new).await?;
+            self.make(app, name).await?;
             d.stop(&old).await?;
             d.action(name, "start").await?;
             self.say(name, "Checking", None);
@@ -331,13 +432,15 @@ async fn spec(app: &App, name: &str) -> Result<Value, String> {
     let c = &app.cfg;
     let zone = format!("TZ={}", std::env::var("TZ").unwrap_or("UTC".into()));
     let (network, ip) = if name == "clash" { (&c.clash_network, &c.clash_ip) } else { (&c.pihole_network, &c.pihole_ip) };
+    let network = if c.home.is_some() { HOME_NETWORK } else { network };
     let mut spec = if name == "clash" {
         let config = outside(&app.docker, &c.clash_dir).await?;
         json!({
-            "Entrypoint": ["sh", "-c", START_CLASH],
+            "Entrypoint": ["sh", "-c", START_CLASH.replace("  @GUARD@", GUARD)],
             "Env": [
                 zone, format!("GATEWAY_IP={}", c.lan_gateway), format!("CLASH_IP={ip}"), format!("PIHOLE_IP={}", c.pihole_ip),
-                format!("DASHBOARD_IP={}", c.machine_ip), format!("PRIVATE_PORTS={} {SPEED_PORT}", c.clash_port)
+                format!("DASHBOARD_IP={}", c.machine_ip), format!("LINE_IP={}", c.home.as_ref().map_or("", |h| &h.line)),
+                format!("PRIVATE_PORTS={} {SPEED_PORT}", c.clash_port)
             ],
             "Healthcheck": {
                 "Test": ["CMD-SHELL", format!(

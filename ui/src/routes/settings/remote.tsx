@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { Choices } from "@/components/choices"
 import { useConfirm } from "@/components/confirm"
 import { AreaField, text, TextField } from "@/components/form"
@@ -18,37 +18,98 @@ import { queries, useAction, type Tunnel } from "@/lib/api"
 import { copy } from "@/lib/copy"
 import { load } from "@/lib/load"
 import { useQuery } from "@/lib/query"
+import { cn } from "@/lib/utils"
 
-const CLOUDFLARE =
-  "https://one.dash.cloudflare.com/?to=/:account/networks/tunnels"
+const CLOUDFLARE = "https://dash.cloudflare.com/?to=/:account/tunnels"
 
-function Steps({ target }: { target: string }) {
+const list =
+  "grid list-decimal gap-2 pl-5 text-sm text-pretty marker:text-muted-foreground"
+
+function TunnelsLink() {
   return (
-    <ol className="grid list-decimal gap-2 pl-5 text-sm text-pretty marker:text-muted-foreground">
-      <li>
-        Open{" "}
-        <a
-          href={CLOUDFLARE}
-          target="_blank"
-          rel="noreferrer"
-          className="underline underline-offset-4"
-        >
-          Tunnels on Cloudflare
-        </a>{" "}
-        and create one of the type Cloudflared.
-      </li>
-      <li>Copy the install command it shows, and paste it below.</li>
-      <li>
-        Give the tunnel an address on your domain, with type HTTP and URL{" "}
-        <button
-          type="button"
-          onClick={() => copy(target)}
-          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {target}
-        </button>
-      </li>
-    </ol>
+    <a
+      href={CLOUDFLARE}
+      target="_blank"
+      rel="noreferrer"
+      className="underline underline-offset-4"
+    >
+      Tunnels on Cloudflare
+    </a>
+  )
+}
+
+function MakeTunnel() {
+  return (
+    <section className="grid gap-3">
+      <h3 className="text-sm font-medium">1. Make a tunnel</h3>
+      <ol className={list}>
+        <li>
+          Open <TunnelsLink /> and press <b>Create a tunnel</b>.
+        </li>
+        <li>
+          Type any name, like <b>home</b>, and press <b>Create Tunnel</b>.
+        </li>
+        <li>
+          Pick any system. Copy the command under <b>Install and Run</b>. You
+          don't have to run it anywhere.
+        </li>
+        <li>Paste it below, type your dashboard password and turn it on.</li>
+      </ol>
+    </section>
+  )
+}
+
+/** The form on Cloudflare's website, field by field. */
+function AddAddress({ target, title }: { target: string; title: string }) {
+  const url = `http://${target}`
+  const fields = [
+    ["Subdomain", "Any word you like, for example home"],
+    ["Domain", "Pick your domain from the list"],
+    ["Path", "Leave it empty"],
+  ]
+  return (
+    <section className="grid gap-3">
+      <h3 className="text-sm font-medium">{title}</h3>
+      <ol className={list}>
+        <li>
+          Open <TunnelsLink /> and click your tunnel.
+        </li>
+        <li>
+          Go to <b>Routes</b>, press <b>Add route</b> and pick{" "}
+          <b>Published application</b>.
+        </li>
+        <li>Fill it in like this:</li>
+      </ol>
+      <dl className="grid gap-x-6 gap-y-1 rounded-xl border bg-background px-4 py-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-y-3">
+        {fields.map(([name, value]) => (
+          <Fragment key={name}>
+            <dt className="font-medium">{name}</dt>
+            <dd className="text-muted-foreground max-sm:mb-2">{value}</dd>
+          </Fragment>
+        ))}
+        <dt className="font-medium">Service URL</dt>
+        <dd className="flex flex-wrap items-center gap-2">
+          <code className="min-w-0 font-mono text-[13px] break-all">{url}</code>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => copy(url)}
+          >
+            <CopyIcon />
+            Copy
+          </Button>
+        </dd>
+      </dl>
+      <ol start={4} className={list}>
+        <li>
+          Check that the Service URL starts with <b>http</b>, not <b>https</b>.
+        </li>
+        <li>
+          Press <b>Add route</b>. Your address shows up on this page by itself.
+        </li>
+      </ol>
+    </section>
   )
 }
 
@@ -112,7 +173,7 @@ function TurnOn({ tunnel }: { tunnel: Tunnel }) {
           />
           {way === "own" && (
             <>
-              <Steps target={tunnel.target} />
+              <MakeTunnel />
               <AreaField
                 label="Command from Cloudflare"
                 name="token"
@@ -137,6 +198,12 @@ function TurnOn({ tunnel }: { tunnel: Tunnel }) {
               The dashboard has no password. It needs one before it can be
               opened from outside.
             </p>
+          )}
+          {way === "own" && (
+            <AddAddress
+              target={tunnel.target}
+              title="2. After turning it on, give it an address"
+            />
           )}
         </div>
       </Panel>
@@ -166,12 +233,14 @@ function TurnedOn({ tunnel: t }: { tunnel: Tunnel }) {
       })
   }
   const live = t.connected && t.address
+  // Only Cloudflare's website can go on from here.
+  const waiting = t.own && t.connected && !t.address
   return (
     <Panel
       title="Remote access"
       detail={
         <Badge variant={live ? "default" : "secondary"}>
-          {live ? "On" : "Connecting"}
+          {live ? "On" : waiting ? "One step left" : "Connecting"}
         </Badge>
       }
       footer={
@@ -181,35 +250,47 @@ function TurnedOn({ tunnel: t }: { tunnel: Tunnel }) {
       }
     >
       <div className="grid gap-4">
-        <div className="flex min-h-16 flex-wrap items-center gap-3 rounded-xl border bg-background px-4 py-3">
-          {t.address ? (
-            <>
-              <span className="min-w-0 flex-1 basis-60 truncate font-mono text-sm">
-                {t.address.replace("https://", "")}
+        {waiting ? (
+          <AddAddress
+            target={t.target}
+            title="The tunnel is connected. Now give it an address"
+          />
+        ) : (
+          <div className="flex min-h-16 flex-wrap items-center gap-3 rounded-xl border bg-background px-4 py-3">
+            {t.address ? (
+              <>
+                <span className="min-w-0 flex-1 basis-60 truncate font-mono text-sm">
+                  {t.address.replace("https://", "")}
+                </span>
+                <Button variant="outline" onClick={() => copy(t.address!)}>
+                  <CopyIcon />
+                  Copy
+                </Button>
+                <a
+                  href={t.address}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonVariants()}
+                >
+                  <ArrowUpRightIcon />
+                  Open
+                </a>
+              </>
+            ) : (
+              <span className="flex items-center gap-3 text-sm text-muted-foreground">
+                <Loader2Icon className="size-4 animate-spin" />
+                Getting an address
               </span>
-              <Button variant="outline" onClick={() => copy(t.address!)}>
-                <CopyIcon />
-                Copy
-              </Button>
-              <a
-                href={t.address}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants()}
-              >
-                <ArrowUpRightIcon />
-                Open
-              </a>
-            </>
-          ) : (
-            <span className="flex items-center gap-3 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" />
-              Getting an address
-            </span>
-          )}
-        </div>
+            )}
+          </div>
+        )}
         {t.problem && (
-          <p className="flex items-start gap-2 text-sm text-destructive">
+          <p
+            className={cn(
+              "flex items-start gap-2 text-sm",
+              waiting ? "text-muted-foreground" : "text-destructive"
+            )}
+          >
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
             {t.problem}
           </p>

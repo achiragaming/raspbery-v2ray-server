@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { LogView, type LogFilter } from "@/components/log-view"
@@ -11,7 +13,7 @@ const FILTERS: LogFilter[] = [
   ["Problems", (l) => l.tone !== "plain"],
 ]
 
-export function ClashLogs() {
+function ClashLogs() {
   const devices = useQuery(queries.devices).data?.devices ?? NONE
   const lines = useCallback(
     (d: { text: string }) => clashLines(d.text, devices),
@@ -26,3 +28,8 @@ export function ClashLogs() {
     />
   )
 }
+
+export const Route = createFileRoute("/clash/logs")({
+  loader: load([queries.logs("clash"), queries.devices]),
+  component: ClashLogs,
+})

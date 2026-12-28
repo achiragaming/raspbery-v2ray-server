@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -93,7 +95,7 @@ function NodeDialog({ node, onClose }: { node: Node; onClose: () => void }) {
   )
 }
 
-export function Nodes() {
+function Nodes() {
   const query = useQuery(queries.routing)
   const proxies = useQuery(queries.proxies)
   const live = useQuery(queries.live).data
@@ -239,3 +241,8 @@ export function Nodes() {
     </>
   )
 }
+
+export const Route = createFileRoute("/clash/nodes")({
+  loader: load([queries.routing, queries.proxies, queries.live]),
+  component: Nodes,
+})

@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
 import {
@@ -69,7 +71,7 @@ const FIRST = [
   "stats/query_types",
   "stats/upstreams",
 ]
-export const activityQueries = FIRST.map((path) => queries.pihole(path))
+const activityQueries = FIRST.map((path) => queries.pihole(path))
 
 function BlockingControl() {
   const query = useQuery(queries.pihole<Blocking>("dns/blocking", 5000))
@@ -184,7 +186,7 @@ function Top<T>({
   )
 }
 
-export function DnsActivity() {
+function DnsActivity() {
   const [days, setDays] = useState("1")
   const live = days === "1"
   const span = params(range(days))
@@ -269,3 +271,8 @@ export function DnsActivity() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/")({
+  loader: load(activityQueries),
+  component: DnsActivity,
+})

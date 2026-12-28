@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -118,7 +120,7 @@ function DomainDialog({
   )
 }
 
-export function DnsDomains() {
+function DnsDomains() {
   const query = useQuery(queries.pihole<{ domains: DomainRule[] }>("domains"))
   const [search, setSearch] = useState("")
   const [editing, setEditing] = useState<DomainRule | "new" | null>(null)
@@ -239,3 +241,8 @@ export function DnsDomains() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/domains")({
+  loader: load([queries.pihole("domains"), queries.pihole("groups")]),
+  component: DnsDomains,
+})

@@ -139,8 +139,9 @@
   }
 }
 
-html:not(.signed-in) .prebuilt {
-  display: none;
+/* Whoever has to sign in first shouldn't see the prebuilt page. */
+html:not(.signed-in, .ready) body {
+  visibility: hidden;
 }
 
 .theme-change,

@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon, PinIcon } from "@/components/icons"
 import { Fragment, useState } from "react"
@@ -284,7 +286,7 @@ function GroupPanel({
   )
 }
 
-export function Groups() {
+function Groups() {
   const query = useQuery(queries.routing)
   const proxies = useQuery(queries.proxies)
   const [editing, setEditing] = useState<Group | "new" | null>(null)
@@ -317,3 +319,8 @@ export function Groups() {
     </>
   )
 }
+
+export const Route = createFileRoute("/clash/groups")({
+  loader: load([queries.routing, queries.proxies]),
+  component: Groups,
+})

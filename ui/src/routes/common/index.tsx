@@ -1,5 +1,6 @@
+import { Link, createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { useMemo, useState } from "react"
 import { DataTable, type Column } from "@/components/data-table"
 import { FormDialog, text, TextField } from "@/components/form"
@@ -34,7 +35,7 @@ const untilMorning = () => {
   t.setHours(7, 0, 0, 0)
   return Math.ceil((t.getTime() - Date.now()) / 60000)
 }
-export function Devices() {
+function Devices() {
   const query = useQuery(queries.devices)
   const usage = useQuery(queries.usage(1)).data
   const [search, setSearch] = useState("")
@@ -217,3 +218,8 @@ export function Devices() {
     </>
   )
 }
+
+export const Route = createFileRoute("/common/")({
+  loader: load([queries.devices, queries.usage(1)]),
+  component: Devices,
+})

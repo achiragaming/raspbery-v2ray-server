@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
 import {
@@ -76,7 +78,7 @@ function Top({ title, rows, ...rest }: TopProps) {
 const SERIES = [[DOWN, UP], [DOWN], [UP]]
 const size = (u: { down: number; up: number }) => u.down + u.up
 
-export function Traffic() {
+function Traffic() {
   const [days, setDays] = useState(1)
   const [device, setDevice] = useState("")
   const [node, setNode] = useState("")
@@ -268,3 +270,8 @@ export function Traffic() {
     </>
   )
 }
+
+export const Route = createFileRoute("/clash/")({
+  loader: load([queries.usage(1), queries.devices, queries.live]),
+  component: Traffic,
+})

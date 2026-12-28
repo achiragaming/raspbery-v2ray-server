@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, text, TextField } from "@/components/form"
@@ -43,7 +45,7 @@ function List({
   )
 }
 
-export function DnsRecords() {
+function DnsRecords() {
   const query = useQuery(queries.pihole<Records>("config/dns"))
   const { mutate } = useAction()
   const confirm = useConfirm()
@@ -165,3 +167,8 @@ export function DnsRecords() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/records")({
+  loader: load([queries.pihole("config/dns")]),
+  component: DnsRecords,
+})

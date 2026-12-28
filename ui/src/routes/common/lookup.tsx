@@ -1,3 +1,4 @@
+import { createFileRoute } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { text } from "@/components/form"
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils"
 
 const row = "flex min-h-11 items-center justify-between gap-6 px-6 py-2 text-sm"
 
-export function SiteLookup() {
+function SiteLookup() {
   const [site, setSite] = useState("")
   const lookup = useQuery({
     queryKey: ["lookup", site],
@@ -99,3 +100,7 @@ export function SiteLookup() {
     </Panel>
   )
 }
+
+export const Route = createFileRoute("/common/lookup")({
+  component: SiteLookup,
+})

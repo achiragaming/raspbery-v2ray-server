@@ -1,5 +1,6 @@
+import { Link, createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { useConfirm } from "@/components/confirm"
 import {
   DownloadIcon,
@@ -28,7 +29,7 @@ const STOPPED: Record<string, string> = {
   pihole: "DNS stops working on all devices while Pi-hole is down.",
 }
 
-export function Containers() {
+function Containers() {
   const query = useQuery(queries.overview)
   const { mutate, isPending } = useAction()
   const confirm = useConfirm()
@@ -122,7 +123,13 @@ export function Containers() {
                     <Button
                       variant="outline"
                       nativeButton={false}
-                      render={<Link to={`/${c.name}/logs`} />}
+                      render={
+                        <Link
+                          to={
+                            c.name === "clash" ? "/clash/logs" : "/pihole/logs"
+                          }
+                        />
+                      }
                     >
                       Logs
                     </Button>
@@ -181,3 +188,8 @@ export function Containers() {
     </>
   )
 }
+
+export const Route = createFileRoute("/settings/containers")({
+  loader: load([queries.overview]),
+  component: Containers,
+})

@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { OptionSelect, targetOptions } from "@/components/option-select"
@@ -124,7 +126,7 @@ function Table({ routing, search }: { routing: Routing; search: string }) {
   ))
 }
 
-export function Services() {
+function Services() {
   const query = useQuery(queries.routing)
   const [search, setSearch] = useState("")
   return (
@@ -145,3 +147,8 @@ export function Services() {
     </Panel>
   )
 }
+
+export const Route = createFileRoute("/clash/services")({
+  loader: load([queries.routing]),
+  component: Services,
+})

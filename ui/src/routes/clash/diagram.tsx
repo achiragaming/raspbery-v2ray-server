@@ -1,9 +1,11 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { ConfigDiagram } from "@/components/config-diagram"
 import { Load, Panel } from "@/components/panel"
 import { queries } from "@/lib/api"
 
-export function Diagram() {
+function Diagram() {
   const query = useQuery(queries.configs)
   const proxies = useQuery(queries.proxies).data
   return (
@@ -19,3 +21,15 @@ export function Diagram() {
     </Load>
   )
 }
+
+export const Route = createFileRoute("/clash/diagram")({
+  loader: load([
+    queries.configs,
+    queries.proxies,
+    queries.system,
+    queries.lines,
+    queries.live,
+    queries.overview,
+  ]),
+  component: Diagram,
+})

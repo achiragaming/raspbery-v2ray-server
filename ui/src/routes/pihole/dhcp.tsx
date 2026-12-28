@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -152,7 +154,7 @@ function Leases() {
   )
 }
 
-export function Dhcp() {
+function Dhcp() {
   const query = useQuery(queries.settings)
   return (
     <>
@@ -163,3 +165,8 @@ export function Dhcp() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/dhcp")({
+  loader: load([queries.settings, queries.pihole("dhcp/leases")]),
+  component: Dhcp,
+})

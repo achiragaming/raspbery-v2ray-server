@@ -51,7 +51,7 @@ export function useTheme() {
       return () => listeners.delete(run)
     },
     () => theme,
-    () => theme
+    () => "system" as const
   )
   return { theme: value, setTheme }
 }

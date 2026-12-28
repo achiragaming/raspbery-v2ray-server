@@ -1,5 +1,6 @@
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
 import { ArrowUpRightIcon } from "@/components/icons"
 import { useMemo, useState, type ReactNode } from "react"
 import {
@@ -42,7 +43,7 @@ import {
 import { cn } from "@/lib/utils"
 
 const speed = (value = 0) => `${mbps(value).toFixed(1)} Mbps`
-export const overviewQueries = [
+const overviewQueries = [
   queries.overview,
   queries.traffic,
   queries.routing,
@@ -247,7 +248,7 @@ function DevicesToday() {
   )
 }
 
-export function Overview() {
+function Overview() {
   const query = useQuery(queries.overview)
   const routing = useQuery(queries.routing)
   const run = useAction()
@@ -392,3 +393,8 @@ export function Overview() {
     </Page>
   )
 }
+
+export const Route = createFileRoute("/")({
+  loader: load(overviewQueries),
+  component: Overview,
+})

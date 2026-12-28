@@ -1,5 +1,6 @@
+import { Link, createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { GripVerticalIcon, LockIcon } from "@/components/icons"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -336,7 +337,7 @@ function RuleTable({
   )
 }
 
-export function Rules() {
+function Rules() {
   const query = useQuery(queries.routing)
   const [editing, setEditing] = useState<number | null>(null)
   return (
@@ -367,3 +368,8 @@ export function Rules() {
     </>
   )
 }
+
+export const Route = createFileRoute("/clash/rules")({
+  loader: load([queries.routing, queries.system]),
+  component: Rules,
+})

@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -133,7 +135,7 @@ function ClientDialog({
   )
 }
 
-export function DnsClients() {
+function DnsClients() {
   const groups = useQuery(dnsGroups)
   const clients = useQuery(queries.pihole<{ clients: DnsClient[] }>("clients"))
   const [group, setGroup] = useState<DnsGroup | "new" | null>(null)
@@ -256,3 +258,8 @@ export function DnsClients() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/clients")({
+  loader: load([queries.pihole("clients"), queries.pihole("groups")]),
+  component: DnsClients,
+})

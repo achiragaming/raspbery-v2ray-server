@@ -1,5 +1,6 @@
+import { Link, createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { ChevronDownIcon, ChevronRightIcon, LockIcon } from "@/components/icons"
 import { Fragment } from "react"
 import { Dot, Load, Panel } from "@/components/panel"
@@ -68,7 +69,7 @@ function Path({ s }: { s: System }) {
 const row =
   "flex min-h-12 items-center justify-between gap-6 px-6 py-2.5 text-sm"
 
-export function SystemPage() {
+function SystemPage() {
   return (
     <Load query={useQuery(queries.system)}>
       {(s) => (
@@ -144,3 +145,8 @@ export function SystemPage() {
     </Load>
   )
 }
+
+export const Route = createFileRoute("/common/system")({
+  loader: load([queries.system, queries.overview]),
+  component: SystemPage,
+})

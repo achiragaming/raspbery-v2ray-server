@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -13,7 +15,7 @@ import { useSiteRule } from "@/lib/site-rule"
 const id = (c: Connection) => c.id
 const WIDTHS = [0, 120, 140, 150, 84, 84, 92, 60]
 
-export function Connections() {
+function Connections() {
   const query = useQuery(queries.connections)
   const [search, setSearch] = useState("")
   const { mutate, isPending } = useAction()
@@ -147,3 +149,8 @@ export function Connections() {
     </Panel>
   )
 }
+
+export const Route = createFileRoute("/clash/connections")({
+  loader: load([queries.connections, queries.routing]),
+  component: Connections,
+})

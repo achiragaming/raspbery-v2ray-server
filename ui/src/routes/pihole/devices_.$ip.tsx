@@ -1,5 +1,5 @@
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useParams } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "@/components/icons"
 import { useState } from "react"
 import { LookupChart, Ranking } from "@/components/charts"
@@ -250,8 +250,8 @@ function Sites({
   )
 }
 
-export function PiholeDevice() {
-  const { ip } = useParams({ strict: false }) as { ip: string }
+function PiholeDevice() {
+  const { ip } = Route.useParams()
   const [days, setDays] = useState(1)
   const device = useQuery(queries.devices).data?.devices.find(
     (d) => d.ip === ip
@@ -320,3 +320,7 @@ export function PiholeDevice() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/devices_/$ip")({
+  component: PiholeDevice,
+})

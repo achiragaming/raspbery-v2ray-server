@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -268,7 +270,7 @@ function Actions() {
   )
 }
 
-export function DnsTools() {
+function DnsTools() {
   return (
     <>
       <Search />
@@ -278,3 +280,13 @@ export function DnsTools() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/tools")({
+  loader: load([
+    queries.pihole("info/messages"),
+    queries.pihole("info/system"),
+    queries.pihole("info/version"),
+    queries.pihole("info/database"),
+  ]),
+  component: DnsTools,
+})

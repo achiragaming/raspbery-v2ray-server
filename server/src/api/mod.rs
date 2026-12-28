@@ -48,15 +48,13 @@ fn body<T: DeserializeOwned>(request: &Request) -> Result<T, Fail> {
     serde_json::from_slice(&request.body).map_err(|_| "That request isn't valid".into())
 }
 
-const SECURITY: [(&str, &str); 3] = [
-    (
-        "content-security-policy",
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; \
-         connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-    ),
-    ("x-content-type-options", "nosniff"),
-    ("referrer-policy", "no-referrer"),
-];
+/// What a page may load and run. `scripts` are the inline ones it brings, by hash.
+fn policy(scripts: &str) -> String {
+    format!(
+        "default-src 'none'; script-src 'self'{scripts}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; \
+         connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+}
 
 pub async fn handle(app: Rc<App>, request: Request) -> Response {
     let path = request.url.path().to_string();
@@ -69,9 +67,11 @@ pub async fn handle(app: Rc<App>, request: Request) -> Response {
         None if path == "/health" => Response::new(200, "text/plain", "ok"),
         None => assets::file(&path),
     };
-    for (name, value) in SECURITY {
-        response.headers.set(name, value);
+    if response.headers.get("content-security-policy").is_none() {
+        response.headers.set("content-security-policy", &policy(""));
     }
+    response.headers.set("x-content-type-options", "nosniff");
+    response.headers.set("referrer-policy", "no-referrer");
     if response.headers.get("cache-control").is_none() {
         response.headers.set("cache-control", "no-store");
     }

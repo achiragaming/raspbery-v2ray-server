@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -94,7 +96,7 @@ function ListDialog({
   )
 }
 
-export function DnsLists() {
+function DnsLists() {
   const query = useQuery(queries.pihole<{ lists: DnsList[] }>("lists", 10_000))
   const update = useQuery(queries.listsUpdate)
   const [editing, setEditing] = useState<DnsList | "new" | null>(null)
@@ -239,3 +241,12 @@ export function DnsLists() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/lists")({
+  loader: load([
+    queries.pihole("lists"),
+    queries.pihole("groups"),
+    queries.listsUpdate,
+  ]),
+  component: DnsLists,
+})

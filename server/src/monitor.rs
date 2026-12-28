@@ -128,13 +128,13 @@ impl Monitor {
             if let Ok(connections) = app.clash.get(&["connections"]).await {
                 self.usage.borrow_mut().record(&connections, &Zoned::now());
             }
-            if tick % 15 == 0 {
+            if tick.is_multiple_of(15) {
                 self.health(app).await;
             }
-            if tick % 60 == 0 {
+            if tick.is_multiple_of(60) {
                 self.new_devices(app).await;
             }
-            if tick % SAVE_EVERY == 0 {
+            if tick.is_multiple_of(SAVE_EVERY) {
                 self.save(app.state().history_days.into());
             }
             tick += 1;

@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { ConfigDiagram } from "@/components/config-diagram"
@@ -65,7 +67,7 @@ function NewConfig({
   )
 }
 
-export function Configs() {
+function Configs() {
   const query = useQuery(queries.configs)
   const file = useQuery(queries.configFile)
   const proxies = useQuery(queries.proxies).data
@@ -166,3 +168,16 @@ export function Configs() {
     </>
   )
 }
+
+export const Route = createFileRoute("/clash/configs")({
+  loader: load([
+    queries.configs,
+    queries.configFile,
+    queries.proxies,
+    queries.system,
+    queries.lines,
+    queries.live,
+    queries.overview,
+  ]),
+  component: Configs,
+})

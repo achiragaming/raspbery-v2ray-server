@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -104,7 +106,7 @@ function SetDialog({
   )
 }
 
-export function RuleSets() {
+function RuleSets() {
   const query = useQuery(queries.routing)
   const live = useQuery(queries.ruleSets)
   const [editing, setEditing] = useState<number | null>(null)
@@ -199,3 +201,8 @@ export function RuleSets() {
     </>
   )
 }
+
+export const Route = createFileRoute("/clash/rule-sets")({
+  loader: load([queries.routing, queries.ruleSets]),
+  component: RuleSets,
+})

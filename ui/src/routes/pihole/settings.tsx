@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { OptionSelect } from "@/components/option-select"
@@ -126,7 +128,7 @@ function Control({
   )
 }
 
-export function PiholeSettingsPage() {
+function PiholeSettingsPage() {
   const query = useQuery(
     queries.pihole<{ config: Tree }>("config?detailed=true")
   )
@@ -208,3 +210,8 @@ export function PiholeSettingsPage() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/settings")({
+  loader: load([queries.pihole("config?detailed=true")]),
+  component: PiholeSettingsPage,
+})

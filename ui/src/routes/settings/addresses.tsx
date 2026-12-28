@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { useConfirm } from "@/components/confirm"
@@ -83,7 +85,12 @@ function Form({ addresses: a }: { addresses: Addresses }) {
   )
 }
 
-export function AddressesPage() {
+function AddressesPage() {
   const query = useQuery(queries.addresses)
   return <Load query={query}>{(a) => <Form addresses={a} />}</Load>
 }
+
+export const Route = createFileRoute("/settings/addresses")({
+  loader: load([queries.addresses]),
+  component: AddressesPage,
+})

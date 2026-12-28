@@ -1,5 +1,6 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
 import { ChevronRightIcon } from "@/components/icons"
 import { useMemo, useState } from "react"
 import { Sparkline } from "@/components/charts"
@@ -21,11 +22,11 @@ const blockedTop = queries.pihole<Clients>(
 )
 const allTop = queries.pihole<Clients>("stats/top_clients?count=200", LIVE)
 const history = queries.pihole<PerClient>("history/clients?N=200", LIVE)
-export const deviceListQueries = [queries.devices, blockedTop, allTop, history]
+const deviceListQueries = [queries.devices, blockedTop, allTop, history]
 
 const tally = (c?: Clients) => new Map(c?.clients.map((x) => [x.ip, x.count]))
 
-export function PiholeDevices() {
+function PiholeDevices() {
   const devices = useQuery(queries.devices)
   const all = useQuery(allTop).data
   const blocked = useQuery(blockedTop).data
@@ -126,3 +127,8 @@ export function PiholeDevices() {
     </Panel>
   )
 }
+
+export const Route = createFileRoute("/pihole/devices")({
+  loader: load(deviceListQueries),
+  component: PiholeDevices,
+})

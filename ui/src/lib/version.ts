@@ -1,4 +1,8 @@
-const mine = new URL(import.meta.url).pathname
+const mine = import.meta.env.SSR
+  ? ""
+  : new URL(
+      document.querySelector<HTMLLinkElement>("link[rel=stylesheet]")!.href
+    ).pathname
 
 /** Reload when the dashboard was updated while this page was open. */
 export async function reloadIfOld() {

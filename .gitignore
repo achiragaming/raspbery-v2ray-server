@@ -24,7 +24,7 @@ Thumbs.db
 # Dashboard
 server/target/
 ui/dist/
-ui/dist-ssr/
+ui/.tanstack/
 
 # Built by installer/build.sh
 gateway-install.sh

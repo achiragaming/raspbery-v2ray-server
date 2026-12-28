@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useCallback, useState } from "react"
 import { LogView, type LogFilter } from "@/components/log-view"
@@ -21,7 +23,7 @@ const PLAIN: LogFilter[] = [
   ["Problems", (l) => l.tone !== "plain"],
 ]
 
-export function PiholeLogs() {
+function PiholeLogs() {
   const [file, setFile] = useState("dnsmasq")
   const dns = file === "dnsmasq"
   const query = useQuery(queries.piholeLog(file))
@@ -50,3 +52,8 @@ export function PiholeLogs() {
     />
   )
 }
+
+export const Route = createFileRoute("/pihole/logs")({
+  loader: load([queries.pihole("logs/dnsmasq"), queries.devices]),
+  component: PiholeLogs,
+})

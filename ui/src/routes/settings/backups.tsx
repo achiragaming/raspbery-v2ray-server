@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useRef } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -5,7 +7,7 @@ import { Blank, Load, Panel } from "@/components/panel"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { queries, useAction } from "@/lib/api"
 
-export function Backups() {
+function Backups() {
   const query = useQuery(queries.backups)
   const file = useRef<HTMLInputElement>(null)
   const { mutate, isPending } = useAction()
@@ -106,3 +108,8 @@ export function Backups() {
     </>
   )
 }
+
+export const Route = createFileRoute("/settings/backups")({
+  loader: load([queries.backups]),
+  component: Backups,
+})

@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { AreaField, text, TextField } from "@/components/form"
 import { Load, Panel } from "@/components/panel"
@@ -76,10 +78,15 @@ function Form({ settings }: { settings: Settings }) {
   )
 }
 
-export function ClashSettingsPage() {
+function ClashSettingsPage() {
   return (
     <Load query={useQuery(queries.settings)}>
       {(s) => <Form key={JSON.stringify(s.clash)} settings={s} />}
     </Load>
   )
 }
+
+export const Route = createFileRoute("/clash/settings")({
+  loader: load([queries.settings]),
+  component: ClashSettingsPage,
+})

@@ -85,7 +85,7 @@ Turn DHCP on the router back on first.
 | Folder | What it has |
 | --- | --- |
 | `server` | The dashboard's server, in Rust |
-| `ui` | The website, in React |
+| `ui` | The website, in React with TanStack Start. Every page is prebuilt, so it needs no Node server |
 | `installer` | The scripts behind `gateway-install.sh` |
 
 ## Build the install file

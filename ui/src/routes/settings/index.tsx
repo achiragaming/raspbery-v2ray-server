@@ -1,3 +1,4 @@
+import { createFileRoute } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -163,7 +164,7 @@ function ServicePassword({ name, path }: { name: string; path: string }) {
   )
 }
 
-export function Account() {
+function Account() {
   return (
     <>
       <Login />
@@ -172,3 +173,7 @@ export function Account() {
     </>
   )
 }
+
+export const Route = createFileRoute("/settings/")({
+  component: Account,
+})

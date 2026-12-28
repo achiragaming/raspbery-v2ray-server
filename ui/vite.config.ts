@@ -1,17 +1,26 @@
-import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
+import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    // Every page becomes an HTML file, and `_shell.html` serves the ones with an address in their path.
+    tanstackStart({
+      spa: { enabled: true, maskPath: "/pihole/devices/shell" },
+      prerender: {
+        enabled: true,
+        autoSubfolderIndex: false,
+        autoStaticPathsDiscovery: true,
+        crawlLinks: false,
+        failOnError: true,
+      },
+    }),
+    react(),
+  ],
   server: {
     proxy: { "/api": process.env.GATEWAY ?? "http://127.0.0.1:18088" },
   },
-  resolve: {
-    alias: {
-      "@": resolve(import.meta.dirname, "./src"),
-    },
-  },
+  resolve: { tsconfigPaths: true },
 })

@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -149,7 +151,7 @@ function Editor({
   )
 }
 
-export function Schedules() {
+function Schedules() {
   const query = useQuery(queries.devices)
   const [editing, setEditing] = useState<number | null>(null)
   const { mutate } = useAction()
@@ -235,3 +237,8 @@ export function Schedules() {
     </>
   )
 }
+
+export const Route = createFileRoute("/common/schedules")({
+  loader: load([queries.devices]),
+  component: Schedules,
+})

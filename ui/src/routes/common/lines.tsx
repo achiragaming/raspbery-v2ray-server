@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -226,7 +228,7 @@ function LineCard({
   )
 }
 
-export function LinesPage() {
+function LinesPage() {
   const query = useQuery(queries.lines)
   const live = useQuery(queries.live).data
   const cards = useQuery({ ...queries.cards, staleTime: Infinity }).data
@@ -331,3 +333,8 @@ export function LinesPage() {
     </Load>
   )
 }
+
+export const Route = createFileRoute("/common/lines")({
+  loader: load([queries.lines, queries.live]),
+  component: LinesPage,
+})

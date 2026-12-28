@@ -3,16 +3,16 @@ WORKDIR /ui
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 COPY ui ./
-RUN npm run build && find dist -type f -exec gzip -9 {} \; -exec mv {}.gz {} \; && touch dist/gzipped
+RUN npm run build && find dist/client -type f ! -name "*.html" -exec gzip -9 {} \; -exec mv {}.gz {} \; && touch dist/client/gzipped
 
 FROM rust:1-alpine AS build
 RUN apk add --no-cache musl-dev
 WORKDIR /src/server
 COPY server/Cargo.toml server/Cargo.lock ./
 COPY server/crates ./crates
-RUN mkdir -p src ../ui/dist && echo 'fn main() {}' > src/main.rs && cargo build --release --locked && rm -rf src
+RUN mkdir -p src ../ui/dist/client && echo 'fn main() {}' > src/main.rs && cargo build --release --locked && rm -rf src
 COPY server/src ./src
-COPY --from=ui /ui/dist ../ui/dist
+COPY --from=ui /ui/dist/client ../ui/dist/client
 RUN touch src/main.rs && cargo build --release --locked
 
 # Site and country lists for Clash, so rules with them work before the VPN is up.

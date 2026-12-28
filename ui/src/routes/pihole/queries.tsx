@@ -1,3 +1,5 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { load } from "@/lib/load"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { DataTable, type Column } from "@/components/data-table"
@@ -64,12 +66,12 @@ const search = (filters: Filters, page: number, disk: string) => {
   })
 }
 /** What the page shows when it opens. */
-export const logQueries = [
+const logQueries = [
   queries.pihole(`queries?${search(EMPTY, 0, "live")}`),
   queries.pihole("queries/suggestions"),
 ]
 
-export function DnsQueries() {
+function DnsQueries() {
   const [filters, setFilters] = useState(EMPTY)
   const [page, setPage] = useState(0)
   const [disk, setDisk] = useState("live")
@@ -258,3 +260,8 @@ export function DnsQueries() {
     </>
   )
 }
+
+export const Route = createFileRoute("/pihole/queries")({
+  loader: load(logQueries),
+  component: DnsQueries,
+})

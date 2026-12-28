@@ -2,7 +2,7 @@ use super::{Res, done};
 use crate::{
     app::App,
     clash::now,
-    state::{self, Clock, DEFAULT, Device, Protect, Schedule},
+    state::{self, Access, Clock, DEFAULT, Device, Protect, Schedule},
 };
 use gateway_runtime::join;
 use serde::Deserialize;
@@ -53,8 +53,6 @@ pub async fn devices(app: &App) -> Res {
         }
         if !d.name.is_empty() {
             e["name"] = json!(d.name);
-            // Given by you, and not by the device itself.
-            e["named"] = json!(true);
         }
     }
     for s in st.schedules.iter().rev().filter(|s| s.active(clock)) {
@@ -70,6 +68,16 @@ pub async fn devices(app: &App) -> Res {
         }
     }
     for (ip, e) in &mut all {
+        let approved = st.devices.get(ip).is_some_and(|d| d.access == Access::Approved);
+        e["access"] = json!(if is_own(app, ip) {
+            "always"
+        } else if approved {
+            "approved"
+        } else if st.waits(ip) {
+            "waiting"
+        } else {
+            "undecided"
+        });
         if let Some(about) = app.monitor.about.get(ip) {
             e["about"] = json!(about);
         }
@@ -79,6 +87,11 @@ pub async fn devices(app: &App) -> Res {
     Ok(
         json!({"devices": list, "targets": st.targets(), "schedules": st.schedules, "ask_first": st.ask_first, "protect": st.protect, "error": seen.err()}),
     )
+}
+
+/// The computer this runs on never has to wait.
+fn is_own(app: &App, ip: &str) -> bool {
+    [&app.cfg.machine_ip, &app.cfg.web_ip].iter().any(|own| *own == ip)
 }
 
 fn on_network(app: &App, ip: &str) -> Result<(), String> {
@@ -174,7 +187,7 @@ pub async fn set_device(app: &App, ip: &str, mut d: Device) -> Res {
     done(
         app.update(|s| {
             let old = s.devices.get(ip).cloned().unwrap_or_default();
-            (d.paused_until, d.sites_only) = (old.paused_until, old.sites_only);
+            (d.paused_until, d.sites_only, d.access) = (old.paused_until, old.sites_only, old.access);
             (d.dns_paused_until, d.dns_groups) = (old.dns_paused_until, old.dns_groups);
             let empty = Device { target: DEFAULT.into(), ..Device::default() };
             if d == empty {
@@ -189,15 +202,45 @@ pub async fn set_device(app: &App, ip: &str, mut d: Device) -> Res {
 }
 
 pub async fn protect(app: &App, to: Protect) -> Res {
-    if to.named_only && !app.state().devices.values().any(|d| !d.name.is_empty()) {
-        return Err("Name your own devices first, or nobody gets online".into());
+    let state = app.state();
+    let turned_on = to.approved_only && !state.protect.approved_only;
+    if turned_on && !state.devices.values().any(|d| d.access == Access::Approved) {
+        return Err("Approve your own devices first, or nobody gets online".into());
     }
-    if to.vpn_only && app.state().nodes.is_empty() {
+    if to.vpn_only && state.nodes.is_empty() {
         return Err("Add a VPN server first, or nothing gets online".into());
     }
     done(
         app.update(|s| {
             s.protect = to;
+            Ok(())
+        })
+        .await?,
+    )
+}
+
+#[derive(Deserialize)]
+pub struct Approval {
+    devices: Vec<String>,
+    approved: bool,
+}
+
+pub async fn approve(app: &App, to: Approval) -> Res {
+    let state = app.state();
+    let mut found = vec![];
+    for ip in to.devices {
+        let known = state.devices.get(&ip).cloned();
+        let device = match known {
+            Some(device) => device,
+            None => identify(app, &ip).await?,
+        };
+        found.push((ip, device));
+    }
+    done(
+        app.update(|s| {
+            for (ip, device) in found {
+                s.devices.entry(ip).or_insert(device).access = if to.approved { Access::Approved } else { Access::Undecided };
+            }
             Ok(())
         })
         .await?,
@@ -221,13 +264,10 @@ pub async fn ask_first(app: &App, ask: AskFirst) -> Res {
 
 /// Keep a new device offline until someone allows it.
 pub async fn hold(app: &App, ip: &str, mac: &str) -> bool {
-    if on_network(app, ip).is_err()
-        || app.state().devices.contains_key(ip)
-        || [&app.cfg.machine_ip, &app.cfg.web_ip].iter().any(|own| *own == ip)
-    {
+    if on_network(app, ip).is_err() || app.state().devices.contains_key(ip) || is_own(app, ip) {
         return false;
     }
-    let device = Device { mac: mac.into(), target: "REJECT".into(), ..Device::default() };
+    let device = Device { mac: mac.into(), target: DEFAULT.into(), access: Access::Waiting, ..Device::default() };
     let held = app.update(|s| {
         s.devices.entry(ip.into()).or_insert(device);
         Ok(())

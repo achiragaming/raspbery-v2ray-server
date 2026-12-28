@@ -149,7 +149,9 @@ impl Monitor {
             let ip = &d["ips"][0];
             let name = [&ip["name"], &d["macVendor"], &d["hwaddr"]].into_iter().find_map(|n| n.as_str().filter(|n| !n.is_empty()));
             let (name, address) = (name.unwrap_or("unnamed"), ip["ip"].as_str().unwrap_or(""));
-            if app.state().ask_first && api::hold(app, address, &mac(d)).await {
+            let state = app.state();
+            let waits = state.protect.approved_only && state.waits(address);
+            if state.ask_first && api::hold(app, address, &mac(d)).await || waits {
                 self.note(None, format!("{name} ({address}) wants to get online"));
             } else {
                 self.note(None, format!("New device: {name} ({address})"));
@@ -170,7 +172,7 @@ impl Monitor {
             if tick.is_multiple_of(15) {
                 self.health(app).await;
             }
-            if tick.is_multiple_of(if app.state().ask_first { 5 } else { 60 }) {
+            if tick.is_multiple_of(if app.state().ask_first || app.state().protect.approved_only { 5 } else { 60 }) {
                 self.new_devices(app).await;
             }
             if tick.is_multiple_of(SAVE_EVERY) {

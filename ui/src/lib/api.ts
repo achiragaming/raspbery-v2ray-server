@@ -159,7 +159,7 @@ export type Routing = {
   kinds: string[]
 }
 export type Protect = Record<
-  | "named_only"
+  | "approved_only"
   | "dns"
   | "ports"
   | "vpn_only"
@@ -217,8 +217,8 @@ export type About = {
 }
 export type Device = {
   about?: About
-  /** You gave it this name. Devices also have one they call themselves. */
-  named?: boolean
+  /** Undecided ones are online. The computer this runs on always is. */
+  access?: "approved" | "waiting" | "undecided" | "always"
   ip: string
   name?: string | null
   mac?: string

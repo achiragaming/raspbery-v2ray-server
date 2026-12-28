@@ -268,12 +268,14 @@ const HOME_PORTS: [&str; 3] = ["23", "135-139", "445"];
 fn protection(s: &State, cfg: &Config) -> Vec<String> {
     let mut rules = vec![];
     let home = format!("(SRC-IP-CIDR,{})", cfg.lan_subnet);
-    if s.protect.named_only {
+    if s.protect.approved_only {
         let own = [&cfg.pihole_ip, &cfg.clash_ip, &cfg.machine_ip, &cfg.web_ip].into_iter().filter(|ip| is_ip(ip));
-        let named = s.devices.iter().filter(|(_, d)| !d.name.is_empty()).map(|(ip, _)| ip);
-        let ips: BTreeSet<_> = own.chain(named).map(|ip| format!("(SRC-IP-CIDR,{ip}/32)")).collect();
+        let approved = s.devices.keys().filter(|ip| !s.waits(ip));
+        let ips: BTreeSet<_> = own.chain(approved).map(|ip| format!("(SRC-IP-CIDR,{ip}/32)")).collect();
         let known = ips.into_iter().collect::<Vec<_>>().join(",");
         rules.push(format!("AND,({home},(NOT,((OR,({known}))))),REJECT"));
+    } else {
+        rules.extend(s.devices.keys().filter(|ip| s.waits(ip)).map(|ip| format!("SRC-IP-CIDR,{ip}/32,REJECT")));
     }
     if s.protect.dns {
         rules.push(format!("AND,({home},(DST-PORT,853)),REJECT"));
@@ -380,7 +382,7 @@ pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{Clock, Device, Line, LineUse, RuleSet, Saved, Schedule};
+    use crate::state::{Access, Clock, Device, Line, LineUse, RuleSet, Saved, Schedule};
 
     fn cfg() -> Config {
         Config::for_tests()
@@ -439,9 +441,9 @@ mod tests {
     fn protection_comes_first_but_never_cuts_off_the_home_network() {
         let (p, c) = (profile(), cfg());
         let mut s = State::import(&p, &c);
-        s.devices.insert("192.168.8.150".into(), Device { name: "pc".into(), ..Device::default() });
-        s.devices.insert("192.168.8.151".into(), Device::default());
-        s.protect = crate::state::Protect { named_only: true, dns: true, ports: true, ..Default::default() };
+        s.devices.insert("192.168.8.150".into(), Device { access: Access::Approved, ..Device::default() });
+        s.devices.insert("192.168.8.151".into(), Device { name: "pc".into(), ..Device::default() });
+        s.protect = crate::state::Protect { approved_only: true, dns: true, ports: true, ..Default::default() };
         let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
         let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert_eq!(rules[0], "IP-CIDR,192.168.8.0/24,DIRECT,no-resolve");
@@ -452,6 +454,46 @@ mod tests {
         assert_eq!(rules[2], "AND,((SRC-IP-CIDR,192.168.8.0/24),(DST-PORT,853)),REJECT");
         assert!(rules.contains(&"DST-PORT,445,REJECT") && rules.last() == Some(&"MATCH,VPN"));
         assert!(rules.iter().all(|r| r.matches('(').count() == r.matches(')').count()));
+    }
+
+    #[test]
+    fn devices_with_a_name_stay_online_after_the_update() {
+        let now = State::import(&profile(), &cfg());
+        let mut old = serde_json::to_value(&now).unwrap();
+        old["protect"] = json!({"named_only": true});
+        old["ask_first"] = json!(true);
+        old["devices"] = json!({
+            "192.168.8.150": {"name": "pc", "target": "DEFAULT"},
+            "192.168.8.151": {"target": "REJECT"},
+            "192.168.8.152": {"target": "DEFAULT"},
+            "192.168.8.153": {"name": "tv", "target": "REJECT"},
+        });
+        let mut s = crate::state::read(&serde_json::to_vec(&old).unwrap()).unwrap();
+        assert!(s.protect.approved_only);
+        assert_eq!(["150", "151", "152", "153"].map(|n| s.waits(&format!("192.168.8.{n}"))), [false, true, true, false]);
+        assert_eq!((&*s.devices["192.168.8.151"].target, &*s.devices["192.168.8.153"].target), (DEFAULT, "REJECT"));
+
+        // Once only: a name no longer decides anything.
+        s.devices.get_mut("192.168.8.150").unwrap().access = Access::Undecided;
+        s.protect.approved_only = false;
+        assert_eq!(crate::state::read(&serde_json::to_vec(&s).unwrap()).unwrap(), s);
+        assert!(!s.waits("192.168.8.152") && s.waits("192.168.8.151"));
+    }
+
+    #[test]
+    fn a_new_device_waits_whatever_its_route() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        let ip = "192.168.8.150";
+        s.devices.insert(ip.into(), Device { target: "A".into(), access: Access::Waiting, ..Device::default() });
+        s.devices.insert("192.168.8.151".into(), Device { target: DEFAULT.into(), ..Device::default() });
+        let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
+        assert_eq!(out["rules"][1], "SRC-IP-CIDR,192.168.8.150/32,REJECT");
+        assert!(!out["rules"].to_string().contains("192.168.8.151"));
+        let before = s.device_routes();
+        s.devices.get_mut(ip).unwrap().access = Access::Approved;
+        assert_ne!(before[ip], s.device_routes()[ip]);
+        assert_eq!(s.device_routes()[ip], "A");
     }
 
     #[test]

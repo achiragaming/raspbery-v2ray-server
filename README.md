@@ -103,7 +103,7 @@ Everything here is off until you turn it on, under Clash, Protection.
 | Websites can't reach into your home | Drops answers from the internet that point at a device at home |
 | Torrents, worm ports | Blocks their trackers and usual ports |
 | Forget visited sites | Pi-hole and the dashboard delete them after a day, and Clash stops writing down connections |
-| New devices | They wait until you allow them, or only named ones get online |
+| New devices | They wait until you approve them under Clash, Devices, or only approved ones get online |
 
 A device's page has its own list of websites, and a switch that blocks everything else on it.
 

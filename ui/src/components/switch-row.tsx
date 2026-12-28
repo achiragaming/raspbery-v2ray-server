@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import type { Icon } from "@/components/icons"
 import { Switch } from "@/components/ui/switch"
 
@@ -11,7 +12,7 @@ export function SwitchRow({
 }: {
   icon: Icon
   title: string
-  text: string
+  text: ReactNode
   on: boolean
   busy: boolean
   onChange: (on: boolean) => void

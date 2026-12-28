@@ -46,6 +46,7 @@ export const isNew = (d: Device) =>
 /** What holds this device back right now, and who does it. */
 export function heldBy(d: Device) {
   const by: string[] = []
+  if (d.access === "waiting") by.push("Waiting for you to approve it")
   if (d.target === "REJECT") by.push("Blocked by Clash")
   if (d.sites_only) by.push("Only its own websites")
   if (d.paused_until) by.push(`Paused by Clash until ${hour(d.paused_until)}`)
@@ -54,7 +55,7 @@ export function heldBy(d: Device) {
   return by
 }
 
-const listed = (names: string[]) =>
+export const listed = (names: string[]) =>
   new Intl.ListFormat("en", { type: "conjunction" }).format(names)
 
 /** Everything a device can be asked to do, wherever it is shown. */
@@ -73,8 +74,35 @@ export function useDevice() {
       },
       done,
     })
+  const setApproval = (list: Device[], approved: boolean, done: string) =>
+    mutate({
+      path: "/approval",
+      method: "PUT",
+      body: { devices: list.map((d) => d.ip), approved },
+      done,
+    })
   return {
     isPending,
+    approve: (...list: Device[]) =>
+      setApproval(
+        list,
+        true,
+        list.length === 1
+          ? `${nameOf(list[0])} is approved`
+          : `${list.length} devices are approved`
+      ),
+    /** `offline` when only approved devices get online. */
+    disapprove: async (d: Device, offline: boolean) => {
+      if (
+        !offline ||
+        (await confirm({
+          title: `Remove the approval of ${nameOf(d)}?`,
+          body: "Only approved devices get online, so it goes offline now.",
+          action: "Remove approval",
+        }))
+      )
+        setApproval([d], false, `${nameOf(d)} is no longer approved`)
+    },
     pause: (d: Device, minutes: number) =>
       mutate({
         path: `/devices/${d.ip}/pause`,
@@ -170,7 +198,7 @@ export function DeviceAbout({
   others: Device[]
 }) {
   const [renaming, setRenaming] = useState(false)
-  const { isPending, block, unblock } = useDevice()
+  const { isPending, approve, block, unblock } = useDevice()
   const held = heldBy(d)
   const a = d.about
   const Icon = KINDS[a?.kind ?? "unknown"]
@@ -198,6 +226,9 @@ export function DeviceAbout({
               <RenameIcon className="size-4" />
             </button>
             {isNew(d) && <Badge>New</Badge>}
+            {d.access === "approved" && (
+              <Badge variant="secondary">Approved</Badge>
+            )}
           </div>
           <p className="text-sm text-pretty text-muted-foreground">
             {[a?.what ?? d.vendor, used].filter(Boolean).join(". ")}
@@ -213,6 +244,12 @@ export function DeviceAbout({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {by === "clash" &&
+            (d.access === "waiting" || d.access === "undecided") && (
+              <Button disabled={isPending} onClick={() => approve(d)}>
+                Approve
+              </Button>
+            )}
           {(by === "pihole" || !blocked) && <PauseMenu device={d} by={by} />}
           {by === "clash" && (
             <Button

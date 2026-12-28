@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router"
 import { useMemo, useState } from "react"
+import { useConfirm } from "@/components/confirm"
 import { DataTable, type Column } from "@/components/data-table"
 import {
   heldBy,
   isNew,
   isOnline,
   KINDS,
+  listed,
   nameOf,
   RenameDevice,
   useDevice,
@@ -22,7 +24,21 @@ import { useQuery } from "@/lib/query"
 import { ago, bytes, targetName } from "@/lib/format"
 
 const id = (d: Device) => d.ip
-const WIDTHS = [0, 152, 92, 104, 184, 200]
+const WIDTHS = [0, 124, 152, 92, 104, 184, 200]
+const statusOf = (d: Device) =>
+  d.target === "REJECT"
+    ? "Blocked"
+    : d.access === "waiting"
+      ? "Waiting"
+      : d.access === "undecided"
+        ? "Not approved"
+        : "Approved"
+const LOOKS = {
+  Blocked: "destructive",
+  Waiting: "default",
+  "Not approved": "outline",
+  Approved: "secondary",
+} as const
 const body = (d: Device, change: Partial<Device>) => ({
   name: d.name ?? "",
   mac: d.mac ?? "",
@@ -38,10 +54,24 @@ export function Devices() {
   const [search, setSearch] = useState("")
   const [editing, setEditing] = useState<Device | null>(null)
   const { mutate } = useAction()
-  const { block, unblock } = useDevice()
-  const waiting = query.data?.ask_first
-    ? query.data.devices.filter((d) => d.target === "REJECT" && !d.named)
-    : []
+  const confirm = useConfirm()
+  const { isPending, approve, disapprove, block, unblock } = useDevice()
+  const only = query.data?.protect.approved_only ?? false
+  const devices = query.data?.devices ?? []
+  const waiting = devices.filter((d) => statusOf(d) === "Waiting")
+  const undecided = devices.filter(
+    (d) => statusOf(d) === "Not approved" && isOnline(d)
+  )
+  const approveOnline = async () => {
+    if (
+      await confirm({
+        title: `Approve ${undecided.length === 1 ? "this device" : `these ${undecided.length} devices`}?`,
+        body: `${listed(undecided.map(nameOf))}. Leave out what you don't know by approving the others one by one.`,
+        action: "Approve",
+      })
+    )
+      approve(...undecided)
+  }
   const targets = query.data?.targets
   const columns = useMemo<Column<Device>[]>(() => {
     const today = new Map(usage?.devices.map((d) => [d.ip, d.down + d.up]))
@@ -50,7 +80,7 @@ export function Devices() {
         id: "name",
         header: "Device",
         accessorFn: (d) =>
-          `${nameOf(d)} ${d.about?.what ?? ""} ${d.vendor ?? ""} ${d.mac ?? ""}`,
+          `${nameOf(d)} ${statusOf(d)} ${d.about?.what ?? ""} ${d.vendor ?? ""} ${d.mac ?? ""}`,
         cell: ({ row: { original: d } }) => {
           const Icon = KINDS[d.about?.kind ?? "unknown"]
           return (
@@ -79,6 +109,14 @@ export function Devices() {
             </Link>
           )
         },
+      },
+      {
+        id: "status",
+        header: "Status",
+        accessorFn: statusOf,
+        cell: ({ row: { original: d } }) => (
+          <Badge variant={LOOKS[statusOf(d)]}>{statusOf(d)}</Badge>
+        ),
       },
       {
         accessorKey: "ip",
@@ -149,6 +187,14 @@ export function Devices() {
             <RowMenu
               label={nameOf(d)}
               items={[
+                (d.access === "waiting" || d.access === "undecided") && {
+                  label: "Approve",
+                  run: () => approve(d),
+                },
+                d.access === "approved" && {
+                  label: "Remove approval",
+                  run: () => void disapprove(d, only),
+                },
                 { label: "Rename", run: () => setEditing(d) },
                 d.target === "REJECT"
                   ? { label: "Unblock internet", run: () => unblock(d) }
@@ -160,11 +206,25 @@ export function Devices() {
       },
     ]
     // oxlint-disable-next-line react/exhaustive-deps -- the actions only wrap `mutate`
-  }, [targets, mutate, usage])
+  }, [targets, mutate, usage, only])
   return (
     <>
       {waiting.length > 0 && (
-        <Panel title="Waiting for you" flush>
+        <Panel
+          title="Waiting for you"
+          flush
+          actions={
+            waiting.length > 1 && (
+              <Button
+                variant="outline"
+                disabled={isPending}
+                onClick={() => approve(...waiting)}
+              >
+                Approve all
+              </Button>
+            )
+          }
+        >
           <ul className="divide-y border-t">
             {waiting.map((d) => {
               const Icon = KINDS[d.about?.kind ?? "unknown"]
@@ -178,7 +238,9 @@ export function Devices() {
                     {nameOf(d)} wants to get online
                     <span className="ml-2 text-muted-foreground">{d.ip}</span>
                   </span>
-                  <Button onClick={() => unblock(d)}>Allow</Button>
+                  <Button disabled={isPending} onClick={() => approve(d)}>
+                    Approve
+                  </Button>
                   <Button variant="outline" onClick={() => setEditing(d)}>
                     Name it
                   </Button>
@@ -192,13 +254,24 @@ export function Devices() {
         title="Devices"
         flush
         actions={
-          <Input
-            className="w-48"
-            placeholder="Filter"
-            aria-label="Filter devices"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <>
+            {undecided.length > 0 && (
+              <Button
+                variant="outline"
+                disabled={isPending}
+                onClick={() => void approveOnline()}
+              >
+                Approve {undecided.length} online
+              </Button>
+            )}
+            <Input
+              className="w-48"
+              placeholder="Filter"
+              aria-label="Filter devices"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </>
         }
       >
         <Load query={query}>

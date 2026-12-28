@@ -62,6 +62,18 @@ pub struct RuleSet {
     pub hours: u32,
 }
 
+/// Whether someone said that a device may use the internet.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Access {
+    /// Nobody decided. It is online unless only approved devices are.
+    #[default]
+    Undecided,
+    /// It came while new devices have to ask first.
+    Waiting,
+    Approved,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Device {
     #[serde(default)]
@@ -81,6 +93,8 @@ pub struct Device {
     /// Only what its own rules allow, nothing else.
     #[serde(default)]
     pub sites_only: bool,
+    #[serde(default)]
+    pub access: Access,
 }
 
 /// Sends devices somewhere else at set times. May run past midnight; the day is the one it starts on.
@@ -155,8 +169,8 @@ impl LineUse {
 #[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Protect {
-    /// Devices without a name have no internet.
-    pub named_only: bool,
+    /// Only approved devices have internet.
+    pub approved_only: bool,
     /// Devices can't ask other DNS servers than Pi-hole, not even encrypted.
     pub dns: bool,
     /// Ports that are for the home network only, and that worms look for on the internet.
@@ -644,12 +658,24 @@ impl State {
         state
     }
 
+    /// Has no internet until someone approves it.
+    pub fn waits(&self, ip: &str) -> bool {
+        match self.devices.get(ip).map(|d| d.access).unwrap_or_default() {
+            Access::Approved => false,
+            Access::Waiting => true,
+            Access::Undecided => self.protect.approved_only,
+        }
+    }
+
     /// What every device with settings of its own may do, to notice when that changes.
     pub fn device_routes(&self) -> BTreeMap<String, String> {
         let mut all: BTreeMap<String, String> =
             self.devices.iter().filter(|(_, d)| d.target != DEFAULT).map(|(ip, d)| (ip.clone(), d.target.clone())).collect();
         for (ip, _) in self.devices.iter().filter(|(_, d)| d.sites_only) {
             all.entry(ip.clone()).or_default().push_str(" only");
+        }
+        for ip in self.devices.keys().filter(|ip| self.waits(ip)) {
+            all.insert(ip.clone(), "waits".into());
         }
         for r in self.rules.iter().filter(|r| r.enabled && !r.from.is_empty()) {
             *all.entry(r.from.clone()).or_default() += &format!(" {},{},{}", r.kind, r.value, r.target);
@@ -913,13 +939,29 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     fs::rename(tmp, path)
 }
 
-fn read(bytes: &[u8]) -> serde_json::Result<State> {
+pub(crate) fn read(bytes: &[u8]) -> serde_json::Result<State> {
     let raw: Value = serde_json::from_slice(bytes)?;
     // Before there were more ways to use the lines, this was a switch.
     let backup = raw["lines_backup"] == true;
+    // Before devices were approved, naming one did that, and a new one that had to wait was blocked.
+    let by_name = raw["protect"]["approved_only"].is_null();
+    let named_only = raw["protect"]["named_only"] == true;
     let mut state: State = serde_json::from_value(raw)?;
     if backup {
         state.line_use.mode = Sharing::Backup;
+    }
+    if by_name {
+        state.protect.approved_only = named_only;
+        for (ip, d) in &mut state.devices {
+            if !d.name.is_empty() {
+                d.access = Access::Approved;
+            } else if state.ask_first && d.target == "REJECT" {
+                (d.access, d.target) = (Access::Waiting, DEFAULT.into());
+                state.saved.values_mut().filter(|s| s.devices.get(ip).is_some_and(|t| t == "REJECT")).for_each(|s| {
+                    s.devices.remove(ip);
+                });
+            }
+        }
     }
     Ok(state)
 }

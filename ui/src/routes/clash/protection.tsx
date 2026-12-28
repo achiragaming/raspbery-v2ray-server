@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import type { ComponentProps } from "react"
 import { toast } from "sonner"
 import { useConfirm } from "@/components/confirm"
-import { isOnline, nameOf } from "@/components/device-about"
+import { isOnline, listed, nameOf } from "@/components/device-about"
 import {
   BlockIcon,
   CableIcon,
@@ -59,8 +59,14 @@ const LISTS = {
 }
 type Lists = keyof typeof LISTS
 
-const listOf = (names: string[]) =>
-  new Intl.ListFormat("en", { type: "conjunction" }).format(names)
+const devicesLink = (
+  <Link
+    to="/clash/devices"
+    className="text-foreground underline underline-offset-4"
+  >
+    Devices
+  </Link>
+)
 
 /** Blocklists in Pi-hole that are switched on and off together. */
 function useLists() {
@@ -132,21 +138,24 @@ function Protection() {
           busy: lists.busy,
           onChange: lists.set(name),
         })
-        const unnamed = devices.filter((d) => !d.named && isOnline(d))
-        const namedOnly = async (on: boolean) => {
+        const others = devices.filter(
+          (d) =>
+            (d.access === "undecided" || d.access === "waiting") && isOnline(d)
+        )
+        const approvedOnly = async (on: boolean) => {
           if (
             on &&
-            unnamed.length > 0 &&
+            others.length > 0 &&
             !(await confirm({
-              title: "Cut off devices you haven't named?",
-              body: `${listOf(unnamed.map(nameOf))} ${unnamed.length === 1 ? "goes" : "go"} offline now. Name the ones you want to keep first.`,
+              title: "Cut off devices you haven't approved?",
+              body: `${listed(others.map(nameOf))} ${others.length === 1 ? "gets" : "get"} no internet until you approve ${others.length === 1 ? "it" : "them"} under Devices.`,
               action: "Cut them off",
             }))
           )
             return
           set(
-            { named_only: on },
-            on ? "Only named devices get online" : "Every device gets online"
+            { approved_only: on },
+            on ? "Only approved devices get online" : "Every device gets online"
           )
         }
         const forget = async (on: boolean) => {
@@ -263,7 +272,7 @@ function Protection() {
               {
                 icon: UsersIcon,
                 title: "Ask before new devices get online",
-                text: "You allow each one under Devices.",
+                text: <>You approve each one under {devicesLink}.</>,
                 on: ask_first,
                 busy: isPending,
                 onChange: (on) =>
@@ -278,12 +287,17 @@ function Protection() {
               },
               {
                 icon: BlockIcon,
-                title: "Only devices you named get online",
-                text: unnamed.length
-                  ? `Online and not named by you: ${listOf(unnamed.map(nameOf))}.`
-                  : "Whoever joins your Wi-Fi without you knowing gets nothing.",
-                ...own("named_only", "", ""),
-                onChange: (on) => void namedOnly(on),
+                title: "Only approved devices get online",
+                text: (
+                  <>
+                    {others.length
+                      ? `Here now and not approved: ${listed(others.map(nameOf))}.`
+                      : "Whoever joins your Wi-Fi without you knowing gets nothing."}{" "}
+                    You approve them under {devicesLink}.
+                  </>
+                ),
+                ...own("approved_only", "", ""),
+                onChange: (on) => void approvedOnly(on),
               },
             ],
           ],

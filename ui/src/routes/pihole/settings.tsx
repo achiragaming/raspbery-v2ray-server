@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
 import { useState } from "react"
 import { OptionSelect } from "@/components/option-select"
-import { Blank, Load, Panel } from "@/components/panel"
+import { Blank, Load, Page, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -114,7 +114,7 @@ function Control({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={() => setDraft(saved)}
           >
             Cancel
@@ -136,27 +136,32 @@ function PiholeSettingsPage() {
   const [search, setSearch] = useState("")
   const { mutate } = useAction()
   return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        <OptionSelect
-          label="Section"
-          className="w-40"
-          value={section}
-          onChange={setSection}
-          options={Object.entries(SECTIONS).map(([value, label]) => ({
-            value,
-            label,
-          }))}
-          disabled={!!search}
-        />
-        <Input
-          className="w-56"
-          placeholder="Search all settings"
-          aria-label="Search settings"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+    <Page
+      title="Settings"
+      actions={
+        <>
+          <OptionSelect
+            label="Section"
+            className="w-40"
+            value={section}
+            onChange={setSection}
+            options={Object.entries(SECTIONS).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+            disabled={!!search}
+          />
+          <Input
+            type="search"
+            className="w-60"
+            placeholder="Search all settings"
+            aria-label="Search settings"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </>
+      }
+    >
       <Panel flush>
         <Load query={query}>
           {(d) => {
@@ -207,7 +212,7 @@ function PiholeSettingsPage() {
           }}
         </Load>
       </Panel>
-    </>
+    </Page>
   )
 }
 

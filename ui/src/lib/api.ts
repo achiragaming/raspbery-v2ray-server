@@ -151,6 +151,8 @@ export type Routing = {
   nodes: Node[]
   groups: Group[]
   default: string
+  /** Which way DNS lookups go. */
+  dns: string
   rules: Rule[]
   rule_sets: RuleSet[]
   targets: string[]

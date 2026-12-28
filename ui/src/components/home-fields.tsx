@@ -48,7 +48,7 @@ export function HomeFields({
     <>
       <Labelled label="Network card your devices are on">
         {cards.isPending ? (
-          <div className="h-9 w-full animate-pulse rounded-full bg-muted" />
+          <div className="h-10 w-full animate-pulse rounded-full bg-muted" />
         ) : (
           <OptionSelect
             label="Network card your devices are on"

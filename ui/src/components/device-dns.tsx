@@ -1,20 +1,16 @@
-import { DeviceAbout } from "@/components/device-about"
-import { DeviceGroups } from "@/components/device-groups"
-import { Link, createFileRoute } from "@tanstack/react-router"
-import { ArrowLeftIcon } from "@/components/icons"
-import { useContext, useState } from "react"
+import { useState } from "react"
 import { LookupChart, Ranking } from "@/components/charts"
 import { AreaField, Labelled, text } from "@/components/form"
 import { Blank, ChartPanel, Load, Panel } from "@/components/panel"
+import { Rolling } from "@/components/rolling"
 import { RowMenu } from "@/components/row-menu"
 import { Segments } from "@/components/segments"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { CheckChip } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { queries, useAction, type DeviceDns, type DnsMode } from "@/lib/api"
-import { load } from "@/lib/load"
-import { Sampling, useQuery } from "@/lib/query"
 import { ago, count } from "@/lib/format"
+import { useQuery } from "@/lib/query"
 import { cn } from "@/lib/utils"
 
 type Wanted = {
@@ -35,7 +31,17 @@ const wanted = (d: DeviceDns): Wanted => ({
   lists: d.lists.filter((l) => l.on).map((l) => l.id),
 })
 
-function Filtering({ ip, dns }: { ip: string; dns: DeviceDns }) {
+/** What Pi-hole keeps off this device. */
+export function DeviceBlocking({ ip }: { ip: string }) {
+  const query = useQuery(queries.deviceDns(ip))
+  return (
+    <Load query={query}>
+      {(dns) => <Blocking key={JSON.stringify(dns)} ip={ip} dns={dns} />}
+    </Load>
+  )
+}
+
+function Blocking({ ip, dns }: { ip: string; dns: DeviceDns }) {
   const [mode, setMode] = useState(dns.mode)
   const run = useAction()
   return (
@@ -64,59 +70,59 @@ function Filtering({ ip, dns }: { ip: string; dns: DeviceDns }) {
     >
       <Panel
         title="Blocking"
+        actions={
+          <Segments
+            label="Blocking"
+            value={mode}
+            onChange={setMode}
+            options={[
+              ["normal", "On"],
+              ["off", "Off"],
+              ["only", "Allowed only"],
+            ]}
+          />
+        }
         footer={
           <Button type="submit" disabled={run.isPending}>
             Save
           </Button>
         }
       >
-        <div className="grid gap-5">
-          <div className="flex">
-            <Segments
-              label="Blocking"
-              value={mode}
-              onChange={setMode}
-              options={[
-                ["normal", "On"],
-                ["off", "Off"],
-                ["only", "Allowed only"],
-              ]}
-            />
-          </div>
-          <div className={cn("grid gap-5", mode === "off" && "hidden")}>
-            <AreaField
-              label="Allowed domains"
-              name="allowed"
-              rows={4}
-              defaultValue={dns.allowed.join("\n")}
-              placeholder="example.com"
-            />
-          </div>
+        {mode === "off" && (
+          <p className="text-sm text-muted-foreground">
+            This device opens everything.
+          </p>
+        )}
+        <div className={cn("grid gap-5", mode === "off" && "hidden")}>
+          <AreaField
+            label="Allowed domains"
+            name="allowed"
+            rows={3}
+            defaultValue={dns.allowed.join("\n")}
+            placeholder="example.com"
+          />
           <div className={cn("grid gap-5", mode !== "normal" && "hidden")}>
             <AreaField
               label="Blocked domains"
               name="blocked"
-              rows={4}
+              rows={3}
               defaultValue={dns.blocked.join("\n")}
               placeholder="tiktok.com"
             />
             {dns.lists.length > 0 && (
               <Labelled label="Extra lists">
-                <div className="grid gap-2">
+                <div className="flex flex-wrap gap-2">
                   {dns.lists.map((l) => (
-                    <label
+                    <CheckChip
                       key={l.id}
-                      className="flex items-center gap-2 text-sm"
+                      name="lists"
+                      value={String(l.id)}
+                      defaultChecked={l.on}
                     >
-                      <Checkbox
-                        name="lists"
-                        value={String(l.id)}
-                        defaultChecked={l.on}
-                      />
                       <span className="min-w-0 truncate" title={l.address}>
                         {l.comment || l.address}
                       </span>
-                    </label>
+                    </CheckChip>
                   ))}
                 </div>
               </Labelled>
@@ -128,15 +134,40 @@ function Filtering({ ip, dns }: { ip: string; dns: DeviceDns }) {
   )
 }
 
-function Sites({
-  ip,
-  days,
-  dns,
-}: {
-  ip: string
-  days: number
-  dns?: DeviceDns
-}) {
+/** What this device asked for, and what it didn't get. */
+export function DeviceLookups({ ip, days }: { ip: string; days: number }) {
+  const query = useQuery(queries.deviceQueries(ip, days))
+  const d = query.data
+  return (
+    <ChartPanel
+      figures={[
+        {
+          label: "Queries",
+          color: "var(--chart-1)",
+          value: <Rolling value={d?.total ?? 0} format={count} />,
+        },
+        {
+          label: "Blocked",
+          color: "var(--chart-3)",
+          value: <Rolling value={d?.blocked ?? 0} format={count} />,
+        },
+        {
+          label: "Sites",
+          value: <Rolling value={d?.unique ?? 0} format={count} />,
+        },
+      ]}
+    >
+      <div className="h-60">
+        <Load query={query}>
+          {(q) => <LookupChart history={q.points} days={days} />}
+        </Load>
+      </div>
+    </ChartPanel>
+  )
+}
+
+export function DeviceNames({ ip, days }: { ip: string; days: number }) {
+  const dns = useQuery(queries.deviceDns(ip)).data
   const query = useQuery(queries.deviceQueries(ip, days))
   const [show, setShow] = useState("all")
   const [search, setSearch] = useState("")
@@ -198,9 +229,10 @@ function Sites({
       actions={
         <>
           <Input
-            className="w-36"
-            placeholder="Filter"
-            aria-label="Filter sites"
+            type="search"
+            className="w-44"
+            placeholder="Find"
+            aria-label="Find a site"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -234,7 +266,7 @@ function Sites({
             }))
             .sort((a, b) => b.count - a.count)
           return (
-            <div className="h-[560px] overflow-y-auto">
+            <div className="h-[520px] overflow-y-auto">
               {rows.length ? (
                 <Ranking
                   rows={rows}
@@ -252,95 +284,3 @@ function Sites({
     </Panel>
   )
 }
-
-function PiholeDevice() {
-  const { ip } = Route.useParams()
-  const [days, setDays] = useState(1)
-  const devices = useQuery(queries.devices).data?.devices ?? []
-  const sampling = useContext(Sampling)
-  const device = sampling ? devices[0] : devices.find((d) => d.ip === ip)
-  const today = useQuery(queries.usage(1)).data?.devices.find(
-    (d) => d.ip === ip
-  )
-  const query = useQuery(queries.deviceQueries(ip, days))
-  const dns = useQuery(queries.deviceDns(ip))
-  const d = query.data
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="All devices"
-          nativeButton={false}
-          render={<Link to="/pihole/devices" />}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <span className="flex-1 text-sm text-muted-foreground">
-          All devices
-        </span>
-        <Segments
-          label="Period"
-          value={days}
-          onChange={setDays}
-          options={[
-            [1, "24 hours"],
-            [7, "7 days"],
-            [30, "30 days"],
-          ]}
-        />
-      </div>
-      {device && (
-        <DeviceAbout
-          device={device}
-          by="pihole"
-          today={today && today.down + today.up}
-          others={devices.filter(
-            (d) => d.ip !== ip && !!d.name && d.name === device.name
-          )}
-        />
-      )}
-      <ChartPanel
-        figures={[
-          { label: "Queries", color: "var(--chart-1)", value: count(d?.total) },
-          {
-            label: "Blocked",
-            color: "var(--chart-3)",
-            value: count(d?.blocked),
-          },
-          { label: "Sites", value: count(d?.unique) },
-        ]}
-      >
-        <div className="h-60">
-          <Load query={query}>
-            {(q) => <LookupChart history={q.points} days={days} />}
-          </Load>
-        </div>
-      </ChartPanel>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-          <DeviceGroups ip={ip} paused={!!device?.dns_paused_until} />
-          <Sites ip={ip} days={days} dns={dns.data} />
-        </div>
-        <Load query={dns}>
-          {(value) => (
-            <Filtering key={JSON.stringify(value)} ip={ip} dns={value} />
-          )}
-        </Load>
-      </div>
-    </>
-  )
-}
-
-export const Route = createFileRoute("/pihole/devices_/$ip")({
-  loader: ({ params: { ip } }) =>
-    load([
-      queries.devices,
-      queries.usage(1),
-      queries.deviceQueries(ip, 1),
-      queries.deviceDns(ip),
-      queries.deviceGroups,
-    ])(),
-  component: PiholeDevice,
-})

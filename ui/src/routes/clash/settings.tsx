@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { AreaField, text, TextField } from "@/components/form"
-import { Load, Panel } from "@/components/panel"
+import { text, TextField } from "@/components/form"
+import { Load, Page, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { queries, useAction, type Settings } from "@/lib/api"
 import { useQuery } from "@/lib/query"
@@ -15,7 +15,7 @@ function Form({ settings }: { settings: Settings }) {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
         const clash = {
-          dns: text(data, "dns").split(/\s+/).filter(Boolean),
+          dns: c.dns,
           health_url: text(data, "url"),
           health_interval: Number(data.get("interval")),
           health_timeout: Number(data.get("timeout")),
@@ -29,7 +29,7 @@ function Form({ settings }: { settings: Settings }) {
       }}
     >
       <Panel
-        title="Clash"
+        title="Health check"
         detail={settings.clash_ip}
         footer={
           <Button type="submit" disabled={run.isPending}>
@@ -37,16 +37,9 @@ function Form({ settings }: { settings: Settings }) {
           </Button>
         }
       >
-        <div className="grid max-w-md gap-5">
-          <AreaField
-            label="DNS servers"
-            name="dns"
-            rows={3}
-            required
-            defaultValue={c.dns.join("\n")}
-          />
+        <div className="grid items-start gap-5 lg:grid-cols-2">
           <TextField
-            label="Health check URL"
+            label="URL"
             name="url"
             type="url"
             required
@@ -80,9 +73,11 @@ function Form({ settings }: { settings: Settings }) {
 
 function ClashSettingsPage() {
   return (
-    <Load query={useQuery(queries.settings)}>
-      {(s) => <Form key={JSON.stringify(s.clash)} settings={s} />}
-    </Load>
+    <Page title="Clash settings">
+      <Load query={useQuery(queries.settings)}>
+        {(s) => <Form key={JSON.stringify(s.clash)} settings={s} />}
+      </Load>
+    </Page>
   )
 }
 

@@ -16,7 +16,7 @@ import {
 } from "@/components/icons"
 import { LineDialog } from "@/components/line-dialog"
 import { OptionSelect } from "@/components/option-select"
-import { Load, Panel, surface } from "@/components/panel"
+import { Load, Page, Panel, Round, surface } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -117,7 +117,7 @@ function LineUse({
         }
       />
       {all.lines.length > 1 && all.mode === "backup" && (
-        <div className="flex min-h-8 items-center justify-between gap-4 pt-5">
+        <div className="flex min-h-10 items-center justify-between gap-4 pt-5">
           <span className="text-sm">Line to use first</span>
           <OptionSelect
             label="Line to use first"
@@ -137,7 +137,7 @@ function LineUse({
                 {percent(all, l)}% of connections
               </span>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="icon-sm"
                 aria-label={`Fewer on ${l.name}`}
                 disabled={busy || l.share <= 1}
@@ -146,7 +146,7 @@ function LineUse({
                 <MinusIcon />
               </Button>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="icon-sm"
                 aria-label={`More on ${l.name}`}
                 disabled={busy || l.share >= 10}
@@ -199,17 +199,16 @@ function LineCard({
   return (
     <section className={surface}>
       <div className="flex items-start gap-4 px-6 pt-6">
-        <span
-          className={cn(
-            "grid size-11 shrink-0 place-items-center rounded-xl border bg-background",
-            ok === false && "border-destructive/50 text-destructive"
-          )}
-        >
-          <EthernetIcon className="size-5" />
-        </span>
+        <Round
+          icon={EthernetIcon}
+          on={!!ok}
+          className={cn(ok === false && "bg-destructive/12 text-destructive")}
+        />
         <div className="grid min-w-0 flex-1 gap-0.5">
           <span className="flex items-center gap-2">
-            <h2 className="truncate font-medium">{line.name}</h2>
+            <h2 className="truncate font-display text-xl font-semibold tracking-tight">
+              {line.name}
+            </h2>
             {role && <Badge variant="secondary">{role}</Badge>}
           </span>
           <span className="truncate text-[13px] text-muted-foreground tabular-nums">
@@ -234,13 +233,18 @@ function LineCard({
       </div>
       <dl className="grid grid-cols-3 gap-4 px-6 pt-6 pb-4 tabular-nums">
         {[
-          ["Download", `${mbps(down).toFixed(1)} Mbps`],
-          ["Upload", `${mbps(up).toFixed(1)} Mbps`],
-          ["Ping", line.delay ? `${line.delay} ms` : "–"],
-        ].map(([name, value]) => (
+          ["Download", mbps(down).toFixed(1), "Mbps"],
+          ["Upload", mbps(up).toFixed(1), "Mbps"],
+          ["Ping", line.delay || "–", line.delay && "ms"],
+        ].map(([name, value, unit]) => (
           <div key={name} className="grid gap-1">
             <dt className="text-[13px] text-muted-foreground">{name}</dt>
-            <dd className="text-lg font-semibold tracking-tight">{value}</dd>
+            <dd className="font-display text-2xl font-semibold tracking-tight whitespace-nowrap">
+              {value}{" "}
+              <span className="font-sans text-xs font-normal tracking-normal text-muted-foreground">
+                {unit}
+              </span>
+            </dd>
           </div>
         ))}
       </dl>
@@ -272,89 +276,90 @@ function LinesPage() {
       done,
     })
   return (
-    <Load query={query}>
-      {(all) => (
-        <>
-          <div className="flex min-h-9 flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-lg font-semibold tracking-tight">
-              Internet lines
-            </h2>
-            <Button onClick={() => setEditing("new")}>
-              <PlusIcon />
-              Add line
-            </Button>
-          </div>
-          <div className="grid gap-6 lg:grid-cols-2">
-            {all.lines.map((l, i) => (
-              <LineCard
-                key={l.name}
-                line={i ? l : { ...l, card: main?.name }}
-                role={
-                  all.lines.length === 1
-                    ? undefined
-                    : isShared(all.mode)
-                      ? `${percent(all, l)}%`
-                      : l.used
-                        ? "In use"
-                        : "Standby"
-                }
-                samples={live?.lines[l.name] ?? []}
-                onEdit={i ? () => setEditing(l) : undefined}
-                onRemove={
-                  i
-                    ? async () => {
-                        if (
-                          await confirm({
-                            title: `Remove ${l.name}?`,
-                            action: "Remove",
-                          })
-                        )
-                          save(
-                            all,
-                            {
-                              lines: extra(all).filter(
-                                (o) => o.name !== l.name
-                              ),
-                            },
-                            "Line removed"
+    <Page
+      title="Internet lines"
+      actions={
+        <Button disabled={!query.data} onClick={() => setEditing("new")}>
+          <PlusIcon />
+          Add line
+        </Button>
+      }
+    >
+      <Load query={query}>
+        {(all) => (
+          <>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {all.lines.map((l, i) => (
+                <LineCard
+                  key={l.name}
+                  line={i ? l : { ...l, card: main?.name }}
+                  role={
+                    all.lines.length === 1
+                      ? undefined
+                      : isShared(all.mode)
+                        ? `${percent(all, l)}%`
+                        : l.used
+                          ? "In use"
+                          : "Standby"
+                  }
+                  samples={live?.lines[l.name] ?? []}
+                  onEdit={i ? () => setEditing(l) : undefined}
+                  onRemove={
+                    i
+                      ? async () => {
+                          if (
+                            await confirm({
+                              title: `Remove ${l.name}?`,
+                              action: "Remove",
+                            })
                           )
-                      }
-                    : undefined
-                }
-              />
-            ))}
-            {all.lines.length === 1 && (
-              <button
-                type="button"
-                onClick={() => setEditing("new")}
-                className="grid min-h-56 place-content-center justify-items-center gap-3 rounded-2xl border border-dashed text-sm text-muted-foreground transition-colors outline-none hover:border-ring hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <EthernetIcon className="size-6" />
-                Add a second network card
-              </button>
-            )}
-          </div>
-          <LineUse
-            all={all}
-            busy={isPending}
-            save={(change, done) => save(all, change, done)}
-          />
-          {editing && (
-            <LineDialog
-              lines={extra(all)}
-              main={all.lines[0]}
-              line={
-                editing === "new"
-                  ? undefined
-                  : extra(all).find((l) => l.name === editing.name)
-              }
-              save={(next) => saveLine(all, next, editing)}
-              onClose={() => setEditing(null)}
+                            save(
+                              all,
+                              {
+                                lines: extra(all).filter(
+                                  (o) => o.name !== l.name
+                                ),
+                              },
+                              "Line removed"
+                            )
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+              {all.lines.length === 1 && (
+                <button
+                  type="button"
+                  onClick={() => setEditing("new")}
+                  className="grid min-h-56 place-content-center justify-items-center gap-3 rounded-[1.75rem] border border-dashed border-input text-sm text-muted-foreground transition-colors duration-300 outline-none hover:bg-foreground/[0.03] hover:text-foreground focus-visible:border-ring"
+                >
+                  <EthernetIcon className="size-6" />
+                  Add a second network card
+                </button>
+              )}
+            </div>
+            <LineUse
+              all={all}
+              busy={isPending}
+              save={(change, done) => save(all, change, done)}
             />
-          )}
-        </>
-      )}
-    </Load>
+            {editing && (
+              <LineDialog
+                lines={extra(all)}
+                main={all.lines[0]}
+                line={
+                  editing === "new"
+                    ? undefined
+                    : extra(all).find((l) => l.name === editing.name)
+                }
+                save={(next) => saveLine(all, next, editing)}
+                onClose={() => setEditing(null)}
+              />
+            )}
+          </>
+        )}
+      </Load>
+    </Page>
   )
 }
 

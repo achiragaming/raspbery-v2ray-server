@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
+import { Doorstep } from "@/components/doorstep"
 import { TextField, text } from "@/components/form"
-import { Logo } from "@/components/shell"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 import { api, client, type Me } from "@/lib/api"
@@ -27,20 +27,17 @@ export function SignIn({ setup }: { setup: boolean }) {
     },
   })
   return (
-    <main className="grid min-h-dvh place-content-center px-4">
+    <Doorstep>
       <form
-        className="grid w-[min(340px,calc(100vw-2rem))] gap-5"
+        className="grid w-[min(360px,calc(100vw-2rem))] gap-5"
         onSubmit={(event) => {
           event.preventDefault()
           enter.mutate(new FormData(event.currentTarget))
         }}
       >
-        <div className="grid gap-4">
-          <Logo />
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {setup ? "Create your login" : "Sign in"}
-          </h1>
-        </div>
+        <h1 className="pb-2 font-display text-4xl font-semibold tracking-tight">
+          {setup ? "Create your login" : "Welcome home"}
+        </h1>
         {setup && (
           <TextField
             label="Setup code"
@@ -90,6 +87,6 @@ export function SignIn({ setup }: { setup: boolean }) {
           {setup ? "Create login" : "Sign in"}
         </Button>
       </form>
-    </main>
+    </Doorstep>
   )
 }

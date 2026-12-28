@@ -145,6 +145,7 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
 
         ("GET", ["routing"]) => routing::routing(app),
         ("POST", ["default"]) => routing::set_default(app, body(r)?).await,
+        ("POST", ["dns-route"]) => routing::set_dns(app, body(r)?).await,
         ("GET", ["nodes"]) => routing::copy_nodes(app, None),
         ("GET", ["nodes", name]) => routing::copy_nodes(app, Some(name)),
         ("POST", ["nodes"]) => routing::add_nodes(app, body(r)?).await,

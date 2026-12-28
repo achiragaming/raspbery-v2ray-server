@@ -24,11 +24,11 @@ export function OrderedPicker({
   return (
     <div className="grid gap-2">
       {value.length > 0 && (
-        <ol className="divide-y rounded-lg border">
+        <ol className="divide-y rounded-3xl bg-foreground/[0.04]">
           {value.map((name, i) => (
             <li
               key={name}
-              className="flex h-10 items-center gap-1 pr-1.5 pl-3 text-sm"
+              className="flex h-12 items-center gap-1 pr-2 pl-4 text-sm"
             >
               <span className="w-5 text-muted-foreground tabular-nums">
                 {i + 1}

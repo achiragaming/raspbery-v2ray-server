@@ -2,7 +2,7 @@ import { useState } from "react"
 import { FormDialog } from "@/components/form"
 import { Blank, Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { CheckChip } from "@/components/ui/checkbox"
 import { queries, type DeviceGroups as All } from "@/lib/api"
 import { count } from "@/lib/format"
 import { useQuery } from "@/lib/query"
@@ -76,8 +76,7 @@ export function DeviceGroups({ ip, paused }: { ip: string; paused: boolean }) {
       flush
       actions={
         <Button
-          variant="outline"
-          size="sm"
+          variant="secondary"
           disabled={!query.data || paused}
           onClick={() => setChanging(true)}
         >
@@ -89,7 +88,7 @@ export function DeviceGroups({ ip, paused }: { ip: string; paused: boolean }) {
         {(all) => {
           const mine = groupsOf(all, ip)
           return mine.length ? (
-            <div className="divide-y border-t">
+            <div className="divide-y">
               {mine.map((g) => (
                 <section key={g.id} className="px-6">
                   <h3 className="flex h-12 items-center gap-2 text-sm font-medium">
@@ -122,18 +121,18 @@ export function DeviceGroups({ ip, paused }: { ip: string; paused: boolean }) {
             done: "Saved",
           })}
         >
-          <div className="grid gap-2">
+          <div className="flex flex-wrap gap-2">
             {query.data.groups
               .filter((g) => g.kind === "group")
               .map((g) => (
-                <label key={g.id} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    name="groups"
-                    value={String(g.id)}
-                    defaultChecked={groupsOf(query.data, ip).includes(g)}
-                  />
+                <CheckChip
+                  key={g.id}
+                  name="groups"
+                  value={String(g.id)}
+                  defaultChecked={groupsOf(query.data, ip).includes(g)}
+                >
                   {g.name}
-                </label>
+                </CheckChip>
               ))}
           </div>
         </FormDialog>

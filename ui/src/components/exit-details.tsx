@@ -1,40 +1,52 @@
-import { Fact } from "@/components/device-about"
-import { Panel } from "@/components/panel"
-import { Badge } from "@/components/ui/badge"
+import { EyeIcon, EyeOffIcon } from "@/components/icons"
+import { Round } from "@/components/panel"
+import { Facts, Sheet } from "@/components/ui/sheet"
 import type { Overview, Place } from "@/lib/api"
 
 const countries = new Intl.DisplayNames("en", { type: "region" })
 
-function where({ city, country }: Place) {
+export function where({ city, country }: Place) {
   const name = /^[A-Z]{2}$/.test(country) ? countries.of(country) : ""
   return [city !== name && city, name].filter(Boolean).join(", ") || "Unknown"
 }
 
+/** Whether websites see something else than the address of this home. */
+export const isHidden = ({ exit: { seen, home } }: Overview) =>
+  !!seen && seen.address !== home?.address
+
 /** What websites see of you when you use the VPN. */
-export function ExitDetails({ o }: { o: Overview }) {
-  const { seen, home } = o.exit
-  const same = !!seen && seen.address === home?.address
+export function ExitDetails({
+  o,
+  open,
+  onClose,
+}: {
+  o: Overview
+  open: boolean
+  onClose: () => void
+}) {
   return (
-    <Panel
-      title="Internet exit"
-      detail={
-        seen && (
-          <Badge variant={same ? "destructive" : "secondary"}>
-            {same ? "Your address isn't hidden" : "Your address is hidden"}
-          </Badge>
-        )
+    <Sheet
+      item={open ? o : null}
+      onClose={onClose}
+      icon={(o) => (
+        <Round icon={isHidden(o) ? EyeOffIcon : EyeIcon} on={isHidden(o)} />
+      )}
+      title={(o) =>
+        isHidden(o) ? "Your address is hidden" : "Your address isn't hidden"
       }
-      flush
     >
-      <dl className="grid grid-cols-1 border-t sm:grid-cols-2 lg:grid-cols-5 lg:[&>*+*]:border-l">
-        <Fact label="Websites see">{seen?.address ?? "–"}</Fact>
-        <Fact label="Location">{seen ? where(seen) : "–"}</Fact>
-        <Fact label="Provider">{seen?.provider || "–"}</Fact>
-        <Fact label="VPN server">{o.active ?? "–"}</Fact>
-        <Fact label="Your own address">
-          {home ? `${home.address} (${where(home)})` : "–"}
-        </Fact>
-      </dl>
-    </Panel>
+      {({ exit: { seen, home }, active }) => (
+        <Facts
+          rows={[
+            ["Websites see", seen?.address ?? "–"],
+            ["Location", seen ? where(seen) : "–"],
+            ["Provider", seen?.provider || "–"],
+            ["VPN server", active ?? "–"],
+            ["Your own address", home?.address ?? "–"],
+            home && ["Your own location", where(home)],
+          ]}
+        />
+      )}
+    </Sheet>
   )
 }

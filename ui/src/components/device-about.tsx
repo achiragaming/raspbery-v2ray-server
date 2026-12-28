@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { Art } from "@/components/art"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, text, TextField } from "@/components/form"
 import {
@@ -7,16 +7,16 @@ import {
   ConsoleIcon,
   HomeDeviceIcon,
   PhoneIcon,
-  RenameIcon,
   ServerIcon,
   TvIcon,
   UnknownIcon,
   type Icon,
 } from "@/components/icons"
 import { PauseMenu } from "@/components/pause-menu"
-import { Dot, surface } from "@/components/panel"
+import { Dot } from "@/components/panel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Facts } from "@/components/ui/sheet"
 import { useAction, type Device, type DeviceKind } from "@/lib/api"
 import { ago, bytes, day, hour, isPast } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -140,121 +140,96 @@ export function RenameDevice({
   )
 }
 
-export function Fact({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
-  return (
-    <div className="grid gap-0.5 px-6 py-4">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="truncate text-sm font-medium tabular-nums">{children}</dd>
-    </div>
-  )
-}
+/** The pictures are named by what they show. */
+export const pictureOf = (d: Device) =>
+  d.about?.kind === "home" ? "gadget" : (d.about?.kind ?? "unknown")
+
+/** What a device is doing, in a few words. */
+export const statusOf = (d: Device) =>
+  heldBy(d)[0] ??
+  (isOnline(d)
+    ? "Online"
+    : d.about?.last || d.seen
+      ? `Here ${ago(d.about?.last ?? d.seen ?? 0)}`
+      : "Not here")
 
 /** Who or what this is, for someone who sees an unfamiliar name. */
 export function DeviceAbout({
   device: d,
-  by,
   today,
   others,
 }: {
   device: Device
-  /** Whose page this is, and so who acts. */
-  by: "clash" | "pihole"
   today?: number
   /** The same device under another address. */
   others: Device[]
 }) {
-  const [renaming, setRenaming] = useState(false)
   const { isPending, block, unblock } = useDevice()
   const held = heldBy(d)
   const a = d.about
-  const Icon = KINDS[a?.kind ?? "unknown"]
   const online = isOnline(d)
   const blocked = d.target === "REJECT"
-  const used = a?.apps.length ? `Mostly used for ${listed(a.apps)}.` : ""
   return (
-    <section className={surface}>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 p-6">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl border bg-background">
-          <Icon className="size-7" />
-        </span>
-        <div className="grid min-w-0 flex-1 basis-60 gap-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-xl leading-7 font-semibold tracking-tight">
-              {nameOf(d)}
-            </h2>
-            <button
-              type="button"
-              aria-label="Rename"
-              title="Rename"
-              className="shrink-0 rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-              onClick={() => setRenaming(true)}
-            >
-              <RenameIcon className="size-4" />
-            </button>
+    <section className="grid items-center gap-6 rounded-[1.75rem] border bg-card p-6 md:grid-cols-[260px_minmax(0,1fr)] md:gap-10 md:p-8">
+      <Art
+        name={pictureOf(d)}
+        width={260}
+        eager
+        className={cn(
+          "float mx-auto aspect-square w-52 object-contain transition-[filter,opacity] duration-700 md:w-full",
+          !online && "opacity-60 grayscale-80"
+        )}
+      />
+      <div className="grid grid-cols-1 gap-5">
+        <div className="grid gap-2">
+          <div className="flex min-h-6 flex-wrap items-center gap-2">
+            <Badge variant={online ? "default" : "secondary"}>
+              <Dot ok={online ? true : null} live={online} />
+              {online ? "Online" : `Here ${ago(a?.last ?? d.seen ?? 0)}`}
+            </Badge>
             {isNew(d) && <Badge>New</Badge>}
+            {held.map((text) => (
+              <Badge key={text} variant="destructive">
+                {text}
+              </Badge>
+            ))}
           </div>
-          <p className="text-sm text-pretty text-muted-foreground">
-            {[a?.what ?? d.vendor, used].filter(Boolean).join(". ")}
+          <p className="max-w-xl text-pretty text-muted-foreground">
+            {[
+              (a?.what ?? d.vendor) && `${a?.what ?? d.vendor}.`,
+              a?.apps.length && `Mostly used for ${listed(a.apps)}.`,
+              others.length > 0 &&
+                `Also here as ${listed(others.map((o) => o.ip))}, for example over Wi-Fi and cable.`,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </p>
-          {held.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-2">
-              {held.map((text) => (
-                <Badge key={text} variant="destructive">
-                  {text}
-                </Badge>
-              ))}
-            </div>
-          )}
         </div>
+        <Facts
+          rows={[
+            ["Used today", bytes(today)],
+            ["Address", d.ip],
+            !!d.mac && ["Hardware address", d.mac],
+            [
+              "Maker",
+              d.vendor || (a?.private ? "Hidden by the device" : "Unknown"),
+            ],
+            ["First seen", a?.first ? day(a.first) : "–"],
+          ]}
+        />
         <div className="flex flex-wrap gap-2">
-          {(by === "pihole" || !blocked) && <PauseMenu device={d} by={by} />}
-          {by === "clash" && (
-            <Button
-              variant={blocked ? "default" : "outline"}
-              disabled={isPending}
-              onClick={() => (blocked ? unblock(d) : void block(d))}
-            >
-              {!blocked && <BlockIcon />}
-              {blocked ? "Unblock internet" : "Block internet"}
-            </Button>
-          )}
+          {!blocked && <PauseMenu device={d} by="clash" />}
+          <PauseMenu device={d} by="pihole" />
+          <Button
+            variant={blocked ? "lime" : "destructive"}
+            disabled={isPending}
+            onClick={() => (blocked ? unblock(d) : void block(d))}
+          >
+            {!blocked && <BlockIcon />}
+            {blocked ? "Unblock internet" : "Block internet"}
+          </Button>
         </div>
       </div>
-      <dl
-        className={cn(
-          "grid grid-cols-2 border-t sm:grid-cols-3 lg:grid-cols-5",
-          "[&>*]:border-border sm:[&>*+*]:border-l max-sm:[&>*:nth-child(even)]:border-l"
-        )}
-      >
-        <Fact label="Status">
-          <span className="flex items-center gap-2">
-            <Dot ok={online ? true : null} />
-            {online ? "Online" : `Last here ${ago(a?.last ?? d.seen ?? 0)}`}
-          </span>
-        </Fact>
-        <Fact label="First seen">{a?.first ? day(a.first) : "–"}</Fact>
-        <Fact label="Used today">{bytes(today)}</Fact>
-        <Fact label="Address">{d.ip}</Fact>
-        <Fact label="Maker">
-          {d.vendor || (a?.private ? "Hidden by the device" : "Unknown")}
-        </Fact>
-      </dl>
-      {others.length > 0 && (
-        <p className="border-t px-6 py-3 text-[13px] text-muted-foreground">
-          Also here as {listed(others.map((o) => o.ip))}, for example over Wi-Fi
-          and cable.
-        </p>
-      )}
-      <RenameDevice
-        device={renaming ? d : null}
-        onClose={() => setRenaming(false)}
-      />
     </section>
   )
 }

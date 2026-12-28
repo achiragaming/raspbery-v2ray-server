@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
 import { useCallback } from "react"
 import { LogView, type LogFilter } from "@/components/log-view"
+import { Page } from "@/components/panel"
 import { queries, type Device } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { clashLines } from "@/lib/logs"
@@ -21,12 +22,14 @@ function ClashLogs() {
     [devices, system]
   )
   return (
-    <LogView
-      query={useQuery(queries.logs("clash"))}
-      lines={lines}
-      filters={FILTERS}
-      file="clash"
-    />
+    <Page title="Clash logs">
+      <LogView
+        query={useQuery(queries.logs("clash"))}
+        lines={lines}
+        filters={FILTERS}
+        file="clash"
+      />
+    </Page>
   )
 }
 

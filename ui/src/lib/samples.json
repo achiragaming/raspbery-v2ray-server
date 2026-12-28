@@ -280,6 +280,7 @@
       }
     ],
     "default": "VPN",
+    "dns": "VPN",
     "rules": [
       {
         "kind": "GEOSITE",

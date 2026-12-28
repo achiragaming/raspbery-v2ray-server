@@ -40,7 +40,7 @@ export function AreaField({
       <Textarea
         id={props.name}
         spellCheck={false}
-        className="max-h-72 font-mono text-[13px]"
+        className="font-mono"
         {...props}
       />
       {hint && <FieldDescription>{hint}</FieldDescription>}
@@ -105,7 +105,7 @@ export function FormDialog({
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => setOpen(false)}
               >
                 Cancel

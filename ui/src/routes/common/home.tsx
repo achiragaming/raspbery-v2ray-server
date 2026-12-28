@@ -3,7 +3,7 @@ import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { DhcpForm } from "@/components/dhcp-form"
 import { HomeFields } from "@/components/home-fields"
-import { Load, Panel } from "@/components/panel"
+import { Load, Page, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { queries, type Addresses, type Places } from "@/lib/api"
 import { load } from "@/lib/load"
@@ -42,7 +42,7 @@ function Network({ addresses: a }: { addresses: Addresses }) {
       }}
     >
       <Panel
-        title="Home network"
+        title="Addresses"
         detail={`${a.subnet} on ${a.now.home?.card ?? a.card}`}
         footer={
           <Button type="submit" disabled={!changed || move.isPending}>
@@ -67,14 +67,14 @@ function HomePage() {
   const addresses = useQuery(queries.addresses)
   const settings = useQuery(queries.settings)
   return (
-    <>
+    <Page title="Home network">
       <Load query={addresses}>
         {(a) => <Network key={JSON.stringify(a.now)} addresses={a} />}
       </Load>
       <Load query={settings}>
         {(s) => <DhcpForm key={JSON.stringify(s.pihole)} settings={s} />}
       </Load>
-    </>
+    </Page>
   )
 }
 

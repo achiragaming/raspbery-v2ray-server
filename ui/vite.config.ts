@@ -8,7 +8,12 @@ export default defineConfig({
     tailwindcss(),
     // Every page becomes an HTML file, and `_shell.html` serves the ones with an address in their path.
     tanstackStart({
-      spa: { enabled: true, maskPath: "/pihole/devices/shell" },
+      spa: { enabled: true, maskPath: "/common/devices/shell" },
+      // The gateway looks for `clash.html`, not for `clash/index.html`.
+      pages: ["clash", "common", "pihole", "settings"].map((name) => ({
+        path: `/${name}/`,
+        prerender: { outputPath: `/${name}` },
+      })),
       prerender: {
         enabled: true,
         autoSubfolderIndex: false,

@@ -24,7 +24,7 @@ export function Contact() {
     <div
       role="status"
       className={
-        "fixed inset-x-0 bottom-6 z-50 flex justify-center transition-[opacity,translate] duration-300 " +
+        "fixed inset-x-0 bottom-6 z-50 flex justify-center transition-[opacity,translate] duration-300 max-lg:bottom-24 " +
         (lost ? "" : "pointer-events-none translate-y-4 opacity-0")
       }
     >

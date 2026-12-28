@@ -233,7 +233,7 @@ pub fn system_rules(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -
     }
     rules.extend(hosts.keys().map(|h| ("Local name", format!("DOMAIN,{h},DIRECT"))));
     rules.extend(servers(s).into_iter().map(|host| ("VPN server", to(host, "DIRECT"))));
-    rules.extend(s.clash.dns.iter().map(|d| ("DNS server", to(dns_host(d), VPN))));
+    rules.extend(s.clash.dns.iter().map(|d| ("DNS server", to(dns_host(d), &s.dns_target))));
     rules
 }
 
@@ -303,7 +303,7 @@ fn protection(s: &State, cfg: &Config) -> Vec<String> {
 }
 
 /// The same settings with every way around the VPN closed.
-fn without_direct(s: &State) -> State {
+pub fn without_direct(s: &State) -> State {
     let mut s = s.clone();
     let closed = |target: &mut String| {
         if target == "DIRECT" {
@@ -319,6 +319,7 @@ fn without_direct(s: &State) -> State {
     s.rules.iter_mut().for_each(|r| closed(&mut r.target));
     s.devices.values_mut().for_each(|d| closed(&mut d.target));
     closed(&mut s.default_target);
+    closed(&mut s.dns_target);
     s
 }
 
@@ -472,6 +473,7 @@ mod tests {
         s.groups.push(named("Free", "select", &["DIRECT"]));
         s.devices.insert("192.168.8.150".into(), Device { target: "DIRECT".into(), ..Device::default() });
         s.default_target = "DIRECT".into();
+        s.dns_target = "DIRECT".into();
         s.protect.vpn_only = true;
         s.validate(&c).unwrap();
         let line = vec![("Second".to_string(), "eth1".to_string())];
@@ -549,6 +551,26 @@ mod tests {
             (&json!("rule"), &json!(7890), &json!(true), &json!(true))
         );
         assert_eq!((&out["rules"][3], &out["rules"][4]), (&json!("DOMAIN,dns.google,VPN"), &json!("NETWORK,tcp,REJECT")));
+    }
+
+    #[test]
+    fn dns_goes_the_way_that_was_picked() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        // Settings from before there was a choice.
+        let mut old = json!(s);
+        old.as_object_mut().unwrap().remove("dns_target");
+        assert_eq!(serde_json::from_value::<State>(old).unwrap(), s);
+        s.dns_target = "DIRECT".into();
+        s.validate(&c).unwrap();
+        let has = |s: &State, lines: &Ready, rule: &str| {
+            build(&p, s, &BTreeMap::new(), &c, lines)["rules"].as_array().unwrap().iter().any(|r| r == rule)
+        };
+        assert!(has(&s, &vec![], "IP-CIDR,1.1.1.1/32,DIRECT,no-resolve"));
+        assert!(has(&s, &vec![("Second".into(), "eth1".into())], "IP-CIDR,1.1.1.1/32,DIRECT/All,no-resolve"));
+        s.dns_target = "A".into();
+        s.rename("A", "Z");
+        assert_eq!((s.dns_target.as_str(), s.current().dns_target.as_str()), ("Z", "Z"));
     }
 
     #[test]
@@ -713,6 +735,8 @@ mod tests {
         });
         bad(&|s| s.rules[1].kind = "RULE-SET".into());
         bad(&|s| s.default_target = "REJECT".into());
+        bad(&|s| s.dns_target = "REJECT".into());
+        bad(&|s| s.dns_target = "gone".into());
         bad(&|s| s.nodes[1] = s.nodes[0].clone());
         bad(&|s| s.pihole.dhcp_end = "192.168.8.250".into()); // covers the Clash IP
         bad(&|s| s.pihole.dhcp_start = "10.0.0.5".into());

@@ -9,12 +9,15 @@ import {
   pickedGroups,
   useGroupNames,
 } from "@/components/group-picker"
-import { Blank, Load, Panel } from "@/components/panel"
+import { LayersIcon, MonitorSmartphoneIcon, PlusIcon } from "@/components/icons"
+import { Blank, Item, Load, Page, Panel, Round } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type DnsClient, type DnsGroup } from "@/lib/api"
 import { useQuery } from "@/lib/query"
+import { cn } from "@/lib/utils"
 
 const groupUrl = (g: DnsGroup) => `/pihole/groups/${encodeURIComponent(g.name)}`
 const clientUrl = (c: DnsClient) =>
@@ -148,101 +151,109 @@ function DnsClients() {
       mutate({ path, method: "DELETE", done: `${name} deleted` })
   }
   return (
-    <>
-      <Panel
-        title="Clients"
-        flush
-        actions={<Button onClick={() => setClient("new")}>Add client</Button>}
-      >
-        <Load query={clients}>
-          {(d) =>
-            d.clients.length === 0 ? (
-              <Blank>No clients</Blank>
-            ) : (
+    <Page
+      title="Clients and groups"
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => setGroup("new")}>
+            <PlusIcon />
+            Add group
+          </Button>
+          <Button onClick={() => setClient("new")}>
+            <PlusIcon />
+            Add client
+          </Button>
+        </>
+      }
+    >
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Panel title="Clients" flush>
+          <Load query={clients}>
+            {(d) =>
+              d.clients.length === 0 ? (
+                <Blank>No clients</Blank>
+              ) : (
+                <ul className="divide-y">
+                  {d.clients.map((c) => (
+                    <Item
+                      key={c.id}
+                      lead={<Round icon={MonitorSmartphoneIcon} />}
+                      title={c.name || c.client}
+                      text={[c.name && c.client, c.comment]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      onOpen={() => setClient(c)}
+                    >
+                      <Badge
+                        variant="secondary"
+                        className="pointer-events-none max-w-40 truncate max-sm:hidden"
+                      >
+                        {names(c.groups)}
+                      </Badge>
+                      <RowMenu
+                        label={c.client}
+                        items={[
+                          { label: "Edit", run: () => setClient(c) },
+                          {
+                            label: "Delete",
+                            run: () => remove(c.name || c.client, clientUrl(c)),
+                            danger: true,
+                          },
+                        ]}
+                      />
+                    </Item>
+                  ))}
+                </ul>
+              )
+            }
+          </Load>
+        </Panel>
+        <Panel title="Groups" flush>
+          <Load query={groups}>
+            {(d) => (
               <ul className="divide-y">
-                {d.clients.map((c) => (
-                  <li
-                    key={c.id}
-                    className="flex h-16 items-center gap-4 pr-4 pl-6 text-sm"
+                {d.groups.map((g) => (
+                  <Item
+                    key={g.id}
+                    lead={
+                      <Round
+                        icon={LayersIcon}
+                        className={cn(!g.enabled && "opacity-50")}
+                      />
+                    }
+                    title={g.name}
+                    text={g.comment ?? undefined}
+                    onOpen={() => setGroup(g)}
                   >
-                    <div className="grid min-w-0 flex-1">
-                      <span className="truncate">{c.name || c.client}</span>
-                      <span className="truncate text-[13px] text-muted-foreground">
-                        {[c.name && c.client, c.comment]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </div>
-                    <span className="max-w-60 truncate text-muted-foreground">
-                      {names(c.groups)}
-                    </span>
+                    <Switch
+                      aria-label={`Use ${g.name}`}
+                      checked={g.enabled}
+                      onCheckedChange={(enabled) =>
+                        mutate({
+                          path: groupUrl(g),
+                          method: "PUT",
+                          body: { name: g.name, comment: g.comment, enabled },
+                        })
+                      }
+                    />
                     <RowMenu
-                      label={c.client}
+                      label={g.name}
                       items={[
-                        { label: "Edit", run: () => setClient(c) },
-                        {
+                        { label: "Edit", run: () => setGroup(g) },
+                        g.id !== 0 && {
                           label: "Delete",
-                          run: () => remove(c.name || c.client, clientUrl(c)),
+                          run: () => remove(g.name, groupUrl(g)),
                           danger: true,
                         },
                       ]}
                     />
-                  </li>
+                  </Item>
                 ))}
               </ul>
-            )
-          }
-        </Load>
-      </Panel>
-      <Panel
-        title="Groups"
-        flush
-        actions={<Button onClick={() => setGroup("new")}>Add group</Button>}
-      >
-        <Load query={groups}>
-          {(d) => (
-            <ul className="divide-y">
-              {d.groups.map((g) => (
-                <li
-                  key={g.id}
-                  className="flex h-16 items-center gap-4 pr-4 pl-6 text-sm"
-                >
-                  <div className="grid min-w-0 flex-1">
-                    <span className="truncate">{g.name}</span>
-                    {g.comment && (
-                      <span className="truncate text-[13px] text-muted-foreground">
-                        {g.comment}
-                      </span>
-                    )}
-                  </div>
-                  <Switch
-                    aria-label={`Use ${g.name}`}
-                    checked={g.enabled}
-                    onCheckedChange={(enabled) =>
-                      mutate({
-                        path: groupUrl(g),
-                        method: "PUT",
-                        body: { name: g.name, comment: g.comment, enabled },
-                      })
-                    }
-                  />
-                  <RowMenu
-                    label={g.name}
-                    items={[
-                      { label: "Edit", run: () => setGroup(g) },
-                      g.id !== 0 && {
-                        label: "Delete",
-                        run: () => remove(g.name, groupUrl(g)),
-                        danger: true,
-                      },
-                    ]}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Load>
-      </Panel>
+            )}
+          </Load>
+        </Panel>
+      </div>
       {group && (
         <GroupDialog
           group={group === "new" ? null : group}
@@ -255,7 +266,7 @@ function DnsClients() {
           onClose={() => setClient(null)}
         />
       )}
-    </>
+    </Page>
   )
 }
 

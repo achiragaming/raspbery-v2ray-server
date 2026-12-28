@@ -1,14 +1,22 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { GripVerticalIcon, LockIcon } from "@/components/icons"
+import {
+  GlobeIcon,
+  GripVerticalIcon,
+  LockIcon,
+  MonitorSmartphoneIcon,
+  PlusIcon,
+} from "@/components/icons"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
 import { move } from "@/components/ordered-picker"
 import { OptionSelect, targetOptions } from "@/components/option-select"
-import { Load, Panel } from "@/components/panel"
+import { Blank, Door, Load, Page, Panel, Round } from "@/components/panel"
+import { DefaultRoute } from "@/components/route-select"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type Routing, type Rule } from "@/lib/api"
 import { useQuery } from "@/lib/query"
@@ -140,18 +148,17 @@ function RuleDialog({
   )
 }
 
-const cell = "px-3 text-sm"
-
-function RuleTable({
+function RuleList({
   routing,
+  search,
   onEdit,
 }: {
   routing: Routing
+  search: string
   onEdit: (index: number) => void
 }) {
   const { mutate, isPending, variables } = useAction()
   const confirm = useConfirm()
-  const system = useQuery(queries.system).data
   const [dragged, setDragged] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   // Shows the new order at once instead of after Clash took it.
@@ -171,52 +178,21 @@ function RuleTable({
     )
       save(rules.toSpliced(index, 1))
   }
+  const needle = search.trim().toLowerCase()
+  const has = (r: Rule) =>
+    !needle ||
+    `${r.value} ${r.note} ${r.from} ${targetName(r.target)} ${KINDS[r.kind]?.[0] ?? ""}`
+      .toLowerCase()
+      .includes(needle)
+  if (needle && !rules.some(has)) return <Blank>No matches</Blank>
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] table-fixed">
-        <thead>
-          <tr className="h-10 border-b text-left text-[13px] text-muted-foreground [&_th]:px-3 [&_th]:font-normal">
-            <th className="w-10" aria-label="Order" />
-            <th>Match</th>
-            <th className="w-36">Source</th>
-            <th className="w-46">Route</th>
-            <th className="w-16">On</th>
-            <th className="w-14" />
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {system?.rules.map((r) => (
-            <tr key={r.what + r.value} className="h-14 bg-muted/20">
-              <td className="pl-4 text-muted-foreground">
-                <LockIcon className="size-4" />
-              </td>
-              <td className={cell} colSpan={2}>
-                <span className="grid">
-                  <span className="truncate">{r.value}</span>
-                  <span className="text-[13px] text-muted-foreground">
-                    {r.what}
-                  </span>
-                </span>
-              </td>
-              <td className={cn(cell, "pl-6")}>{targetName(r.target)}</td>
-              <td className={cell} colSpan={2}>
-                <Link
-                  to={
-                    r.what === "Local name"
-                      ? "/pihole/records"
-                      : "/common/system"
-                  }
-                  className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {r.what === "Local name" ? "Records" : "System"}
-                </Link>
-              </td>
-            </tr>
-          ))}
-          {rules.map((r, i) => (
-            <tr
+    <ol className="divide-y">
+      {rules.map(
+        (r, i) =>
+          has(r) && (
+            <li
               key={`${i}-${r.kind}-${r.value}`}
-              draggable
+              draggable={!needle}
               onDragStart={(e) => {
                 setDragged(i)
                 e.dataTransfer.effectAllowed = "move"
@@ -235,40 +211,44 @@ function RuleTable({
                 save(move(rules, dragged, i))
               }
               className={cn(
-                "h-14",
+                "relative flex min-h-17 items-center gap-3 py-2.5 pr-5 pl-3 text-sm transition-colors has-[>button:hover]:bg-foreground/[0.03]",
                 dragged === i && "opacity-40",
-                over === i && dragged !== null && dragged !== i && "bg-accent",
+                over === i &&
+                  dragged !== null &&
+                  dragged !== i &&
+                  "bg-lime-soft",
                 !r.enabled && "text-muted-foreground"
               )}
             >
-              <td className="cursor-grab pl-4 text-muted-foreground">
-                <GripVerticalIcon className="size-4" aria-hidden />
-              </td>
-              <td className={cell}>
-                <button
-                  type="button"
-                  className="grid w-full grid-cols-1 text-left outline-none focus-visible:underline"
-                  onClick={() => onEdit(i)}
-                >
-                  <span className="truncate">{r.value}</span>
-                  <span className="truncate text-[13px] text-muted-foreground">
-                    {r.note || (KINDS[r.kind]?.[0] ?? r.kind)}
-                  </span>
-                </button>
-              </td>
-              <td className={cn(cell, "text-muted-foreground")}>
-                {r.from || "Any"}
-              </td>
-              <td className={cell}>
+              <GripVerticalIcon
+                className="size-4 shrink-0 cursor-grab text-muted-foreground max-sm:hidden"
+                aria-hidden
+              />
+              <span className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
+                <span className="truncate font-medium">{r.value}</span>
+                <span className="truncate text-[13px] text-muted-foreground">
+                  {[
+                    r.note || (KINDS[r.kind]?.[0] ?? r.kind),
+                    r.from && `from ${r.from}`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={`Edit ${r.value}`}
+                className="absolute inset-0 outline-none focus-visible:bg-foreground/5"
+                onClick={() => onEdit(i)}
+              />
+              <span className="relative flex shrink-0 items-center gap-3">
                 <OptionSelect
                   label={`Route for ${r.value}`}
-                  className="w-40"
+                  className="w-24 sm:w-40"
                   value={r.target}
                   options={targetOptions(routing.targets)}
                   onChange={(target) => save(rules.with(i, { ...r, target }))}
                 />
-              </td>
-              <td className={cell}>
                 <Switch
                   aria-label={`Use the rule for ${r.value}`}
                   checked={r.enabled}
@@ -276,8 +256,6 @@ function RuleTable({
                     save(rules.with(i, { ...r, enabled }))
                   }
                 />
-              </td>
-              <td className="pr-4">
                 <RowMenu
                   label={r.value}
                   items={[
@@ -295,69 +273,82 @@ function RuleTable({
                     { label: "Delete", run: () => remove(i), danger: true },
                   ]}
                 />
-              </td>
-            </tr>
-          ))}
-          <tr className="h-14 text-muted-foreground">
-            <td />
-            <td className={cell} colSpan={2}>
-              Device routes
-            </td>
-            <td className={cell} colSpan={3}>
-              <Link
-                to="/clash/devices"
-                className="text-foreground underline-offset-4 hover:underline"
-              >
-                Devices
-              </Link>
-            </td>
-          </tr>
-          <tr className="h-14">
-            <td />
-            <td className={cell} colSpan={2}>
-              Default
-            </td>
-            <td className={cell} colSpan={3}>
-              <OptionSelect
-                label="Default route"
-                className="w-40"
-                value={routing.default}
-                options={targetOptions(
-                  routing.targets.filter((t) => t !== "REJECT")
-                )}
-                onChange={(target) =>
-                  mutate({ path: "/default", body: { target } })
-                }
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+              </span>
+            </li>
+          )
+      )}
+    </ol>
   )
 }
 
 function Rules() {
   const query = useQuery(queries.routing)
+  const system = useQuery(queries.system).data
+  const devices = useQuery(queries.devices).data?.devices
+  const own = devices?.filter((d) => d.target && d.target !== "DEFAULT").length
+  const [search, setSearch] = useState("")
   const [editing, setEditing] = useState<number | null>(null)
   return (
-    <>
-      <Panel
-        title="Rules"
-        flush
-        actions={
+    <Page
+      title="Rules"
+      actions={
+        <>
+          <Input
+            type="search"
+            className="w-56"
+            placeholder="Find"
+            aria-label="Find a rule"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <Button
             disabled={!query.data}
             onClick={() => setEditing(query.data!.rules.length)}
           >
+            <PlusIcon />
             Add rule
           </Button>
-        }
-      >
+        </>
+      }
+    >
+      <Door
+        to="/common/system"
+        icon={LockIcon}
+        title="System rules come first"
+        detail={system && `${system.rules.length} rules`}
+      />
+      <Panel flush>
         <Load query={query}>
-          {(r) => <RuleTable routing={r} onEdit={setEditing} />}
+          {(r) =>
+            r.rules.length ? (
+              <RuleList routing={r} search={search} onEdit={setEditing} />
+            ) : (
+              <Blank>No rules yet</Blank>
+            )
+          }
         </Load>
       </Panel>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Door
+          to="/common/devices"
+          icon={MonitorSmartphoneIcon}
+          title="Then the routes of devices"
+          detail={
+            own === undefined
+              ? ""
+              : own
+                ? `${own} have their own`
+                : "None has its own"
+          }
+        />
+        <div className="flex min-h-20 items-center gap-4 rounded-[1.75rem] border bg-card px-5">
+          <Round icon={GlobeIcon} />
+          <span className="min-w-0 flex-1 text-sm font-medium">
+            Everything else
+          </span>
+          <DefaultRoute className="w-40" />
+        </div>
+      </div>
       {editing !== null && query.data && (
         <RuleDialog
           routing={query.data}
@@ -365,11 +356,11 @@ function Rules() {
           onClose={() => setEditing(null)}
         />
       )}
-    </>
+    </Page>
   )
 }
 
 export const Route = createFileRoute("/clash/rules")({
-  loader: load([queries.routing, queries.system]),
+  loader: load([queries.routing, queries.system, queries.devices]),
   component: Rules,
 })

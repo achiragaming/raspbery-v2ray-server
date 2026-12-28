@@ -252,6 +252,8 @@ pub struct Saved {
     pub nodes: Vec<Value>,
     pub groups: Vec<Group>,
     pub default_target: String,
+    #[serde(default = "vpn")]
+    pub dns_target: String,
     pub rules: Vec<Rule>,
     pub rule_sets: Vec<RuleSet>,
     /// Where each device goes, by address. Names and hardware addresses are the same in every config.
@@ -271,6 +273,9 @@ pub struct State {
     /// Where traffic goes when no device or site rule matches.
     #[serde(default = "vpn")]
     pub default_target: String,
+    /// The way to the DNS servers. Through the VPN, no name can be looked up while it is down.
+    #[serde(default = "vpn")]
+    pub dns_target: String,
     #[serde(default)]
     pub rules: Vec<Rule>,
     #[serde(default)]
@@ -453,7 +458,7 @@ impl Saved {
             })
             .collect();
 
-        let mut saved = Saved { nodes, groups, default_target: vpn(), rules: vec![], rule_sets, devices: BTreeMap::new() };
+        let mut saved = Saved { nodes, groups, default_target: vpn(), dns_target: vpn(), rules: vec![], rule_sets, devices: BTreeMap::new() };
         for text in list("rules").filter_map(Value::as_str) {
             let p: Vec<&str> = text.split(',').map(str::trim).collect();
             let target = own(p.get(if p[0] == "MATCH" { 1 } else { 2 }).unwrap_or(&""));
@@ -490,6 +495,7 @@ impl State {
             nodes: first.nodes,
             groups: first.groups,
             default_target: first.default_target,
+            dns_target: first.dns_target,
             rules: first.rules,
             rule_sets: first.rule_sets,
             devices: BTreeMap::new(),
@@ -541,6 +547,7 @@ impl State {
             }
         };
         fix(&mut self.default_target);
+        fix(&mut self.dns_target);
         self.groups.iter_mut().flat_map(|g| &mut g.members).for_each(fix);
         self.rules.iter_mut().for_each(|r| fix(&mut r.target));
         self.devices.values_mut().for_each(|d| fix(&mut d.target));
@@ -553,6 +560,7 @@ impl State {
             nodes: self.nodes.clone(),
             groups: self.groups.clone(),
             default_target: self.default_target.clone(),
+            dns_target: self.dns_target.clone(),
             rules: self.rules.clone(),
             rule_sets: self.rule_sets.clone(),
             devices: self.devices.iter().map(|(ip, d)| (ip.clone(), d.target.clone())).collect(),
@@ -566,6 +574,7 @@ impl State {
         self.nodes = next.nodes;
         self.groups = next.groups;
         self.default_target = next.default_target;
+        self.dns_target = next.dns_target;
         self.rules = next.rules;
         self.rule_sets = next.rule_sets;
         for (ip, d) in &mut self.devices {
@@ -847,6 +856,9 @@ impl State {
         let targets = self.targets();
         if !targets.contains(&self.default_target) || self.default_target == "REJECT" {
             return Err(format!("Everything can't be sent to \"{}\"", self.default_target));
+        }
+        if !targets.contains(&self.dns_target) || self.dns_target == "REJECT" {
+            return Err(format!("DNS can't be sent to \"{}\"", self.dns_target));
         }
         self.validate_rules(&targets)?;
         self.validate_schedules(&targets)?;

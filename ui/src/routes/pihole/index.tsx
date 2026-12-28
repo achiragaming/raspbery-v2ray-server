@@ -1,278 +1,210 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { CornerArt } from "@/components/art"
+import { BlockingControl, blockingQuery } from "@/components/blocking-control"
+import { Door, Dot, Page, Tile } from "@/components/panel"
+import { Rolling } from "@/components/rolling"
+import { MiniBars, Ring } from "@/components/shapes"
+import {
+  queries,
+  type DnsClient,
+  type DnsList,
+  type DomainRule,
+  type Lookup,
+} from "@/lib/api"
+import { ago, count, isBlocked, many } from "@/lib/format"
 import { load } from "@/lib/load"
-import { useState, type ReactNode } from "react"
-import {
-  LookupChart,
-  Ranking,
-  type History as Points,
-} from "@/components/charts"
-import { Blank, ChartPanel, Load, Panel } from "@/components/panel"
-import { Segments } from "@/components/segments"
-import { Donut } from "@/components/shapes"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { params, queries, useAction, type Blocking } from "@/lib/api"
+import { SECTIONS } from "@/lib/nav"
 import { useQuery } from "@/lib/query"
-import { ago, count } from "@/lib/format"
 
-const RANGES: [string, string][] = [
-  ["1", "24 hours"],
-  ["7", "7 days"],
-  ["30", "30 days"],
-  ["90", "90 days"],
-]
-const HOUR = 3600
-const LIVE = 60_000
-
-type Domains = { domains: { domain: string; count: number }[] }
-type Clients = { clients: { ip: string; name: string; count: number }[] }
-type History = { history: Points }
-type Summary = {
+const icons = new Map(
+  SECTIONS.flatMap((s) => s.pages.map((p) => [p.to, p.icon] as const))
+)
+const summary = queries.pihole<{
   queries: {
     total: number
     blocked: number
     percent_blocked: number
-    forwarded: number
-    cached: number
     unique_domains: number
   }
-  clients: { active: number; total: number }
   gravity: { domains_being_blocked: number; last_update: number }
-}
-type LongSummary = {
-  sum_queries: number
-  sum_blocked: number
-  percent_blocked: number
-  total_clients: number
-}
+}>("stats/summary", 5000)
+const history = queries.pihole<{
+  history: { timestamp: number; total: number }[]
+}>("history", 60_000)
+const newest = queries.pihole<{ queries: Lookup[] }>(
+  "queries?length=5&start=0",
+  5000
+)
+const lists = queries.pihole<{ lists: DnsList[] }>("lists")
+const domains = queries.pihole<{ domains: DomainRule[] }>("domains")
+const clients = queries.pihole<{ clients: DnsClient[] }>("clients")
+const leases = queries.pihole<{ leases: unknown[] }>("dhcp/leases", 10_000)
+const messages = queries.pihole<{ messages: unknown[] }>(
+  "info/messages",
+  30_000
+)
+const records = queries.pihole<{
+  config: { dns: { hosts: string[]; cnameRecords: string[] } }
+}>("config/dns")
 
-const useDns = <T,>(path: string) => useQuery(queries.pihole<T>(path, LIVE))
+const BARS = 32
 
-/** The end is rounded to the hour, so the address and with it the cached answer stays the same for a while. */
-function range(days: string) {
-  const until = Math.ceil(Date.now() / 1000 / HOUR) * HOUR
-  return { from: until - Number(days) * 24 * HOUR, until }
-}
-
-/** What the page shows when it opens. */
-const FIRST = [
-  "dns/blocking",
-  "stats/summary",
-  "history",
-  "stats/top_domains?count=8",
-  "stats/top_domains?blocked=true&count=8",
-  "stats/top_clients?count=8",
-  "stats/top_clients?blocked=true&count=8",
-  "stats/query_types",
-  "stats/upstreams",
-]
-const activityQueries = FIRST.map((path) => queries.pihole(path))
-
-function BlockingControl() {
-  const query = useQuery(queries.pihole<Blocking>("dns/blocking", 5000))
-  const { mutate, isPending } = useAction()
-  const set = (blocking: boolean, minutes?: number) =>
-    mutate({
-      path: "/pihole/dns/blocking",
-      body: { blocking, timer: minutes ? minutes * 60 : null },
-    })
-  if (!query.data) return null
-  if (query.data.blocking !== "enabled") {
-    const left = query.data.timer
-      ? ` (${Math.ceil(query.data.timer / 60)} min left)`
-      : ""
-    return (
-      <Button disabled={isPending} onClick={() => set(true)}>
-        Resume blocking{left}
-      </Button>
-    )
-  }
+function Pihole() {
+  const s = useQuery(summary).data
+  const points = useQuery(history).data?.history ?? []
+  const log = useQuery(newest).data?.queries
+  const all = useQuery(lists).data?.lists
+  const rules = useQuery(domains).data?.domains
+  const known = useQuery(clients).data?.clients
+  const leased = useQuery(leases).data?.leases
+  const notes = useQuery(messages).data?.messages
+  const dns = useQuery(records).data?.config.dns
+  const on = useQuery(blockingQuery).data?.blocking !== "disabled"
+  const size = Math.max(1, Math.ceil(points.length / BARS))
+  const bars = Array.from({ length: BARS }, (_, i) =>
+    points.slice(i * size, (i + 1) * size).reduce((n, p) => n + p.total, 0)
+  )
+  const failed = all?.filter((l) => l.enabled && l.status > 2).length
+  const denied = rules?.filter((r) => r.type === "deny").length ?? 0
+  const doors: [to: string, title: string, detail?: string][] = [
+    [
+      "/pihole/clients",
+      "Clients and groups",
+      known && many(known.length, "client"),
+    ],
+    [
+      "/pihole/records",
+      "Local records",
+      dns && many(dns.hosts.length + dns.cnameRecords.length, "name"),
+    ],
+    ["/pihole/dhcp", "DHCP", leased && many(leased.length, "lease")],
+    ["/pihole/internal", "Internal network", "What this machine itself uses"],
+    ["/pihole/logs", "Logs", "DNS, DHCP and Pi-hole"],
+    [
+      "/pihole/tools",
+      "Tools",
+      notes && (notes.length ? many(notes.length, "problem") : "All well"),
+    ],
+    ["/pihole/settings", "Settings", "DNS, time, database"],
+  ]
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="outline" disabled={isPending} />}
-      >
-        Pause blocking
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
-        {[5, 30, 60, 240].map((m) => (
-          <DropdownMenuItem key={m} onClick={() => set(false, m)}>
-            {m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? "s" : ""}`}
-          </DropdownMenuItem>
+    <Page title="Pi-hole" actions={<BlockingControl />}>
+      <div className="grid gap-3 lg:grid-cols-4">
+        <Tile
+          to="/pihole/activity"
+          title="Lookups in 24 hours"
+          className="min-h-92 lg:col-span-2"
+          value={<Rolling value={s?.queries.total ?? 0} format={count} />}
+          detail={s && `${count(s.queries.unique_domains)} different domains`}
+        >
+          <div className="mb-6 flex items-center gap-4">
+            <Ring
+              part={(s?.queries.percent_blocked ?? 0) / 100}
+              size={64}
+              color="var(--chart-3)"
+            >
+              {Math.round(s?.queries.percent_blocked ?? 0)}%
+            </Ring>
+            <span className="grid text-sm">
+              <span className="font-medium tabular-nums">
+                {count(s?.queries.blocked ?? 0)} blocked
+              </span>
+              <span className="text-[13px] text-muted-foreground">
+                {on ? "Ads, tracking and malware" : "Blocking is paused"}
+              </span>
+            </span>
+          </div>
+          <div className="h-24">
+            <MiniBars values={bars} label="Lookups in the last 24 hours" />
+          </div>
+        </Tile>
+        <Tile
+          to="/pihole/lists"
+          title="Lists"
+          className="lg:col-span-2"
+          value={
+            <Rolling
+              value={s?.gravity.domains_being_blocked ?? 0}
+              format={count}
+            />
+          }
+          detail={
+            all &&
+            s &&
+            `${all.filter((l) => l.enabled).length} of ${all.length} on, updated ${ago(s.gravity.last_update)}`
+          }
+          art={
+            <CornerArt
+              name="filter"
+              className="lg:right-6 lg:bottom-4 lg:size-68"
+            />
+          }
+        >
+          {!!failed && (
+            <span className="flex items-center gap-2 text-[13px]">
+              <Dot ok={false} />
+              {many(failed, "list")} couldn't be downloaded
+            </span>
+          )}
+        </Tile>
+        <Tile
+          to="/pihole/queries"
+          title="Query log"
+          className="min-h-72 lg:col-span-2"
+        >
+          <ul className="grid gap-1.5 text-sm">
+            {(log ?? Array<undefined>(5).fill(undefined)).map((q, i) => (
+              <li key={q?.id ?? i} className="flex h-8 items-center gap-3">
+                <Dot ok={q ? !isBlocked(q.status) : null} />
+                <span className="min-w-0 flex-1 truncate">{q?.domain}</span>
+                <span className="max-w-32 truncate text-[13px] text-muted-foreground">
+                  {q && (q.client.name || q.client.ip)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Tile>
+        <Tile
+          to="/pihole/domains"
+          title="Domains"
+          className="lg:col-span-2"
+          value={
+            rules && (rules.length ? many(rules.length, "rule") : "No rules")
+          }
+          detail={
+            rules && `${denied} blocked, ${rules.length - denied} allowed`
+          }
+          art={<CornerArt name="shield" />}
+        />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {doors.map(([to, title, detail]) => (
+          <Door
+            key={to}
+            to={to}
+            icon={icons.get(to)!}
+            title={title}
+            detail={detail ?? ""}
+            on={to === "/pihole/tools" && !!notes?.length}
+          />
         ))}
-        <DropdownMenuItem onClick={() => set(false)}>
-          Indefinitely
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function Totals({ days, children }: { days: string; children: ReactNode }) {
-  const now = useDns<Summary>("stats/summary")
-  const past = useQuery({
-    ...queries.pihole<LongSummary>(
-      `stats/database/summary?${params(range(days))}`
-    ),
-    enabled: days !== "1",
-  })
-  const s = now.data
-  const long = days === "1" ? null : past.data
-  return (
-    <ChartPanel
-      figures={[
-        {
-          label: "Queries",
-          color: "var(--chart-1)",
-          value: count(long?.sum_queries ?? s?.queries.total),
-          detail: long
-            ? ""
-            : `${count(s?.queries.unique_domains)} unique domains`,
-        },
-        {
-          label: "Blocked",
-          color: "var(--chart-3)",
-          value: `${(long?.percent_blocked ?? s?.queries.percent_blocked ?? 0).toFixed(1)}%`,
-          detail: `${count(long?.sum_blocked ?? s?.queries.blocked)} queries`,
-        },
-        {
-          label: "Devices",
-          value: count(long?.total_clients ?? s?.clients.active),
-          detail: long ? "" : `${count(s?.queries.cached)} answered from cache`,
-        },
-        {
-          label: "Domains on lists",
-          value: count(s?.gravity.domains_being_blocked),
-          detail: s && `Updated ${ago(s.gravity.last_update)}`,
-        },
-      ]}
-    >
-      {children}
-    </ChartPanel>
-  )
-}
-
-function Top<T>({
-  title,
-  path,
-  rows,
-  round,
-}: {
-  round?: boolean
-  title: string
-  path: string
-  rows: (data: T) => { name: string; count: number }[]
-}) {
-  const query = useDns<T>(path)
-  return (
-    <Panel title={title} flush>
-      <Load query={query}>
-        {(data) => {
-          const list = rows(data).filter((r) => r.count > 0)
-          if (!list.length) return <Blank>No data</Blank>
-          return round ? (
-            <Donut rows={list} label="Queries" format={count} />
-          ) : (
-            <Ranking rows={list} />
-          )
-        }}
-      </Load>
-    </Panel>
-  )
-}
-
-function DnsActivity() {
-  const [days, setDays] = useState("1")
-  const live = days === "1"
-  const span = params(range(days))
-  const db = live ? "" : "database/"
-  const at = (path: string, extra: Record<string, string> = {}) => {
-    const query = [params(extra), live ? "" : span].filter(Boolean).join("&")
-    return query ? `${path}?${query}` : path
-  }
-  const history = useDns<History>(live ? "history" : at("history/database"))
-  const domains = (d: Domains) =>
-    d.domains.map((x) => ({ name: x.domain, count: x.count }))
-  const clients = (d: Clients) =>
-    d.clients.map((x) => ({ name: x.name || x.ip, count: x.count }))
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-lg font-semibold tracking-tight">
-          Activity
-        </h2>
-        <Segments
-          label="Period"
-          value={days}
-          onChange={setDays}
-          options={RANGES}
-        />
-        <BlockingControl />
       </div>
-      <Totals days={days}>
-        <div className="h-60">
-          <Load query={history}>
-            {(h) => <LookupChart history={h.history} days={Number(days)} />}
-          </Load>
-        </div>
-      </Totals>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Top
-          title="Top domains"
-          path={at(`stats/${db}top_domains`, { count: "8" })}
-          rows={domains}
-        />
-        <Top
-          title="Top blocked domains"
-          path={at(`stats/${db}top_domains`, { blocked: "true", count: "8" })}
-          rows={domains}
-        />
-        <Top
-          title="Top devices"
-          path={at(`stats/${db}top_clients`, { count: "8" })}
-          rows={clients}
-        />
-        <Top
-          title="Most blocked devices"
-          path={at(`stats/${db}top_clients`, { blocked: "true", count: "8" })}
-          rows={clients}
-        />
-        <Top<{ types: Record<string, number> }>
-          title="Query types"
-          round
-          path={at(`stats/${db}query_types`)}
-          rows={(d) =>
-            Object.entries(d.types)
-              .map(([name, count]) => ({ name, count }))
-              .sort((a, b) => b.count - a.count)
-          }
-        />
-        <Top<{ upstreams: { name: string; ip: string; count: number }[] }>
-          title="Answered by"
-          round
-          path={at(`stats/${db}upstreams`)}
-          rows={(d) =>
-            d.upstreams
-              .map((u) => ({
-                name:
-                  { cache: "Pi-hole cache", blocklist: "Block lists" }[u.ip] ??
-                  "Clash",
-                count: u.count,
-              }))
-              .sort((a, b) => b.count - a.count)
-          }
-        />
-      </div>
-    </>
+    </Page>
   )
 }
 
 export const Route = createFileRoute("/pihole/")({
-  loader: load(activityQueries),
-  component: DnsActivity,
+  loader: load([
+    blockingQuery,
+    summary,
+    history,
+    newest,
+    lists,
+    domains,
+    clients,
+    leases,
+    messages,
+    records,
+  ]),
+  component: Pihole,
 })

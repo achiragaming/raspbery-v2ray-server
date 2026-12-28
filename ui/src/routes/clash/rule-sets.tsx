@@ -4,9 +4,10 @@ import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
 import { OptionSelect } from "@/components/option-select"
-import { Blank, Load, Panel } from "@/components/panel"
-import { RowMenu } from "@/components/row-menu"
+import { LibraryIcon, PlusIcon } from "@/components/icons"
+import { Blank, Item, Load, Page, Panel, Round } from "@/components/panel"
 import { Button } from "@/components/ui/button"
+import { Facts, Sheet } from "@/components/ui/sheet"
 import { queries, useAction, type RuleSet } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { ago, count } from "@/lib/format"
@@ -109,6 +110,7 @@ function SetDialog({
 function RuleSets() {
   const query = useQuery(queries.routing)
   const live = useQuery(queries.ruleSets)
+  const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState<number | null>(null)
   const { mutate } = useAction()
   const confirm = useConfirm()
@@ -124,73 +126,95 @@ function RuleSets() {
         done: "Rule set deleted",
       })
   }
+  const updated = (s: RuleSet) => {
+    const time = Date.parse(live.data?.[s.name]?.updatedAt ?? "") / 1000
+    return time > 0 ? ago(time) : "Not downloaded"
+  }
   return (
-    <>
-      <Panel
-        title="Rule sets"
-        flush
-        actions={
-          <Button
-            disabled={!query.data}
-            onClick={() => setEditing(sets.length)}
-          >
-            Add rule set
-          </Button>
-        }
-      >
+    <Page
+      title="Rule sets"
+      actions={
+        <Button disabled={!query.data} onClick={() => setEditing(sets.length)}>
+          <PlusIcon />
+          Add rule set
+        </Button>
+      }
+    >
+      <Panel flush>
         <Load query={query}>
-          {() =>
+          {({ rule_sets: sets }) =>
             sets.length === 0 ? (
-              <Blank>No rule sets</Blank>
+              <Blank picture>
+                A rule set is a list of sites from the internet that one rule
+                can send one way.
+              </Blank>
             ) : (
               <ul className="divide-y">
-                {sets.map((s, i) => {
-                  const state = live.data?.[s.name]
-                  const updated = state ? Date.parse(state.updatedAt) / 1000 : 0
-                  return (
-                    <li
-                      key={s.name}
-                      className="flex h-16 items-center gap-4 pr-4 pl-6 text-sm"
-                    >
-                      <div className="grid min-w-0 flex-1">
-                        <span className="truncate">{s.name}</span>
-                        <span className="truncate text-[13px] text-muted-foreground">
-                          {s.url}
-                        </span>
-                      </div>
-                      <div className="grid text-right tabular-nums">
-                        <span>{count(state?.ruleCount)} rules</span>
-                        <span className="text-[13px] text-muted-foreground">
-                          {updated > 0 ? ago(updated) : "Not downloaded"}
-                        </span>
-                      </div>
-                      <RowMenu
-                        label={s.name}
-                        items={[
-                          { label: "Edit", run: () => setEditing(i) },
-                          {
-                            label: "Update now",
-                            run: () =>
-                              mutate({
-                                path: `/rule-sets/${encodeURIComponent(s.name)}`,
-                                done: "Rule set updated",
-                              }),
-                          },
-                          {
-                            label: "Delete",
-                            run: () => remove(i),
-                            danger: true,
-                          },
-                        ]}
-                      />
-                    </li>
-                  )
-                })}
+                {sets.map((s) => (
+                  <Item
+                    key={s.name}
+                    lead={<Round icon={LibraryIcon} />}
+                    title={s.name}
+                    text={`${count(live.data?.[s.name]?.ruleCount)} rules`}
+                    onOpen={() => setOpen(s.name)}
+                  >
+                    <span className="pointer-events-none text-[13px] text-muted-foreground">
+                      {updated(s)}
+                    </span>
+                  </Item>
+                ))}
               </ul>
             )
           }
         </Load>
       </Panel>
+      <Sheet
+        item={sets.find((s) => s.name === open)}
+        onClose={() => setOpen(null)}
+        title={(s) => s.name}
+        detail={(s) => `${count(live.data?.[s.name]?.ruleCount)} rules`}
+        footer={(s) => (
+          <>
+            <Button onClick={() => setEditing(sets.indexOf(s))}>Edit</Button>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                mutate({
+                  path: `/rule-sets/${encodeURIComponent(s.name)}`,
+                  done: "Rule set updated",
+                })
+              }
+            >
+              Update now
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void remove(sets.indexOf(s))}
+            >
+              Delete
+            </Button>
+          </>
+        )}
+      >
+        {(s) => (
+          <Facts
+            rows={[
+              ["Updated", updated(s)],
+              ["Again every", `${s.hours} hours`],
+              [
+                "Holds",
+                BEHAVIORS.find((b) => b.value === s.behavior)?.label ??
+                  s.behavior,
+              ],
+              [
+                "Format",
+                FORMATS.find((f) => f.value === s.format)?.label ?? s.format,
+              ],
+              ["From", s.url],
+            ]}
+          />
+        )}
+      </Sheet>
       {editing !== null && (
         <SetDialog
           sets={sets}
@@ -198,7 +222,7 @@ function RuleSets() {
           onClose={() => setEditing(null)}
         />
       )}
-    </>
+    </Page>
   )
 }
 

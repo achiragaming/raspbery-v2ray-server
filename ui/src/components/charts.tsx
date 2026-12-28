@@ -40,11 +40,27 @@ const BLOCKED: Series = {
   color: "var(--chart-3)",
 }
 
+/** Fine slanted lines, so that a filled series isn't told by its color alone. */
+export function Hatch({ id, color }: { id: string; color: string }) {
+  return (
+    <pattern
+      id={id}
+      width="6"
+      height="6"
+      patternUnits="userSpaceOnUse"
+      patternTransform="rotate(45)"
+    >
+      <rect width="6" height="6" fill={color} fillOpacity="0.1" />
+      <rect width="1.5" height="6" fill={color} fillOpacity="0.42" />
+    </pattern>
+  )
+}
+
 export function Key({ color }: { color: string }) {
   return (
     <span
       aria-hidden
-      className="size-2 shrink-0 rounded-[2px]"
+      className="size-2.5 shrink-0 rounded-full"
       style={{ background: color }}
     />
   )
@@ -109,18 +125,8 @@ function Areas({
         margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
       >
         <defs>
-          {series.map((s) => (
-            <linearGradient
-              key={s.key}
-              id={id + s.key}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
-              <stop offset="0%" stopColor={s.color} stopOpacity={0.35} />
-              <stop offset="100%" stopColor={s.color} stopOpacity={0.02} />
-            </linearGradient>
+          {series.slice(0, 1).map((s) => (
+            <Hatch key={s.key} id={id + s.key} color={s.color} />
           ))}
         </defs>
         <CartesianGrid vertical={false} />
@@ -147,15 +153,21 @@ function Areas({
           isAnimationActive={false}
           content={tip(series, value, time)}
         />
-        {series.map((s) => (
+        {series.map((s, i) => (
           <Area
             key={s.key}
             dataKey={s.key}
             type="monotone"
             stroke={s.color}
-            strokeWidth={1.75}
-            fill={`url(#${id + s.key})`}
-            activeDot={{ r: 3.5, strokeWidth: 0, fill: s.color }}
+            strokeWidth={2}
+            fill={i ? s.color : `url(#${id + s.key})`}
+            fillOpacity={i ? 0.08 : 1}
+            activeDot={{
+              r: 5,
+              strokeWidth: 2,
+              stroke: "var(--card)",
+              fill: s.color,
+            }}
             animationDuration={600}
             animationEasing="ease-out"
             isAnimationActive={!still.matches}
@@ -286,7 +298,7 @@ export function DayBars({
         />
         <ChartTooltip
           isAnimationActive={false}
-          cursor={{ fill: "var(--muted)", opacity: 0.6, radius: 6 }}
+          cursor={{ fill: "var(--foreground)", opacity: 0.05, radius: 10 }}
           content={tip(series, bytes, (t) =>
             print(t, { weekday: "long", ...DATE })
           )}
@@ -297,8 +309,10 @@ export function DayBars({
             dataKey={s.key}
             stackId="day"
             fill={s.color}
+            stroke="var(--card)"
+            strokeWidth={1.5}
             maxBarSize={36}
-            radius={i === series.length - 1 ? [5, 5, 0, 0] : 0}
+            radius={i === series.length - 1 ? [8, 8, 0, 0] : 0}
             animationDuration={600}
             animationEasing="ease-out"
             isAnimationActive={!still.matches}
@@ -350,7 +364,7 @@ export function MiniArea({
   values,
   label,
   className,
-  line = 1.5,
+  line = 2,
 }: {
   values: number[]
   label: string
@@ -373,8 +387,8 @@ export function MiniArea({
       aria-label={label}
     >
       <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.35" />
-        <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0.06" />
+        <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.32" />
+        <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0" />
       </linearGradient>
       <path d={`M0,40 L${points.join(" L")} L100,40 Z`} fill={`url(#${id})`} />
       <polyline
@@ -402,7 +416,7 @@ export function Sparkline({
       values={values}
       label={label}
       className="h-7 w-24 shrink-0 rounded-sm"
-      line={1.25}
+      line={1.75}
     />
   )
 }
@@ -433,7 +447,7 @@ export function Ranking({
           <>
             <span
               aria-hidden
-              className="absolute inset-y-0 left-0 min-w-1 rounded-lg bg-muted transition-[width,background-color] duration-300 group-hover:bg-accent-foreground/15"
+              className="absolute inset-y-0 left-0 min-w-2 rounded-full bg-foreground/[0.07] transition-[width,background-color] duration-500 ease-fluid group-hover:bg-lime-soft"
               style={{ width: `${(r.count / top) * 100}%` }}
             />
             <span className="relative min-w-0 flex-1 truncate" title={r.name}>
@@ -450,7 +464,7 @@ export function Ranking({
           </>
         )
         const box =
-          "group relative flex h-9 min-w-0 flex-1 items-center gap-4 rounded-lg px-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          "group relative flex h-10 min-w-0 flex-1 items-center gap-4 rounded-full px-4 text-left text-sm outline-none focus-visible:underline"
         return (
           <li key={r.id ?? r.name} className="flex items-center gap-1">
             {onPick ? (

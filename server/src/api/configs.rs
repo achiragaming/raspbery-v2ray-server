@@ -123,7 +123,8 @@ pub fn yaml(app: &App) -> Res {
 /// The part under every config.
 pub fn system(app: &App) -> Res {
     let (state, cfg) = (app.state(), &app.cfg);
-    let rules = builder::system_rules(&state, &app.hosts(), cfg);
+    let used = if state.protect.vpn_only { builder::without_direct(&state) } else { State::clone(&state) };
+    let rules = builder::system_rules(&used, &app.hosts(), cfg);
     Ok(json!({
         "router": cfg.lan_gateway, "subnet": cfg.lan_subnet, "pihole_ip": cfg.pihole_ip, "clash_ip": cfg.clash_ip,
         "dhcp": state.pihole.dhcp_active, "dns": state.clash.dns, "config": state.config, "default": state.default_target,

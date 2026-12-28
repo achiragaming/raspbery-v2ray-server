@@ -1,22 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
-import { DataTable, type Column } from "@/components/data-table"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
-import {
-  GroupPicker,
-  pickedGroups,
-  useGroupNames,
-} from "@/components/group-picker"
+import { GroupPicker, pickedGroups } from "@/components/group-picker"
 import { OptionSelect } from "@/components/option-select"
-import { Load, Panel } from "@/components/panel"
+import { BlockIcon, CheckIcon, PlusIcon } from "@/components/icons"
+import { Blank, Item, Load, Page, Panel, Round } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
+import { Segments } from "@/components/segments"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type DomainRule } from "@/lib/api"
 import { useQuery } from "@/lib/query"
+import { cn } from "@/lib/utils"
 
 const TYPES = [
   { value: "deny", label: "Block" },
@@ -35,8 +34,6 @@ const body = ({ type, kind, comment, groups, enabled }: DomainRule) => ({
   groups,
   enabled,
 })
-const id = (d: DomainRule) => String(d.id)
-const WIDTHS = [0, 90, 90, 160, 72, 60]
 
 function DomainDialog({
   rule,
@@ -123,113 +120,118 @@ function DomainDialog({
 function DnsDomains() {
   const query = useQuery(queries.pihole<{ domains: DomainRule[] }>("domains"))
   const [search, setSearch] = useState("")
+  const [show, setShow] = useState<"all" | DomainRule["type"]>("all")
   const [editing, setEditing] = useState<DomainRule | "new" | null>(null)
   const { mutate } = useAction()
   const confirm = useConfirm()
-  const names = useGroupNames()
-  const columns = useMemo<Column<DomainRule>[]>(
-    () => [
-      {
-        id: "domain",
-        header: "Domain",
-        accessorFn: (d) => `${d.domain} ${d.comment ?? ""}`,
-        cell: ({ row: { original: d } }) => (
-          <div className="grid grid-cols-1">
-            <span className="truncate">{d.domain}</span>
-            {d.comment && (
-              <span className="truncate text-[13px] text-muted-foreground">
-                {d.comment}
-              </span>
-            )}
-          </div>
-        ),
-      },
-      {
-        id: "type",
-        header: "Action",
-        accessorFn: (d) => (d.type === "deny" ? "Block" : "Allow"),
-      },
-      {
-        id: "kind",
-        header: "Match",
-        accessorFn: (d) => (d.kind === "exact" ? "Exact" : "Regex"),
-      },
-      { id: "groups", header: "Groups", accessorFn: (d) => names(d.groups) },
-      {
-        accessorKey: "enabled",
-        header: "On",
-        cell: ({ row: { original: d } }) => (
-          <Switch
-            aria-label={`Use ${d.domain}`}
-            checked={d.enabled}
-            onCheckedChange={(enabled) =>
-              mutate({
-                path: url(d),
-                method: "PUT",
-                body: body({ ...d, enabled }),
-              })
-            }
-          />
-        ),
-      },
-      {
-        id: "menu",
-        header: "",
-        enableSorting: false,
-        cell: ({ row: { original: d } }) => (
-          <RowMenu
-            label={d.domain}
-            items={[
-              { label: "Edit", run: () => setEditing(d) },
-              {
-                label: "Delete",
-                danger: true,
-                run: async () => {
-                  if (
-                    await confirm({
-                      title: "Delete this domain?",
-                      body: d.domain,
-                      action: "Delete",
-                    })
-                  )
-                    mutate({
-                      path: url(d),
-                      method: "DELETE",
-                      done: "Domain deleted",
-                    })
-                },
-              },
+  const remove = async (d: DomainRule) => {
+    if (
+      await confirm({
+        title: "Delete this domain?",
+        body: d.domain,
+        action: "Delete",
+      })
+    )
+      mutate({ path: url(d), method: "DELETE", done: "Domain deleted" })
+  }
+  return (
+    <Page
+      title="Domains"
+      actions={
+        <>
+          <Segments
+            label="Show"
+            value={show}
+            onChange={setShow}
+            options={[
+              ["all", "All"],
+              ["deny", "Blocked"],
+              ["allow", "Allowed"],
             ]}
           />
-        ),
-      },
-    ],
-    [names, mutate, confirm]
-  )
-  return (
-    <>
-      <div className="flex justify-between gap-2">
-        <Input
-          className="w-56"
-          placeholder="Filter"
-          aria-label="Filter domains"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Button onClick={() => setEditing("new")}>Add domain</Button>
-      </div>
+          <Input
+            type="search"
+            className="w-56"
+            placeholder="Find"
+            aria-label="Find a domain"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Button onClick={() => setEditing("new")}>
+            <PlusIcon />
+            Add domain
+          </Button>
+        </>
+      }
+    >
       <Panel flush>
         <Load query={query}>
-          {(d) => (
-            <DataTable
-              data={d.domains}
-              columns={columns}
-              search={search}
-              rowId={id}
-              widths={WIDTHS}
-              empty="No domains"
-            />
-          )}
+          {(d) => {
+            const rows = d.domains.filter(
+              (x) =>
+                (show === "all" || x.type === show) &&
+                `${x.domain} ${x.comment ?? ""}`
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase())
+            )
+            return rows.length ? (
+              <ul className="divide-y">
+                {rows.map((x) => (
+                  <Item
+                    key={x.id}
+                    lead={
+                      <Round
+                        icon={x.type === "deny" ? BlockIcon : CheckIcon}
+                        className={cn(!x.enabled && "opacity-50")}
+                      />
+                    }
+                    title={x.comment || x.domain}
+                    text={
+                      x.comment
+                        ? x.domain
+                        : x.kind === "regex"
+                          ? "Pattern"
+                          : "This address only"
+                    }
+                    onOpen={() => setEditing(x)}
+                  >
+                    <Badge
+                      variant={x.type === "deny" ? "destructive" : "default"}
+                      className="max-sm:hidden"
+                    >
+                      {x.type === "deny" ? "Blocked" : "Allowed"}
+                    </Badge>
+                    <Switch
+                      aria-label={`Use ${x.domain}`}
+                      checked={x.enabled}
+                      onCheckedChange={(enabled) =>
+                        mutate({
+                          path: url(x),
+                          method: "PUT",
+                          body: body({ ...x, enabled }),
+                        })
+                      }
+                    />
+                    <RowMenu
+                      label={x.domain}
+                      items={[
+                        { label: "Edit", run: () => setEditing(x) },
+                        {
+                          label: "Delete",
+                          danger: true,
+                          run: () => void remove(x),
+                        },
+                      ]}
+                    />
+                  </Item>
+                ))}
+              </ul>
+            ) : (
+              <Blank>
+                {search || show !== "all" ? "No matches" : "No domains"}
+              </Blank>
+            )
+          }}
         </Load>
       </Panel>
       {editing && (
@@ -238,7 +240,7 @@ function DnsDomains() {
           onClose={() => setEditing(null)}
         />
       )}
-    </>
+    </Page>
   )
 }
 

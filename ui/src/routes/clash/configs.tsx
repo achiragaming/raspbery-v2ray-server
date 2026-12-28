@@ -11,11 +11,14 @@ import {
   TextField,
 } from "@/components/form"
 import { OptionSelect } from "@/components/option-select"
-import { Load, Panel } from "@/components/panel"
+import { PlusIcon } from "@/components/icons"
+import { Load, Page, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
+import { Sheet } from "@/components/ui/sheet"
 import { queries, useAction, type Config } from "@/lib/api"
 import { useQuery } from "@/lib/query"
+import { cn } from "@/lib/utils"
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
@@ -71,6 +74,8 @@ function Configs() {
   const query = useQuery(queries.configs)
   const file = useQuery(queries.configFile)
   const proxies = useQuery(queries.proxies).data
+  const [picked, setPicked] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const { mutate, isPending } = useAction()
@@ -80,27 +85,54 @@ function Configs() {
     if (await confirm({ title: `Delete ${name}?`, action: "Delete" }))
       mutate({ path: url(name), method: "DELETE", done: "Config deleted" })
   }
+  const shown =
+    query.data?.find((c) => c.name === picked) ??
+    query.data?.find((c) => c.active)
   return (
-    <>
-      <div className="flex justify-end">
-        <Button disabled={!query.data} onClick={() => setCreating(true)}>
-          New config
-        </Button>
-      </div>
+    <Page
+      title="Configs"
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => setReading(true)}>
+            Running file
+          </Button>
+          <Button disabled={!query.data} onClick={() => setCreating(true)}>
+            <PlusIcon />
+            New config
+          </Button>
+        </>
+      }
+    >
       <Load query={query}>
-        {(configs) =>
-          configs.map((c) => (
-            <Panel
-              key={c.name}
-              title={c.name}
-              detail={`${plural(c.nodes.length, "node")}, ${plural(c.groups.length, "group")}, ${plural(c.rules.length, "rule")}`}
-              flush
-              actions={
-                <>
+        {(configs) => (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+            {configs.map((c) => (
+              <li
+                key={c.name}
+                className={cn(
+                  "relative grid h-44 content-between rounded-[1.75rem] border bg-card p-5 transition-colors duration-300 hover:border-foreground/20",
+                  c.name === shown?.name && "border-foreground/40"
+                )}
+              >
+                <button
+                  type="button"
+                  aria-pressed={c.name === shown?.name}
+                  aria-label={`Show ${c.name}`}
+                  onClick={() => setPicked(c.name)}
+                  className="absolute inset-0 rounded-[inherit] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]"
+                />
+                <div className="grid grid-cols-1 gap-0.5">
+                  <h2 className="truncate font-display text-2xl font-semibold tracking-tight">
+                    {c.name}
+                  </h2>
+                  <p className="text-[13px] text-muted-foreground">
+                    {`${plural(c.nodes.length, "node")}, ${plural(c.groups.length, "group")}, ${plural(c.rules.length, "rule")}`}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between">
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-16"
+                    variant={c.active ? "lime" : "secondary"}
+                    className="relative w-24 disabled:opacity-100"
                     disabled={isPending || c.active}
                     onClick={() =>
                       mutate({
@@ -109,39 +141,52 @@ function Configs() {
                       })
                     }
                   >
-                    {c.active ? "Active" : "Use"}
+                    {c.active ? "In use" : "Use"}
                   </Button>
-                  <RowMenu
-                    label={c.name}
-                    items={[
-                      { label: "Rename", run: () => setRenaming(c.name) },
-                      !c.active && {
-                        label: "Delete",
-                        run: () => remove(c.name),
-                        danger: true,
-                      },
-                    ]}
-                  />
-                </>
-              }
-            >
-              <ConfigDiagram
-                config={c}
-                proxies={c.active ? proxies : undefined}
-              />
-            </Panel>
-          ))
-        }
+                  <span className="relative">
+                    <RowMenu
+                      label={c.name}
+                      items={[
+                        { label: "Rename", run: () => setRenaming(c.name) },
+                        !c.active && {
+                          label: "Delete",
+                          run: () => remove(c.name),
+                          danger: true,
+                        },
+                      ]}
+                    />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Load>
-      <Panel title="Running config" flush>
-        <Load query={file}>
-          {(f) => (
-            <pre className="max-h-[480px] overflow-auto p-6 font-mono text-xs leading-5">
-              {f.yaml}
-            </pre>
-          )}
-        </Load>
-      </Panel>
+      {shown && (
+        <Panel title={shown.name} flush>
+          <ConfigDiagram
+            key={shown.name}
+            config={shown}
+            proxies={shown.active ? proxies : undefined}
+          />
+        </Panel>
+      )}
+      <Sheet
+        item={reading ? "Running file" : null}
+        onClose={() => setReading(false)}
+        title={(t) => t}
+        wide
+      >
+        {() => (
+          <Load query={file}>
+            {(f) => (
+              <pre className="font-mono text-xs leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap">
+                {f.yaml}
+              </pre>
+            )}
+          </Load>
+        )}
+      </Sheet>
       {creating && query.data && (
         <NewConfig configs={query.data} onClose={() => setCreating(false)} />
       )}
@@ -165,7 +210,7 @@ function Configs() {
           defaultValue={renaming ?? ""}
         />
       </FormDialog>
-    </>
+    </Page>
   )
 }
 
@@ -175,6 +220,7 @@ export const Route = createFileRoute("/clash/configs")({
     queries.configFile,
     queries.proxies,
     queries.system,
+    queries.devices,
     queries.lines,
     queries.live,
     queries.overview,

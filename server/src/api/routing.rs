@@ -24,7 +24,7 @@ pub fn routing(app: &App) -> Res {
         })
         .collect();
     Ok(json!({
-        "nodes": nodes, "groups": st.groups, "default": st.default_target, "rules": st.rules, "rule_sets": st.rule_sets,
+        "nodes": nodes, "groups": st.groups, "default": st.default_target, "dns": st.dns_target, "rules": st.rules, "rule_sets": st.rule_sets,
         "targets": st.targets(), "kinds": state::RULE_KINDS
     }))
 }
@@ -38,6 +38,16 @@ pub async fn set_default(app: &App, b: Target) -> Res {
     done(
         app.update(|s| {
             s.default_target = b.target;
+            Ok(())
+        })
+        .await?,
+    )
+}
+
+pub async fn set_dns(app: &App, b: Target) -> Res {
+    done(
+        app.update(|s| {
+            s.dns_target = b.target;
             Ok(())
         })
         .await?,

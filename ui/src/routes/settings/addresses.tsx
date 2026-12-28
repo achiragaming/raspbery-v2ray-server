@@ -1,11 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { Labelled, TextField } from "@/components/form"
 import { inRange, rangeOf } from "@/components/home-fields"
 import { cardLabel } from "@/components/line-dialog"
 import { OptionSelect } from "@/components/option-select"
-import { Load, Panel } from "@/components/panel"
+import { Load, Page, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
+import { Facts } from "@/components/ui/sheet"
 import { queries, type Addresses } from "@/lib/api"
 import { load } from "@/lib/load"
 import { useMove } from "@/lib/move"
@@ -59,7 +60,7 @@ function Dashboard({ addresses: a }: { addresses: Addresses }) {
         <div className="grid gap-5 sm:grid-cols-2">
           <Labelled label="Network card">
             {cards.isPending ? (
-              <div className="h-9 w-full animate-pulse rounded-full bg-muted" />
+              <div className="h-10 w-full animate-pulse rounded-full bg-muted" />
             ) : (
               <OptionSelect
                 label="Network card"
@@ -87,9 +88,33 @@ function Dashboard({ addresses: a }: { addresses: Addresses }) {
 function AddressesPage() {
   const query = useQuery(queries.addresses)
   return (
-    <Load query={query}>
-      {(a) => <Dashboard key={JSON.stringify(a.now)} addresses={a} />}
-    </Load>
+    <Page title="Addresses">
+      <Load query={query}>
+        {(a) => (
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Dashboard key={JSON.stringify(a.now)} addresses={a} />
+            <Panel title="The others">
+              <Facts
+                rows={[
+                  ["Clash", a.now.clash],
+                  ["Pi-hole", a.now.pihole],
+                  ["Router", a.router],
+                  ["Network", a.subnet],
+                ]}
+              />
+              <Button
+                variant="secondary"
+                className="mt-5"
+                nativeButton={false}
+                render={<Link to="/common/home" />}
+              >
+                Home network
+              </Button>
+            </Panel>
+          </div>
+        )}
+      </Load>
+    </Page>
   )
 }
 

@@ -28,3 +28,6 @@ ui/.tanstack/
 
 # Built by installer/build.sh
 gateway-install.sh
+
+# Notes and raw pictures
+.temp/

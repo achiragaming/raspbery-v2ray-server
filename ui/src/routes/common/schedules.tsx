@@ -1,13 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
+import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
+import { nameOf } from "@/components/device-about"
+import { PlusIcon } from "@/components/icons"
+import { Badge } from "@/components/ui/badge"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
 import { OptionSelect, targetOptions } from "@/components/option-select"
-import { Blank, Load, Panel } from "@/components/panel"
+import { Blank, Load, Page } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { CheckChip } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type Device, type Schedule } from "@/lib/api"
 import { useQuery } from "@/lib/query"
@@ -106,35 +110,32 @@ function Editor({
         />
       </div>
       <Labelled label="Days">
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
+        <div className="flex flex-wrap gap-2">
           {DAYS.map((name, day) => (
-            <label key={name} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                name="days"
-                value={String(day)}
-                defaultChecked={old.days.includes(day)}
-              />
+            <CheckChip
+              key={name}
+              name="days"
+              value={String(day)}
+              defaultChecked={old.days.includes(day)}
+            >
               {name}
-            </label>
+            </CheckChip>
           ))}
         </div>
       </Labelled>
       <Labelled label="Devices">
-        <div className="grid max-h-48 gap-2 overflow-y-auto">
+        <div className="flex max-h-52 flex-wrap gap-2 overflow-y-auto">
           {known.map((d) => (
-            <label key={d.ip} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                name="devices"
-                value={d.ip}
-                defaultChecked={old.devices.includes(d.ip)}
-              />
-              <span className="truncate">
-                {d.name || d.vendor || "Unnamed"}
+            <CheckChip
+              key={d.ip}
+              name="devices"
+              value={d.ip}
+              defaultChecked={old.devices.includes(d.ip)}
+            >
+              <span className="truncate" title={d.ip}>
+                {d.name || d.vendor || d.ip}
               </span>
-              <span className="ml-auto text-muted-foreground tabular-nums">
-                {d.ip}
-              </span>
-            </label>
+            </CheckChip>
           ))}
         </div>
       </Labelled>
@@ -151,6 +152,43 @@ function Editor({
   )
 }
 
+const HOURS = Array.from({ length: 24 }, (_, i) => i)
+
+/** The day by the hour, with the ones it is about lit. */
+function Hours({
+  start,
+  end,
+  on,
+}: {
+  start: string
+  end: string
+  on: boolean
+}) {
+  const [from, to] = [start, end].map((t) => {
+    const [h, m] = t.split(":").map(Number)
+    return h + m / 60
+  })
+  const inside = (h: number) =>
+    from <= to ? h >= from && h < to : h >= from || h < to
+  return (
+    <span className="flex h-7 gap-1" aria-hidden>
+      {HOURS.map((h) => (
+        <span
+          key={h}
+          className={cn(
+            "flex-1 rounded-full transition-colors duration-500",
+            inside(h + 0.5)
+              ? on
+                ? "bg-lime"
+                : "bg-foreground/30"
+              : "bg-foreground/[0.08]"
+          )}
+        />
+      ))}
+    </span>
+  )
+}
+
 function Schedules() {
   const query = useQuery(queries.devices)
   const [editing, setEditing] = useState<number | null>(null)
@@ -159,72 +197,105 @@ function Schedules() {
   const save = (body: Schedule[]) =>
     mutate({ path: "/schedules", method: "PUT", body })
   return (
-    <>
-      <Panel
-        title="Schedules"
-        flush
-        actions={
-          <Button
-            disabled={!query.data}
-            onClick={() => setEditing(query.data!.schedules.length)}
-          >
-            Add schedule
-          </Button>
-        }
-      >
-        <Load query={query}>
-          {({ schedules: all, devices }) => {
-            const name = (ip: string) =>
-              devices.find((d) => d.ip === ip)?.name || ip
-            if (!all.length) return <Blank>No schedules yet</Blank>
+    <Page
+      title="Schedules"
+      actions={
+        <Button
+          disabled={!query.data}
+          onClick={() => setEditing(query.data!.schedules.length)}
+        >
+          <PlusIcon />
+          Add schedule
+        </Button>
+      }
+    >
+      <Load query={query}>
+        {({ schedules: all, devices }) => {
+          const name = (ip: string) => {
+            const device = devices.find((d) => d.ip === ip)
+            return device ? nameOf(device) : ip
+          }
+          if (!all.length)
             return (
-              <ul className="divide-y">
-                {all.map((s, i) => (
-                  <li
-                    key={s.name}
-                    className="flex min-h-16 items-center gap-4 py-3 pr-4 pl-6 text-sm"
-                  >
-                    <div className="grid min-w-0 flex-1">
-                      <span className="truncate">{s.name}</span>
-                      <span className="truncate text-[13px] text-muted-foreground">
-                        {dayNames(s.days)}, {s.start}–{s.end} ·{" "}
-                        {s.devices.map(name).join(", ")}
+              <Blank picture>
+                A schedule changes the route of devices at certain hours, such
+                as no internet at bedtime.
+              </Blank>
+            )
+          return (
+            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {all.map((s, i) => (
+                <li
+                  key={s.name}
+                  className={cn(
+                    "group/tile relative grid gap-5 rounded-[1.75rem] border bg-card p-6 transition-colors duration-300 hover:border-foreground/20",
+                    !s.enabled && "text-muted-foreground"
+                  )}
+                >
+                  <button
+                    type="button"
+                    aria-label={`Edit ${s.name}`}
+                    className="absolute inset-0 rounded-[inherit] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]"
+                    onClick={() => setEditing(i)}
+                  />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="grid min-w-0 gap-0.5">
+                      <h2 className="truncate text-sm font-medium">{s.name}</h2>
+                      <span className="text-[13px] text-muted-foreground">
+                        {dayNames(s.days)}
                       </span>
                     </div>
-                    <span>{targetName(s.target)}</span>
-                    <Switch
-                      aria-label={`Use ${s.name}`}
-                      checked={s.enabled}
-                      onCheckedChange={(enabled) =>
-                        save(all.with(i, { ...s, enabled }))
-                      }
-                    />
-                    <RowMenu
-                      label={s.name}
-                      items={[
-                        { label: "Edit", run: () => setEditing(i) },
-                        {
-                          label: "Delete",
-                          danger: true,
-                          run: async () => {
-                            if (
-                              await confirm({
-                                title: `Delete ${s.name}?`,
-                                action: "Delete",
-                              })
-                            )
-                              save(all.toSpliced(i, 1))
+                    <span className="relative flex items-center gap-2">
+                      <Switch
+                        aria-label={`Use ${s.name}`}
+                        checked={s.enabled}
+                        onCheckedChange={(enabled) =>
+                          save(all.with(i, { ...s, enabled }))
+                        }
+                      />
+                      <RowMenu
+                        label={s.name}
+                        items={[
+                          { label: "Edit", run: () => setEditing(i) },
+                          {
+                            label: "Delete",
+                            danger: true,
+                            run: async () => {
+                              if (
+                                await confirm({
+                                  title: `Delete ${s.name}?`,
+                                  action: "Delete",
+                                })
+                              )
+                                save(all.toSpliced(i, 1))
+                            },
                           },
-                        },
-                      ]}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )
-          }}
-        </Load>
-      </Panel>
+                        ]}
+                      />
+                    </span>
+                  </div>
+                  <span className="font-display text-4xl font-semibold tracking-tight">
+                    {s.start}–{s.end}
+                  </span>
+                  <Hours start={s.start} end={s.end} on={s.enabled} />
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Badge
+                      variant={
+                        s.target === "REJECT" ? "destructive" : "secondary"
+                      }
+                    >
+                      {targetName(s.target)}
+                    </Badge>
+                    <span className="truncate text-[13px] text-muted-foreground">
+                      {s.devices.map(name).join(", ")}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        }}
+      </Load>
       {editing !== null && query.data && (
         <Editor
           all={query.data.schedules}
@@ -234,7 +305,7 @@ function Schedules() {
           onClose={() => setEditing(null)}
         />
       )}
-    </>
+    </Page>
   )
 }
 

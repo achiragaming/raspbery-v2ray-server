@@ -1,8 +1,9 @@
 import type { Icon } from "@/components/icons"
+import { Round } from "@/components/panel"
 import { Switch } from "@/components/ui/switch"
 
 export function SwitchRow({
-  icon: Icon,
+  icon,
   title,
   text,
   on,
@@ -18,10 +19,8 @@ export function SwitchRow({
 }) {
   return (
     <li>
-      <label className="flex items-center gap-4 px-6 py-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl border bg-background">
-          <Icon className="size-5" />
-        </span>
+      <label className="flex cursor-pointer items-center gap-4 px-6 py-4 transition-colors hover:bg-foreground/[0.03]">
+        <Round icon={icon} on={on} />
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="text-sm font-medium">{title}</span>
           <span className="text-[13px] text-pretty text-muted-foreground">

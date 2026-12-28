@@ -59,7 +59,7 @@ export function Donut({
               r={R}
               fill="none"
               stroke={shade(i)}
-              strokeWidth={over === i ? 13 : 11}
+              strokeWidth={over === i ? 13 : 10}
               strokeDasharray={`${Math.max(0.5, s.part * ROUND - (parts.length > 1 ? 1.5 : 0))} ${ROUND}`}
               strokeDashoffset={-s.start * ROUND}
               className="transition-[stroke-dasharray,stroke-dashoffset,stroke-width] duration-500"
@@ -69,7 +69,7 @@ export function Donut({
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-          <span className="text-xl font-semibold tracking-tight tabular-nums">
+          <span className="font-display text-2xl font-semibold tracking-tight">
             {format(shown.count)}
           </span>
           <span className="mx-auto max-w-24 truncate text-xs text-muted-foreground">
@@ -84,13 +84,13 @@ export function Donut({
             onPointerEnter={() => setOver(i)}
             onPointerLeave={() => setOver(null)}
             className={cn(
-              "flex h-7 items-center gap-2.5 rounded-md px-2 text-sm transition-colors",
-              over === i && "bg-muted"
+              "flex h-8 items-center gap-2.5 rounded-full px-3 text-sm transition-colors",
+              over === i && "bg-foreground/[0.07]"
             )}
           >
             <span
               aria-hidden
-              className="size-2 shrink-0 rounded-[2px]"
+              className="size-2 shrink-0 rounded-full"
               style={{ background: shade(i) }}
             />
             <span className="min-w-0 flex-1 truncate">{s.name}</span>
@@ -183,7 +183,7 @@ export function Heatmap({
                 key={h.t}
                 onPointerEnter={() => setOver(h)}
                 onPointerLeave={() => setOver(null)}
-                className="h-6 min-w-0 flex-1 rounded-[4px] ring-foreground transition-shadow hover:ring-1"
+                className="h-6 min-w-0 flex-1 rounded-md ring-foreground transition-shadow hover:ring-1"
                 style={{
                   background: h.size
                     ? `color-mix(in oklab, var(--chart-1) ${8 + 92 * Math.sqrt(h.size / most)}%, var(--muted))`
@@ -221,12 +221,12 @@ export function Split({
   const total = slices.reduce((n, s) => n + s.count, 0)
   return (
     <div className="grid gap-4 px-6 pb-6">
-      <div className="flex h-9 gap-0.5 overflow-hidden rounded-lg">
+      <div className="flex h-10 gap-1">
         {slices.map((s, i) => (
           <span
             key={s.name}
             title={s.name}
-            className="min-w-1 transition-[flex-grow] duration-500"
+            className="min-w-2 rounded-full transition-[flex-grow] duration-700 ease-fluid"
             style={{
               flexGrow: s.count / total,
               flexBasis: 0,
@@ -240,7 +240,7 @@ export function Split({
           <li key={s.name} className="flex items-center gap-2">
             <span
               aria-hidden
-              className="size-2 rounded-[2px]"
+              className="size-2 rounded-full"
               style={{ background: shade(i) }}
             />
             {s.name}
@@ -264,14 +264,14 @@ export function MiniBars({
   const most = Math.max(1, ...values)
   return (
     <div
-      className="flex h-full items-end gap-[3px] px-6 pb-6"
+      className="flex h-full items-end gap-[3px]"
       role="img"
       aria-label={label}
     >
       {values.map((v, i) => (
         <span
           key={i}
-          className="min-w-0 flex-1 rounded-[3px] bg-chart-1 transition-[height] duration-500"
+          className="min-w-0 flex-1 rounded-full bg-chart-1 transition-[height] duration-500"
           style={{
             height: `${Math.max(4, (v / most) * 100)}%`,
             opacity: 0.2 + 0.8 * (v / most),
@@ -294,26 +294,111 @@ export function TwoWay({
   ]
   return (
     <div
-      className="flex h-full gap-1 px-6 pb-5"
+      className="flex h-full gap-1"
       role="img"
       aria-label="Download and upload by hour"
     >
       {points.map((p) => (
-        <span key={p.t} className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span key={p.t} className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex h-3/5 items-end">
             <span
-              className="w-full rounded-t-[4px] bg-chart-1 transition-[height] duration-500"
+              className="w-full rounded-t-full bg-chart-1 transition-[height] duration-500"
               style={{ height: `${Math.max(3, (p.down / down) * 100)}%` }}
             />
           </span>
           <span className="h-2/5">
             <span
-              className="block w-full rounded-b-[4px] bg-chart-2 transition-[height] duration-500"
+              className="block w-full rounded-b-full bg-chart-2 transition-[height] duration-500"
               style={{ height: `${Math.max(4, (p.up / up) * 100)}%` }}
             />
           </span>
         </span>
       ))}
     </div>
+  )
+}
+
+/** A small ring, filled as far as `part` says. */
+export function Ring({
+  part,
+  size = 52,
+  color = "var(--chart-1)",
+  children,
+}: {
+  part: number
+  size?: number
+  color?: string
+  children?: ReactNode
+}) {
+  const r = 50 - 400 / size
+  const round = 2 * Math.PI * r
+  const full = Math.max(0, Math.min(1, part))
+  return (
+    <span
+      className="relative grid shrink-0 place-items-center"
+      style={{ width: size, height: size }}
+    >
+      <svg
+        viewBox="0 0 100 100"
+        data-chart
+        aria-hidden
+        className="absolute inset-0 -rotate-90"
+      >
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          stroke="color-mix(in srgb, var(--foreground) 14%, transparent)"
+          strokeWidth={380 / size}
+        />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={380 / size}
+          strokeLinecap="round"
+          strokeDasharray={`${full * round} ${round}`}
+          opacity={full ? 1 : 0}
+          className="transition-[stroke-dasharray,opacity] duration-1000 ease-fluid"
+        />
+      </svg>
+      <span className="relative text-xs font-medium tabular-nums">
+        {children}
+      </span>
+    </span>
+  )
+}
+
+/** A bar in parts of their own color, each as long as its share. */
+export function Parts({
+  parts,
+  className,
+}: {
+  parts: { name: string; count: number; color: string }[]
+  className?: string
+}) {
+  const total = parts.reduce((n, p) => n + p.count, 0)
+  return (
+    <span className={cn("flex h-2.5 gap-1", className)} aria-hidden>
+      {total ? (
+        parts.map((p) => (
+          <span
+            key={p.name}
+            className="rounded-full transition-[flex-grow] duration-1000 ease-fluid"
+            style={{
+              flexGrow: p.count / total,
+              flexBasis: p.count ? 6 : 0,
+              marginRight: p.count ? 0 : -4,
+              background: p.color,
+            }}
+          />
+        ))
+      ) : (
+        <span className="flex-1 rounded-full bg-foreground/10" />
+      )}
+    </span>
   )
 }

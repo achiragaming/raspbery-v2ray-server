@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { load } from "@/lib/load"
 import { useConfirm } from "@/components/confirm"
 import { SettingsIcon } from "@/components/icons"
-import { Blank, Load, Panel } from "@/components/panel"
+import { Blank, Item, Load, Page, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { queries, useAction } from "@/lib/api"
@@ -17,13 +17,11 @@ function Leases() {
   const { mutate } = useAction()
   const confirm = useConfirm()
   return (
-    <Panel
-      title="Leases"
-      flush
+    <Page
+      title="DHCP"
       actions={
         <Button
-          variant="outline"
-          size="sm"
+          variant="secondary"
           nativeButton={false}
           render={<Link to="/common/home" />}
         >
@@ -32,63 +30,62 @@ function Leases() {
         </Button>
       }
     >
-      <Load query={query}>
-        {(d) =>
-          d.leases.length === 0 ? (
-            <Blank>No leases</Blank>
-          ) : (
-            <ul className="divide-y">
-              {d.leases.map((l) => (
-                <li
-                  key={l.ip}
-                  className="flex h-14 items-center gap-4 pr-4 pl-6 text-sm"
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {l.name === "*" ? "Unnamed" : l.name}
-                  </span>
-                  <span className="tabular-nums">{l.ip}</span>
-                  <span className="hidden w-36 text-muted-foreground tabular-nums sm:block">
-                    {l.hwaddr}
-                  </span>
-                  <span className="hidden w-32 text-right text-muted-foreground tabular-nums md:block">
-                    {l.expires
-                      ? new Date(l.expires * 1000).toLocaleString([], {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })
-                      : "Never expires"}
-                  </span>
-                  <RowMenu
-                    label={l.ip}
-                    items={[
-                      {
-                        label: "Release",
-                        danger: true,
-                        run: async () => {
-                          if (
-                            await confirm({
-                              title: `Release ${l.ip}?`,
-                              action: "Release",
-                            })
-                          )
-                            mutate({
-                              path: `/pihole/dhcp/leases/${l.ip}`,
-                              method: "DELETE",
-                              done: "Lease released",
-                            })
+      <Panel flush>
+        <Load query={query}>
+          {(d) =>
+            d.leases.length === 0 ? (
+              <Blank>No leases</Blank>
+            ) : (
+              <ul className="divide-y">
+                {d.leases.map((l) => (
+                  <Item
+                    key={l.ip}
+                    title={l.name === "*" ? "Unnamed" : l.name}
+                    text={`${l.ip} · ${l.hwaddr}`}
+                  >
+                    <span className="text-[13px] text-muted-foreground tabular-nums max-sm:hidden">
+                      {l.expires
+                        ? `Until ${new Date(l.expires * 1000).toLocaleString(
+                            [],
+                            {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            }
+                          )}`
+                        : "Never expires"}
+                    </span>
+                    <RowMenu
+                      label={l.ip}
+                      items={[
+                        {
+                          label: "Release",
+                          danger: true,
+                          run: async () => {
+                            if (
+                              await confirm({
+                                title: `Release ${l.ip}?`,
+                                action: "Release",
+                              })
+                            )
+                              mutate({
+                                path: `/pihole/dhcp/leases/${l.ip}`,
+                                method: "DELETE",
+                                done: "Lease released",
+                              })
+                          },
                         },
-                      },
-                    ]}
-                  />
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Load>
-    </Panel>
+                      ]}
+                    />
+                  </Item>
+                ))}
+              </ul>
+            )
+          }
+        </Load>
+      </Panel>
+    </Page>
   )
 }
 

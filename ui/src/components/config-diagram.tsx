@@ -6,7 +6,12 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
-import { ExpandIcon, LockIcon } from "@/components/icons"
+import {
+  ArrowUpRightIcon,
+  ExpandIcon,
+  LockIcon,
+  ShieldIcon,
+} from "@/components/icons"
 import { Dot } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import {
@@ -92,6 +97,23 @@ function sourcesOf(config: Config, system: System) {
     .forEach((d) => add("rules", d.target, d.name))
   add("rules", config.default, list.length ? "Everything else" : "Everything")
   return list
+}
+
+/** The same config as it runs with the kill switch on: nothing you chose goes around the VPN. */
+function tight(config: Config): Config {
+  const closed = <T extends { target: string }>(item: T): T =>
+    item.target === "DIRECT" ? { ...item, target: "VPN" } : item
+  return {
+    ...config,
+    rules: config.rules.map(closed),
+    devices: config.devices.map(closed),
+    default: config.default === "DIRECT" ? "VPN" : config.default,
+    groups: config.groups.map((g) => {
+      if (g.kind === "chain") return g
+      const members = g.members.filter((m) => m !== "DIRECT")
+      return { ...g, members: members.length ? members : ["REJECT"] }
+    }),
+  }
 }
 
 function layout(
@@ -267,7 +289,7 @@ const NO_LINES: Lines = {
 
 /** Everything Clash does with a connection, from the device to the internet. */
 export function ConfigDiagram({
-  config,
+  config: saved,
   proxies = {},
 }: {
   config: Config
@@ -275,7 +297,10 @@ export function ConfigDiagram({
 }) {
   const system = useQuery(queries.system).data
   const lines = useQuery(queries.lines).data ?? NO_LINES
-  const live = useQuery({ ...queries.live, enabled: config.active }).data
+  const live = useQuery({ ...queries.live, enabled: saved.active }).data
+  const killed =
+    useQuery(queries.devices).data?.protect.vpn_only && saved.active
+  const config = killed ? tight(saved) : saved
   const tunnel = useQuery(queries.tunnel).data
   const outer = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
@@ -326,7 +351,7 @@ export function ConfigDiagram({
       ...wait(b.column * STEP),
     }
     const box = cn(
-      "diagram-box absolute flex rounded-xl border bg-background px-3.5 text-sm",
+      "diagram-box absolute flex rounded-2xl border bg-background px-4 text-sm",
       className
     )
     return config.active ? (
@@ -386,7 +411,7 @@ export function ConfigDiagram({
 
   const draw = (b: Box) => {
     if (b.id === "devices")
-      return plain(b, "/clash/devices", "Devices", system.subnet, {
+      return plain(b, "/common/devices", "Devices", system.subnet, {
         locked: true,
       })
     if (b.id === "remote")
@@ -493,8 +518,8 @@ export function ConfigDiagram({
   return (
     <div className="diagram group/diagram relative bg-card">
       <Button
-        variant="outline"
-        size="icon-sm"
+        variant="secondary"
+        size="icon"
         className="absolute top-2 right-4 z-10 opacity-0 transition-opacity group-hover/diagram:opacity-100 focus-visible:opacity-100"
         aria-label="Full screen"
         title="Full screen"
@@ -506,6 +531,22 @@ export function ConfigDiagram({
       >
         <ExpandIcon />
       </Button>
+      {killed && (
+        <Link
+          to="/clash/protection"
+          className="group/tile mx-6 mt-2 mb-3 flex min-h-12 items-center gap-3 rounded-2xl bg-lime/12 py-2 pr-4 pl-4 text-sm outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ring)] sm:mr-16"
+        >
+          <ShieldIcon className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">Kill switch is on.</span>{" "}
+            <span className="text-muted-foreground">
+              What you set to Direct uses the VPN, and is blocked while the VPN
+              is down.
+            </span>
+          </span>
+          <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-300 group-hover/tile:translate-x-0.5 group-hover/tile:-translate-y-0.5" />
+        </Link>
+      )}
       <div ref={outer} className="mx-6 overflow-x-auto pt-2 pb-6">
         <div
           className="mx-auto"
@@ -526,7 +567,7 @@ export function ConfigDiagram({
             ))}
             <Link
               to="/clash/internal"
-              className="absolute flex items-end rounded-2xl border bg-muted/40 px-3.5 pb-2 text-xs text-muted-foreground outline-none hover:border-ring hover:text-foreground focus-visible:border-ring"
+              className="absolute flex items-end rounded-3xl border bg-foreground/[0.03] px-4 pb-2 text-xs text-muted-foreground outline-none hover:border-ring hover:text-foreground focus-visible:border-ring"
               style={{
                 left: 0,
                 top: first.y - PAD,
@@ -572,7 +613,7 @@ export function ConfigDiagram({
                     d={flow}
                     fill="none"
                     strokeWidth={1.5}
-                    className="flow stroke-foreground/80"
+                    className="flow stroke-chart-1"
                   />
                 </g>
               )}

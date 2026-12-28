@@ -10,10 +10,6 @@ const SPAN = 100_000
 /** Behind by this much more than the time between two answers, the next point is there before it is due. */
 const SPARE = 1_300
 const GAP = 3_500
-const LEFT = 44
-const RIGHT = 12
-const TOP = 8
-const BOTTOM = 28
 const TICKS = [90, 60, 30, 0]
 const SERIES = [
   { ...DOWN, at: 1 },
@@ -60,7 +56,31 @@ function runs(data: Sample[]) {
   return out.filter((r) => r.length > 1)
 }
 
-export function LiveChart({ data }: { data: Sample[] }) {
+/** Slanted lines inside a shape. */
+function hatch(pen: CanvasRenderingContext2D, shape: Path2D, box: number[]) {
+  const [left, top, right, bottom] = box
+  pen.save()
+  pen.clip(shape)
+  pen.beginPath()
+  const tall = bottom - top
+  for (let x = left - tall; x < right; x += 7) {
+    pen.moveTo(x, bottom)
+    pen.lineTo(x + tall, top)
+  }
+  pen.stroke()
+  pen.restore()
+}
+
+export function LiveChart({
+  data,
+  bare = false,
+  className,
+}: {
+  data: Sample[]
+  /** Only the curves, with the speed right now at their end. */
+  bare?: boolean
+  className?: string
+}) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const tip = useRef<HTMLDivElement>(null)
@@ -91,6 +111,7 @@ export function LiveChart({ data }: { data: Sample[] }) {
     const when = hint.querySelector("[data-when]")!
     let [width, height, frame, scale, lag, before] = [0, 0, 0, 0, NaN, 0]
     let mouse: number | null = null
+    const [LEFT, RIGHT, TOP, BOTTOM] = bare ? [0, 34, 44, 4] : [44, 34, 40, 28]
 
     const draw = (clock: number) => {
       frame = requestAnimationFrame(draw)
@@ -124,7 +145,7 @@ export function LiveChart({ data }: { data: Sample[] }) {
       pen.lineWidth = 1
       pen.textBaseline = "middle"
       pen.textAlign = "right"
-      for (let i = 0; i <= 4; i++) {
+      for (let i = 0; i <= 4 && !bare; i++) {
         const level = Math.round(TOP + h * (1 - i / 4)) + 0.5
         pen.beginPath()
         pen.moveTo(LEFT, level)
@@ -132,14 +153,14 @@ export function LiveChart({ data }: { data: Sample[] }) {
         pen.stroke()
         pen.fillText(String(+((top * i) / 4).toFixed(2)), LEFT - 10, level)
       }
-      TICKS.forEach((s) => {
-        pen.textAlign = s ? "center" : "right"
+      for (const s of bare ? [] : TICKS) {
+        pen.textAlign = "center"
         pen.fillText(
           s ? `${s}s ago` : "Now",
           s ? x(end - s * 1000) : LEFT + w,
           height - 8
         )
-      })
+      }
 
       pen.save()
       pen.beginPath()
@@ -147,9 +168,6 @@ export function LiveChart({ data }: { data: Sample[] }) {
       pen.clip()
       for (const s of SERIES) {
         const color = css.getPropertyValue(s.color.slice(4, -1))
-        const fill = pen.createLinearGradient(0, TOP, 0, TOP + h)
-        fill.addColorStop(0, color)
-        fill.addColorStop(1, "transparent")
         for (const run of runs(seen)) {
           const xs = run.map((p) => x(p[0]))
           const ys = run.map((p) => y(p[s.at]))
@@ -159,16 +177,51 @@ export function LiveChart({ data }: { data: Sample[] }) {
           const area = new Path2D(line)
           area.lineTo(xs.at(-1)!, TOP + h)
           area.lineTo(xs[0], TOP + h)
-          pen.globalAlpha = 0.3
-          pen.fillStyle = fill
-          pen.fill(area)
-          pen.globalAlpha = 1
-          pen.strokeStyle = color
-          pen.lineWidth = 1.75
+          pen.strokeStyle = pen.fillStyle = color
+          if (s.at === 1) {
+            pen.globalAlpha = 0.07
+            pen.fill(area)
+            pen.globalAlpha = 0.36
+            pen.lineWidth = 1.5
+            hatch(pen, area, [xs[0], TOP, xs.at(-1)!, TOP + h])
+            pen.globalAlpha = 1
+          }
+          pen.lineWidth = s.at === 1 ? 2.25 : 1.75
           pen.stroke(line)
         }
       }
       pen.restore()
+
+      // The speed right now stands at the end of its curve.
+      const [a, b] = [
+        seen.findLast((s) => s[0] <= end),
+        seen.find((s) => s[0] > end),
+      ]
+      if (a && end - a[0] < GAP) {
+        const part = b ? (end - a[0]) / (b[0] - a[0]) : 0
+        const speed = a[1] + ((b ?? a)[1] - a[1]) * part
+        const [px, py] = [LEFT + w, y(speed)]
+        const lime = css.getPropertyValue("--lime")
+        pen.strokeStyle = pen.fillStyle = lime
+        pen.lineWidth = 2
+        pen.beginPath()
+        pen.moveTo(px, py)
+        pen.lineTo(px, TOP + h)
+        pen.stroke()
+        pen.beginPath()
+        pen.arc(px, py, 5, 0, 7)
+        pen.fill()
+        const label = mbps(speed).toFixed(1)
+        pen.font = `600 12px ${css.fontFamily}`
+        const wide = pen.measureText(label).width + 18
+        const from = Math.min(px - wide / 2, width - wide)
+        pen.beginPath()
+        pen.roundRect(from, py - 36, wide, 24, 12)
+        pen.fill()
+        pen.fillStyle = css.getPropertyValue("--lime-foreground")
+        pen.textAlign = "center"
+        pen.fillText(label, from + wide / 2, py - 23.5)
+      }
 
       const inside = mouse !== null && mouse >= LEFT && mouse <= LEFT + w
       const aimed = inside ? end - SPAN * (1 - (mouse! - LEFT) / w) : 0
@@ -191,7 +244,7 @@ export function LiveChart({ data }: { data: Sample[] }) {
       SERIES.forEach((s, i) => {
         pen.fillStyle = css.getPropertyValue(s.color.slice(4, -1))
         pen.beginPath()
-        pen.arc(at, y(near[s.at]), 3.5, 0, 7)
+        pen.arc(at, y(near[s.at]), 4.5, 0, 7)
         pen.fill()
         values[i].textContent = `${mbps(near[s.at]).toFixed(1)} Mbps`
       })
@@ -217,12 +270,12 @@ export function LiveChart({ data }: { data: Sample[] }) {
       node.removeEventListener("pointermove", move)
       node.removeEventListener("pointerleave", leave)
     }
-  }, [])
+  }, [bare])
 
   return (
     <div
       ref={box}
-      className="relative h-60 w-full"
+      className={cn("relative h-60 w-full", className)}
       role="img"
       aria-label="Network speed, last two minutes"
     >
@@ -230,7 +283,7 @@ export function LiveChart({ data }: { data: Sample[] }) {
       <div
         ref={tip}
         className={cn(
-          "pointer-events-none absolute top-0 left-0 grid w-44 gap-1.5 rounded-xl border bg-popover px-3 py-2 text-xs opacity-0 shadow-xl transition-opacity"
+          "pointer-events-none absolute top-0 left-0 grid w-44 gap-1.5 rounded-2xl bg-popover px-4 py-3 text-xs text-popover-foreground opacity-0 shadow-xl ring-1 ring-border transition-opacity"
         )}
       >
         <span data-when className="font-medium" />

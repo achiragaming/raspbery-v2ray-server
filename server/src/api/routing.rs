@@ -2,12 +2,11 @@ use super::{Res, done};
 use crate::{
     app::App,
     links,
-    state::{self, Group, Rule, RuleSet, State, VPN, node_name},
+    state::{self, Group, Rule, RuleSet, SECRETS, State, VPN, node_name},
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-
-const SECRETS: [&str; 3] = ["uuid", "password", "obfs-password"];
+use std::collections::BTreeSet;
 
 pub fn routing(app: &App) -> Res {
     let st = app.state();
@@ -46,9 +45,8 @@ pub async fn set_default(app: &App, b: Target) -> Res {
 }
 
 #[derive(Deserialize)]
-pub struct NewNode {
-    link: Option<String>,
-    node: Option<Map<String, Value>>,
+pub struct NewNodes {
+    text: String,
 }
 
 /// Also makes the VPN group use it.
@@ -64,19 +62,45 @@ pub fn push_node(s: &mut State, n: Value) {
     }
 }
 
-pub async fn add_node(app: &App, b: NewNode) -> Res {
-    let n = match (b.link, b.node) {
-        (Some(l), _) => links::parse(&l)?,
-        (_, Some(n)) => Value::Object(n),
-        _ => return Err("Paste a link first".into()),
-    };
+/// Leaves out what is there already, and finds another name for what only sounds the same.
+pub fn push_nodes(s: &mut State, nodes: Vec<Value>) -> usize {
+    let mut taken: BTreeSet<String> =
+        s.nodes.iter().map(node_name).chain(s.groups.iter().map(|g| g.name.as_str())).map(String::from).collect();
+    let mut added = 0;
+    for mut n in nodes {
+        if s.nodes.contains(&n) {
+            continue;
+        }
+        let name = node_name(&n).to_string();
+        if let Some(free) = taken.contains(&name).then(|| (2..).map(|i| format!("{name} {i}")).find(|x| !taken.contains(x))).flatten() {
+            n["name"] = json!(free);
+        }
+        taken.insert(node_name(&n).into());
+        push_node(s, n);
+        added += 1;
+    }
+    added
+}
+
+pub async fn add_nodes(app: &App, new: NewNodes) -> Res {
+    let nodes = links::read(&new.text)?;
     done(
-        app.update(|s| {
-            push_node(s, n);
-            Ok(())
+        app.update(|s| match push_nodes(s, nodes) {
+            0 => Err("You already have these nodes".into()),
+            _ => Ok(()),
         })
         .await?,
     )
+}
+
+/// With their secrets, to paste them somewhere else.
+pub fn copy_nodes(app: &App, name: Option<&str>) -> Res {
+    let state = app.state();
+    let nodes: Vec<Value> = state.nodes.iter().filter(|n| name.is_none_or(|name| node_name(n) == name)).cloned().collect();
+    if nodes.is_empty() {
+        return Err("That node no longer exists".into());
+    }
+    Ok(json!({"text": links::write(&nodes)?}))
 }
 
 pub async fn edit_node(app: &App, name: &str, mut n: Map<String, Value>) -> Res {

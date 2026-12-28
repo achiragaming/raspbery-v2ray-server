@@ -3,12 +3,10 @@ use super::{Res, done};
 use crate::{
     app::App,
     builder,
-    state::{DEFAULT, Saved, State, node_name},
+    state::{DEFAULT, SECRETS, Saved, State, node_name},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-const SECRETS: [&str; 6] = ["uuid", "password", "obfs-password", "secret", "private-key", "username"];
 
 pub fn configs(app: &App) -> Res {
     let state = app.state();

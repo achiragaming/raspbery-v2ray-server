@@ -80,7 +80,7 @@ pub struct Wanted {
     network: Network,
     /// The servers that Clash asks.
     servers: Vec<String>,
-    /// One node to begin with, or nothing.
+    /// Links or a Clash config to begin with, or nothing.
     link: String,
 }
 
@@ -92,12 +92,10 @@ pub async fn start(app: &Rc<App>, wanted: Wanted) -> Res {
         return Err("Clash and Pi-hole aren't downloaded yet".into());
     }
     let link = wanted.link.trim();
-    let node = if link.is_empty() { None } else { Some(links::parse(link)?) };
+    let nodes = if link.is_empty() { vec![] } else { links::read(link)? };
     let new = wanted.network.check(app).await?;
     app.preset(&app.cfg.at(&new), |s| {
-        if let Some(node) = node {
-            routing::push_node(s, node);
-        }
+        routing::push_nodes(s, nodes);
         wanted.network.fill(s);
         s.clash.dns = wanted.servers;
         Ok(())

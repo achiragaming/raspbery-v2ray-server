@@ -145,7 +145,9 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
 
         ("GET", ["routing"]) => routing::routing(app),
         ("POST", ["default"]) => routing::set_default(app, body(r)?).await,
-        ("POST", ["nodes"]) => routing::add_node(app, body(r)?).await,
+        ("GET", ["nodes"]) => routing::copy_nodes(app, None),
+        ("GET", ["nodes", name]) => routing::copy_nodes(app, Some(name)),
+        ("POST", ["nodes"]) => routing::add_nodes(app, body(r)?).await,
         ("PUT", ["nodes", name]) => routing::edit_node(app, name, body(r)?).await,
         ("DELETE", ["nodes", name]) => routing::delete_node(app, name).await,
         ("POST", ["groups"]) => routing::set_group(app, None, body(r)?).await,

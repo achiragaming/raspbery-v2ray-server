@@ -255,9 +255,9 @@ function Choose({ data }: { data: Installation }) {
         {at === 2 && (
           <>
             <AreaField
-              label="VPN link"
+              label="VPN nodes"
               name="link"
-              placeholder="vless://, trojan://, ss://, hysteria2://"
+              placeholder="Links, one per line, or a Clash config"
               hint="Optional. You can add nodes later."
             />
             <AreaField

@@ -52,7 +52,7 @@ device -> Pi-hole (blocks ads, gives out addresses) -> Clash (decides the route)
    | Download | Nothing. Clash and Pi-hole come over the computer's main network card |
    | Internet | Nothing with one router, which is already found. Routers on other network cards can be added |
    | Home network | The network card your devices are on, the addresses of Clash (their gateway) and Pi-hole (their DNS server), and the DHCP range |
-   | VPN | A VPN link, which is optional, and DNS servers |
+   | VPN | VPN links or a Clash config, which are optional, and DNS servers |
    | Start | Nothing |
 
 3. When both are running, turn off DHCP on your router. Devices move over when they reconnect to the network. If your devices have a network card of their own, leave the router as it is and connect them to that card.

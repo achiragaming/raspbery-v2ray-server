@@ -12,6 +12,7 @@ import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { api, queries, useAction, type Node } from "@/lib/api"
 import { useQuery } from "@/lib/query"
+import { copy } from "@/lib/copy"
 import { mbps, recent } from "@/lib/format"
 
 const SECRETS = ["uuid", "password"]
@@ -113,6 +114,16 @@ function Nodes() {
     onSuccess: ({ mbps }, name) => setSpeeds((s) => ({ ...s, [name]: mbps })),
     onError: (error, name) => toast.error(`${name}: ${error.message}`),
   })
+  const copyNodes = async (name?: string) => {
+    try {
+      const { text } = await api<{ text: string }>(
+        name ? `/nodes/${encodeURIComponent(name)}` : "/nodes"
+      )
+      await copy(text)
+    } catch (error) {
+      toast.error((error as Error).message)
+    }
+  }
   const remove = async (name: string) => {
     if (await confirm({ title: `Delete ${name}?`, action: "Delete" }))
       mutate({
@@ -127,24 +138,34 @@ function Nodes() {
         title="Nodes"
         flush
         actions={
-          <FormDialog
-            title="Add node"
-            action="Add"
-            trigger={(open) => <Button onClick={open}>Add node</Button>}
-            submit={(data) => ({
-              path: "/nodes",
-              body: { link: text(data, "link") },
-              done: "Node added",
-            })}
-          >
-            <AreaField
-              label="Share link"
-              name="link"
-              required
-              rows={4}
-              placeholder="vless://, trojan:// or hysteria2://"
-            />
-          </FormDialog>
+          <>
+            <Button
+              variant="outline"
+              disabled={!query.data?.nodes.length}
+              onClick={() => copyNodes()}
+            >
+              Copy all
+            </Button>
+            <FormDialog
+              title="Add nodes"
+              action="Add"
+              trigger={(open) => <Button onClick={open}>Add nodes</Button>}
+              submit={(data) => ({
+                path: "/nodes",
+                body: { text: String(data.get("nodes")) },
+                done: "Nodes added",
+              })}
+            >
+              <AreaField
+                label="Links or Clash config"
+                name="nodes"
+                required
+                autoFocus
+                rows={8}
+                placeholder="vless://, trojan://, ss:// or hysteria2://, one per line"
+              />
+            </FormDialog>
+          </>
         }
       >
         <Load query={query}>
@@ -222,6 +243,7 @@ function Nodes() {
                       label={n.name}
                       items={[
                         { label: "Edit", run: () => setEditing(n) },
+                        { label: "Copy", run: () => copyNodes(n.name) },
                         {
                           label: "Delete",
                           run: () => remove(n.name),

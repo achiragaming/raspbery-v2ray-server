@@ -307,6 +307,10 @@ fn vpn() -> String {
     VPN.into()
 }
 
+/// What nodes and Clash's settings keep to themselves.
+pub const SECRETS: [&str; 10] =
+    ["uuid", "password", "obfs-password", "secret", "private-key", "username", "pre-shared-key", "token", "psk", "auth-str"];
+
 pub fn node_name(n: &Value) -> &str {
     n["name"].as_str().unwrap_or("")
 }

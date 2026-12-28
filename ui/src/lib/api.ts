@@ -250,6 +250,29 @@ export type DeviceDns = {
   allowed: string[]
   lists: { id: number; address: string; comment: string | null; on: boolean }[]
 }
+export type DeviceGroups = {
+  groups: {
+    id: number
+    name: string
+    /** Made by someone, the device's own, or the one for paused devices. */
+    kind: "group" | "own" | "paused"
+    enabled: boolean
+    lists: {
+      name: string
+      address: string
+      allows: boolean
+      enabled: boolean
+      domains: number
+    }[]
+    domains: {
+      domain: string
+      all: boolean
+      allows: boolean
+      enabled: boolean
+    }[]
+  }[]
+  devices: Record<string, number[]>
+}
 export type DeviceQueries = {
   total: number
   blocked: number
@@ -553,6 +576,7 @@ export const queries = {
   lines: get<Lines>("lines", 5000),
   cards: get<Card[]>("cards"),
   deviceDns: (ip: string) => get<DeviceDns>(`devices/${ip}/dns`),
+  deviceGroups: get<DeviceGroups>("dns-groups", 30000),
   deviceQueries: (ip: string, days: number) =>
     get<DeviceQueries>(`devices/${ip}/queries?${params({ days })}`, 30000),
   system: get<System>("system"),

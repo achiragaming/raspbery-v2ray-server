@@ -3,7 +3,7 @@ use crate::Config;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     fs,
     io::Write,
     net::Ipv4Addr,
@@ -75,6 +75,9 @@ pub struct Device {
     /// Pi-hole answers nothing until this time.
     #[serde(default)]
     pub dns_paused_until: u64,
+    /// The Pi-hole groups it goes back to after that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns_groups: Option<BTreeSet<i64>>,
     /// Only what its own rules allow, nothing else.
     #[serde(default)]
     pub sites_only: bool,

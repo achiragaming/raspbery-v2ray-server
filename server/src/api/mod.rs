@@ -167,6 +167,8 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
         ("PUT", ["devices", ip, "sites-only"]) => devices::sites_only(app, ip, body(r)?).await,
         ("GET", ["devices", ip, "queries"]) => device_queries::show(app, ip, r).await,
         ("GET", ["devices", ip, "dns"]) => device_dns::show(app, ip).await,
+        ("GET", ["dns-groups"]) => device_dns::all_groups(app).await,
+        ("PUT", ["devices", ip, "groups"]) => device_dns::set_groups(app, ip, body(r)?).await,
         ("PUT", ["devices", ip, "dns"]) => device_dns::set(app, ip, r).await,
         ("PUT", ["protect"]) => devices::protect(app, body(r)?).await,
         ("PUT", ["ask-first"]) => devices::ask_first(app, body(r)?).await,

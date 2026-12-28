@@ -73,7 +73,7 @@ Pi-hole's own website is off, and Clash's control port answers only the dashboar
 | Overview | What is slowing the internet down, the address websites see and where it is, traffic, nodes, containers, events |
 | Common | All devices, home network and DHCP, schedules, site lookup, system config |
 | Clash | Traffic by node, line, device and site, devices (route, pause or block the internet, their own blocked and allowed websites), protection, connections, internal network (what Clash, Pi-hole and the tunnel do themselves), logs, internet lines, and configs, each with its own diagram, nodes, groups, rules, services and rule sets |
-| Pi-hole | Activity, devices (filter, pause DNS, sites), query log, internal network, logs, lists, domains, clients, local records, DHCP leases |
+| Pi-hole | Activity, devices (filter, pause DNS, sites, groups with their rules), query log, internal network, logs, lists, domains, clients, local records, DHCP leases |
 | Settings | Passwords, two-step sign-in and signed-in browsers, the dashboard's address, remote access, containers, updates, backups, restart and shut down |
 
 A change that leaves no working VPN node is undone. The dashboard's settings are saved before every change and Pi-hole's once a day. Both are under Settings, Backups.

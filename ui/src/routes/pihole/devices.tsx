@@ -5,6 +5,7 @@ import { useMemo, useState } from "react"
 import { Sparkline } from "@/components/charts"
 import { Blank, Load, Panel } from "@/components/panel"
 import { Input } from "@/components/ui/input"
+import { useGroupsOf } from "@/components/device-groups"
 import { heldBy, nameOf } from "@/components/device-about"
 import { PauseMenu } from "@/components/pause-menu"
 import { queries } from "@/lib/api"
@@ -24,7 +25,13 @@ const blockedTop = queries.pihole<Clients>(
 )
 const allTop = queries.pihole<Clients>("stats/top_clients?count=200", LIVE)
 const history = queries.pihole<PerClient>("history/clients?N=200", LIVE)
-const deviceListQueries = [queries.devices, blockedTop, allTop, history]
+const deviceListQueries = [
+  queries.devices,
+  queries.deviceGroups,
+  blockedTop,
+  allTop,
+  history,
+]
 
 const tally = (c?: Clients) => new Map(c?.clients.map((x) => [x.ip, x.count]))
 
@@ -35,6 +42,7 @@ function PiholeDevices() {
   const perHour = useQuery(history).data
   const [search, setSearch] = useState("")
   const navigate = useNavigate()
+  const groupsOf = useGroupsOf()
   const rows = useMemo(() => {
     const [total, stopped] = [tally(all), tally(blocked)]
     return (devices.data?.devices ?? [])
@@ -49,7 +57,7 @@ function PiholeDevices() {
       .sort((a, b) => b.total - a.total)
   }, [devices.data, all, blocked, perHour])
   const found = rows.filter((r) =>
-    `${r.label} ${r.ip} ${r.mac ?? ""}`
+    `${r.label} ${r.ip} ${r.mac ?? ""} ${groupsOf(r.ip) ?? ""}`
       .toLowerCase()
       .includes(search.toLowerCase())
   )
@@ -89,6 +97,12 @@ function PiholeDevices() {
                       <span className="truncate text-[13px] text-muted-foreground tabular-nums">
                         {r.held[0] ?? r.ip}
                       </span>
+                    </span>
+                    <span
+                      className="w-40 truncate text-muted-foreground max-lg:hidden"
+                      title={groupsOf(r.ip)}
+                    >
+                      {groupsOf(r.ip)}
                     </span>
                     <span className="max-sm:hidden">
                       <Sparkline

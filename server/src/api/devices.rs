@@ -174,7 +174,8 @@ pub async fn set_device(app: &App, ip: &str, mut d: Device) -> Res {
     done(
         app.update(|s| {
             let old = s.devices.get(ip).cloned().unwrap_or_default();
-            (d.paused_until, d.dns_paused_until, d.sites_only) = (old.paused_until, old.dns_paused_until, old.sites_only);
+            (d.paused_until, d.sites_only) = (old.paused_until, old.sites_only);
+            (d.dns_paused_until, d.dns_groups) = (old.dns_paused_until, old.dns_groups);
             let empty = Device { target: DEFAULT.into(), ..Device::default() };
             if d == empty {
                 s.devices.remove(ip);

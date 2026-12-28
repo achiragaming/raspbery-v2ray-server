@@ -1,4 +1,5 @@
 import { DeviceAbout } from "@/components/device-about"
+import { DeviceGroups } from "@/components/device-groups"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "@/components/icons"
 import { useContext, useState } from "react"
@@ -318,7 +319,10 @@ function PiholeDevice() {
         </div>
       </ChartPanel>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Sites ip={ip} days={days} dns={dns.data} />
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+          <DeviceGroups ip={ip} paused={!!device?.dns_paused_until} />
+          <Sites ip={ip} days={days} dns={dns.data} />
+        </div>
         <Load query={dns}>
           {(value) => (
             <Filtering key={JSON.stringify(value)} ip={ip} dns={value} />
@@ -336,6 +340,7 @@ export const Route = createFileRoute("/pihole/devices_/$ip")({
       queries.usage(1),
       queries.deviceQueries(ip, 1),
       queries.deviceDns(ip),
+      queries.deviceGroups,
     ])(),
   component: PiholeDevice,
 })

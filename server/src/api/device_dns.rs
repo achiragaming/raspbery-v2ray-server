@@ -9,7 +9,7 @@ use gateway_http::server::Request;
 use gateway_runtime::join;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const EVERYTHING: &str = ".*";
 
@@ -127,22 +127,163 @@ impl Pihole<'_> {
 
     /// Put the device in the group, or take it out.
     async fn set_client(&self, ip: &str, id: i64, inside: bool) -> Result<(), String> {
-        let all = self.get("clients").await?;
-        let old = rows(&all, "clients").find(|c| c["client"] == ip);
-        let mut members = old.map(groups).unwrap_or_else(|| [0].into());
+        let client = self.client(ip).await?;
+        let mut members = client.now().clone();
         if inside {
             members.insert(id);
         } else {
             members.remove(&id);
         }
-        let comment = old.map_or(Value::Null, |c| c["comment"].clone());
-        match old {
-            Some(_) if !inside && comment.is_null() && members == [0].into() => self.write("DELETE", &["clients", ip], &[], None).await,
-            Some(_) => self.write("PUT", &["clients", ip], &[], Some(json!({"comment": comment, "groups": members}))).await,
-            None if inside => self.write("POST", &["clients"], &[], Some(json!({"client": ip, "comment": null, "groups": members}))).await,
-            None => Ok(()),
+        self.set_groups(&client, members).await
+    }
+
+    async fn client(&self, ip: &str) -> Result<Client, String> {
+        let (all, seen) = join(self.get("clients"), seen(self.app)).await;
+        let (all, seen) = (all?, seen?);
+        let who = seen.into_iter().find(|w| w.ip == ip).unwrap_or_else(|| Who { ip: ip.into(), ..Who::default() });
+        let entry = rows(&all, "clients").find(|c| c["client"] == ip);
+        let others = rows(&all, "clients").filter(|c| c["client"] != ip);
+        Ok(Client {
+            ip: ip.into(),
+            comment: entry.map_or(Value::Null, |c| c["comment"].clone()),
+            own: entry.map(groups),
+            otherwise: matching(others, &who).map_or_else(|| [0].into(), groups),
+        })
+    }
+
+    /// Without an entry of its own when that makes no difference.
+    async fn set_groups(&self, c: &Client, members: BTreeSet<i64>) -> Result<(), String> {
+        let same = members == c.otherwise;
+        let ip = c.ip.as_str();
+        match &c.own {
+            Some(_) if same && c.comment.is_null() => self.write("DELETE", &["clients", ip], &[], None).await,
+            Some(_) => self.write("PUT", &["clients", ip], &[], Some(json!({"comment": c.comment, "groups": members}))).await,
+            None if same => Ok(()),
+            None => self.write("POST", &["clients"], &[], Some(json!({"client": ip, "comment": null, "groups": members}))).await,
         }
     }
+}
+
+/// How Pi-hole keeps a device.
+struct Client {
+    ip: String,
+    comment: Value,
+    /// The groups of the entry with its address.
+    own: Option<BTreeSet<i64>>,
+    /// The groups it would have without that one.
+    otherwise: BTreeSet<i64>,
+}
+
+impl Client {
+    fn now(&self) -> &BTreeSet<i64> {
+        self.own.as_ref().unwrap_or(&self.otherwise)
+    }
+}
+
+#[derive(Default)]
+struct Who {
+    ip: String,
+    mac: String,
+    name: String,
+}
+
+/// Every address Pi-hole has seen, with the device that had it last.
+async fn seen(app: &App) -> Result<Vec<Who>, String> {
+    let all = app.pihole.call("GET", &["network", "devices"], &[("max_devices", "500"), ("max_addresses", "5")], None).await?;
+    let mut found: BTreeMap<String, (u64, Who)> = BTreeMap::new();
+    for d in rows(&all, "devices") {
+        for a in rows(d, "ips") {
+            let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+            let (ip, last) = (text(&a["ip"]), a["lastSeen"].as_u64().unwrap_or(0));
+            if found.get(&ip).is_none_or(|(before, _)| *before <= last) {
+                found.insert(ip.clone(), (last, Who { ip, mac: text(&d["hwaddr"]), name: text(&a["name"]) }));
+            }
+        }
+    }
+    Ok(found.into_values().map(|(_, who)| who).collect())
+}
+
+/// The entry that counts for a device, in Pi-hole's own order: the closest address, the hardware address, the name, the card.
+fn matching<'a>(clients: impl Iterator<Item = &'a Value>, who: &Who) -> Option<&'a Value> {
+    let ip = who.ip.parse().ok();
+    let rank = |c: &str| -> u32 {
+        match c.split_once('/') {
+            _ if c == who.ip => 100,
+            Some((_, bits)) if ip.is_some_and(|ip| in_subnet(ip, c)) => 10 + bits.parse().unwrap_or(0),
+            _ if !who.mac.is_empty() && c.eq_ignore_ascii_case(&who.mac) => 3,
+            _ if !who.name.is_empty() && c.eq_ignore_ascii_case(&who.name) => 2,
+            _ if c.starts_with(':') && c != ":lo" => 1,
+            _ => 0,
+        }
+    };
+    clients.map(|c| (rank(c["client"].as_str().unwrap_or("")), c)).filter(|(r, _)| *r > 0).max_by_key(|(r, _)| *r).map(|(_, c)| c)
+}
+
+/// Every group with what it blocks and allows, and which of them each device is in.
+pub async fn all_groups(app: &App) -> Res {
+    let pihole = Pihole { app, group: String::new() };
+    let (((names, clients), (lists, domains)), seen) =
+        join(join(join(pihole.get("groups"), pihole.get("clients")), join(pihole.get("lists"), pihole.get("domains"))), seen(app)).await;
+    let (names, clients, lists, domains, mut seen) = (names?, clients?, lists?, domains?, seen?);
+    let within = |v: &Value, id: &Value| id.as_i64().is_some_and(|id| groups(v).contains(&id));
+    let found: Vec<Value> = rows(&names, "groups")
+        .map(|g| {
+            let (id, name) = (&g["id"], g["name"].as_str().unwrap_or(""));
+            let kind = match name {
+                PAUSED => "paused",
+                _ if name.starts_with("device-") => "own",
+                _ => "group",
+            };
+            let lists = rows(&lists, "lists").filter(|l| within(l, id));
+            let domains = rows(&domains, "domains").filter(|d| within(d, id));
+            let domain = |d: &Value| d["domain"].as_str().map(|t| plain(t).unwrap_or(t.into()));
+            json!({
+                "id": id, "name": name, "kind": kind, "enabled": g["enabled"],
+                "lists": lists.map(|l| json!({
+                    "name": l["comment"].as_str().filter(|c| !c.is_empty()).or(l["address"].as_str()), "address": l["address"],
+                    "allows": l["type"] == "allow", "enabled": l["enabled"], "domains": l["number"]
+                })).collect::<Vec<_>>(),
+                "domains": domains.map(|d| json!({
+                    "domain": domain(d), "all": d["domain"] == EVERYTHING, "allows": d["type"] == "allow", "enabled": d["enabled"]
+                })).collect::<Vec<_>>()
+            })
+        })
+        .collect();
+    for (ip, d) in &app.state().devices {
+        if !seen.iter().any(|w| w.ip == *ip) {
+            seen.push(Who { ip: ip.clone(), mac: d.mac.clone(), name: String::new() });
+        }
+    }
+    let at_home = seen.iter().filter(|w| w.ip.parse().is_ok_and(|ip| in_subnet(ip, &app.cfg.lan_subnet)));
+    let devices: BTreeMap<&str, BTreeSet<i64>> =
+        at_home.map(|w| (w.ip.as_str(), matching(rows(&clients, "clients"), w).map_or_else(|| [0].into(), groups))).collect();
+    Ok(json!({"groups": found, "devices": devices}))
+}
+
+#[derive(Deserialize)]
+pub struct InGroups {
+    groups: BTreeSet<i64>,
+}
+
+/// The groups someone made. The device's own one stays as it is.
+pub async fn set_groups(app: &App, ip: &str, wanted: InGroups) -> Res {
+    if app.state().devices.get(ip).is_some_and(|d| d.dns_paused_until > now()) {
+        return Err("Its DNS is paused. Resume it first".into());
+    }
+    super::devices::keep(app, ip).await?;
+    let _one_at_a_time = app.change.lock().await;
+    let pihole = Pihole { app, group: format!("device-{ip}") };
+    let all = pihole.get("groups").await?;
+    let made = |g: &&Value| g["name"].as_str().is_some_and(|n| n != PAUSED && !n.starts_with("device-"));
+    let made: BTreeSet<i64> = rows(&all, "groups").filter(made).filter_map(|g| g["id"].as_i64()).collect();
+    if !wanted.groups.is_subset(&made) {
+        return Err("That group no longer exists".into());
+    }
+    let client = pihole.client(ip).await?;
+    let kept = client.now().difference(&made).copied();
+    let members = kept.chain(wanted.groups).collect();
+    pihole.set_groups(&client, members).await?;
+    done(None)
 }
 
 /// `10.0.0.5` to its place in the other range, and anything else as it is.
@@ -199,15 +340,15 @@ pub async fn pause(app: &App, ip: &str, minutes: u64) -> Res {
         return Err("Pause for a week at most".into());
     }
     super::devices::keep(app, ip).await?;
-    {
+    let before = {
         let _one_at_a_time = app.change.lock().await;
-        switch(app, ip, minutes > 0).await?;
-    }
+        switch(app, ip, minutes > 0).await?
+    };
     let until = if minutes == 0 { 0 } else { now() + minutes * 60 };
     done(
         app.update(|s| {
             if let Some(d) = s.devices.get_mut(ip) {
-                d.dns_paused_until = until;
+                (d.dns_paused_until, d.dns_groups) = (until, before);
             }
             Ok(())
         })
@@ -215,33 +356,38 @@ pub async fn pause(app: &App, ip: &str, minutes: u64) -> Res {
     )
 }
 
-async fn switch(app: &App, ip: &str, paused: bool) -> Result<(), String> {
+/// Says which groups to put it back in later.
+async fn switch(app: &App, ip: &str, paused: bool) -> Result<Option<BTreeSet<i64>>, String> {
     let everyone = Pihole { app, group: PAUSED.into() };
     let id = match everyone.id().await? {
         Some(id) => id,
-        None if !paused => return Ok(()),
+        None if !paused => return Ok(None),
         None => {
             everyone.write("POST", &["groups"], &[], Some(json!({"name": PAUSED, "comment": null, "enabled": true}))).await?;
             everyone.id().await?.ok_or("Pi-hole didn't create the group")?
         }
     };
-    let own = Pihole { app, group: format!("device-{ip}") }.id().await?;
-    // Alone in its group, because an allowed domain in another one would still get through.
-    let members: BTreeSet<i64> = if paused {
+    let client = everyone.client(ip).await?;
+    let already = client.now().contains(&id);
+    let before = app.state().devices.get(ip).and_then(|d| d.dns_groups.clone());
+    if paused {
+        // Alone in its group, because an allowed domain in another one would still get through.
         everyone.set_domains(id, &[("deny", EVERYTHING.into())]).await?;
-        [id].into()
-    } else {
-        [0].into_iter().chain(own).collect()
-    };
-    let all = everyone.get("clients").await?;
-    let old = rows(&all, "clients").find(|c| c["client"] == ip);
-    let comment = old.map_or(Value::Null, |c| c["comment"].clone());
-    let body = json!({"client": ip, "comment": comment, "groups": members});
-    match old {
-        Some(_) if !paused && comment.is_null() && members == [0].into() => everyone.write("DELETE", &["clients", ip], &[], None).await,
-        Some(_) => everyone.write("PUT", &["clients", ip], &[], Some(body)).await,
-        None => everyone.write("POST", &["clients"], &[], Some(body)).await,
+        everyone.set_groups(&client, [id].into()).await?;
+        return Ok(if already { before } else { client.own });
     }
+    if already {
+        let all = everyone.get("groups").await?;
+        let known: BTreeSet<i64> = rows(&all, "groups").filter_map(|g| g["id"].as_i64()).collect();
+        let own = rows(&all, "groups").find(|g| g["name"] == format!("device-{ip}")).and_then(|g| g["id"].as_i64());
+        let members = match before {
+            // One that was deleted meanwhile must not leave it without any filter.
+            Some(b) if b.is_empty() || !b.is_disjoint(&known) => b.intersection(&known).copied().collect(),
+            _ => client.otherwise.iter().copied().chain(own).collect(),
+        };
+        everyone.set_groups(&client, members).await?;
+    }
+    Ok(None)
 }
 
 /// End the pauses whose time is up.
@@ -333,5 +479,18 @@ mod tests {
     fn devices_keep_their_place() {
         let to = |ip| there(ip, "192.168.8.0/24", "10.50.0.0/24");
         assert_eq!([to("192.168.8.77"), to("192.168.9.77"), to("tv.lan")], ["10.50.0.77", "192.168.9.77", "tv.lan"]);
+    }
+
+    #[test]
+    fn the_closest_entry_counts() {
+        let who = Who { ip: "10.0.0.5".into(), mac: "aa:bb:cc:dd:ee:ff".into(), name: "tv.lan".into() };
+        let order = ["10.0.0.5", "10.0.0.0/28", "10.0.0.0/24", "AA:BB:CC:DD:EE:FF", "TV.lan", ":eth0"];
+        for from in 0..order.len() {
+            let all: Vec<Value> =
+                order[from..].iter().rev().chain(&["10.0.1.0/24", "10.0.0.6", ":lo"]).map(|c| json!({"client": c})).collect();
+            assert_eq!(matching(all.iter(), &who).unwrap()["client"], order[from]);
+        }
+        let others = [json!({"client": "10.0.0.50"}), json!({"client": ""})];
+        assert!(matching(others.iter(), &Who { ip: "10.0.0.5".into(), ..Who::default() }).is_none());
     }
 }

@@ -3,7 +3,6 @@ import { load } from "@/lib/load"
 import { useCallback, useState } from "react"
 import { LogView, type LogFilter } from "@/components/log-view"
 import { OptionSelect } from "@/components/option-select"
-import { Page } from "@/components/panel"
 import { queries, type Device } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { dnsLines, plainLines, type Entry } from "@/lib/logs"
@@ -36,24 +35,22 @@ function PiholeLogs() {
     [dns, devices, system]
   )
   return (
-    <Page title="Logs">
-      <LogView
-        key={file}
-        query={query}
-        lines={lines}
-        filters={dns ? DNS : PLAIN}
-        file={`pihole-${file}`}
-        source={
-          <OptionSelect
-            label="Log"
-            className="w-40"
-            value={file}
-            onChange={setFile}
-            options={FILES}
-          />
-        }
-      />
-    </Page>
+    <LogView
+      key={file}
+      query={query}
+      lines={lines}
+      filters={dns ? DNS : PLAIN}
+      file={`pihole-${file}`}
+      source={
+        <OptionSelect
+          label="Log"
+          className="w-40"
+          value={file}
+          onChange={setFile}
+          options={FILES}
+        />
+      }
+    />
   )
 }
 

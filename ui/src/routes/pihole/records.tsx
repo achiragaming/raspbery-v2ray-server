@@ -2,8 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, text, TextField } from "@/components/form"
-import { PlusIcon } from "@/components/icons"
-import { Blank, Item, Load, Page, Panel } from "@/components/panel"
+import { Blank, Load, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { queries, useAction } from "@/lib/api"
@@ -26,14 +25,21 @@ function List({
   return (
     <ul className="divide-y">
       {rows.map((r) => (
-        <Item key={r.key} title={r.from} text={r.to}>
+        <li
+          key={r.key}
+          className="grid h-12 grid-cols-[1fr_1fr_28px] items-center gap-4 pr-4 pl-6 text-sm"
+        >
+          <span className="truncate">{r.from}</span>
+          <span className="truncate text-muted-foreground tabular-nums">
+            {r.to}
+          </span>
           <RowMenu
             label={r.from}
             items={[
               { label: "Delete", run: () => onDelete(r.key), danger: true },
             ]}
           />
-        </Item>
+        </li>
       ))}
     </ul>
   )
@@ -58,119 +64,107 @@ function DnsRecords() {
       })
   }
   return (
-    <Page title="Local records">
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Panel
-          title="Names"
-          flush
-          actions={
-            <FormDialog
-              title="Add a name"
-              action="Add"
-              trigger={(open) => (
-                <Button variant="secondary" onClick={open}>
-                  <PlusIcon />
-                  Add
-                </Button>
-              )}
-              submit={(data) => ({
-                path: path(
-                  "hosts",
-                  `${text(data, "ip")} ${text(data, "name").toLowerCase()}`
-                ),
-                method: "PUT",
-                done: "Record added",
+    <>
+      <Panel
+        title="A records"
+        flush
+        actions={
+          <FormDialog
+            title="Add A record"
+            action="Add"
+            trigger={(open) => <Button onClick={open}>Add record</Button>}
+            submit={(data) => ({
+              path: path(
+                "hosts",
+                `${text(data, "ip")} ${text(data, "name").toLowerCase()}`
+              ),
+              method: "PUT",
+              done: "Record added",
+            })}
+          >
+            <TextField
+              label="Domain"
+              name="name"
+              required
+              autoFocus
+              placeholder="nas.lan"
+              pattern="[A-Za-z0-9._\-]+"
+            />
+            <TextField
+              label="IP"
+              name="ip"
+              required
+              placeholder="192.168.8.10"
+            />
+          </FormDialog>
+        }
+      >
+        <Load query={query}>
+          {(d) => (
+            <List
+              empty="No records"
+              onDelete={remove("hosts")}
+              rows={d.config.dns.hosts.map((h) => {
+                const [ip, ...names] = h.split(/\s+/)
+                return { key: h, from: names.join(", "), to: ip }
               })}
-            >
-              <TextField
-                label="Name"
-                name="name"
-                required
-                autoFocus
-                placeholder="nas.lan"
-                pattern="[A-Za-z0-9._\-]+"
-              />
-              <TextField
-                label="Address"
-                name="ip"
-                required
-                placeholder="192.168.8.10"
-              />
-            </FormDialog>
-          }
-        >
-          <Load query={query}>
-            {(d) => (
-              <List
-                empty="No records"
-                onDelete={remove("hosts")}
-                rows={d.config.dns.hosts.map((h) => {
-                  const [ip, ...names] = h.split(/\s+/)
-                  return { key: h, from: names.join(", "), to: ip }
-                })}
-              />
-            )}
-          </Load>
-        </Panel>
-        <Panel
-          title="Aliases"
-          flush
-          actions={
-            <FormDialog
-              title="Add an alias"
-              action="Add"
-              trigger={(open) => (
-                <Button variant="secondary" onClick={open}>
-                  <PlusIcon />
-                  Add
-                </Button>
-              )}
-              submit={(data) => ({
-                path: path(
-                  "cnameRecords",
-                  `${text(data, "alias")},${text(data, "to")}`.toLowerCase()
-                ),
-                method: "PUT",
-                done: "Record added",
+            />
+          )}
+        </Load>
+      </Panel>
+      <Panel
+        title="CNAME records"
+        flush
+        actions={
+          <FormDialog
+            title="Add CNAME record"
+            action="Add"
+            trigger={(open) => <Button onClick={open}>Add record</Button>}
+            submit={(data) => ({
+              path: path(
+                "cnameRecords",
+                `${text(data, "alias")},${text(data, "to")}`.toLowerCase()
+              ),
+              method: "PUT",
+              done: "Record added",
+            })}
+          >
+            <TextField
+              label="Domain"
+              name="alias"
+              required
+              autoFocus
+              placeholder="files.lan"
+              pattern="[A-Za-z0-9._\-]+"
+            />
+            <TextField
+              label="Target"
+              name="to"
+              required
+              placeholder="nas.lan"
+              pattern="[A-Za-z0-9._\-]+"
+            />
+          </FormDialog>
+        }
+      >
+        <Load query={query}>
+          {(d) => (
+            <List
+              empty="No records"
+              onDelete={remove("cnameRecords")}
+              rows={d.config.dns.cnameRecords.map((c) => {
+                const parts = c.split(",")
+                return {
+                  key: c,
+                  from: parts.slice(0, -1).join(", ") || c,
+                  to: parts.at(-1)!,
+                }
               })}
-            >
-              <TextField
-                label="Name"
-                name="alias"
-                required
-                autoFocus
-                placeholder="files.lan"
-                pattern="[A-Za-z0-9._\-]+"
-              />
-              <TextField
-                label="Goes to"
-                name="to"
-                required
-                placeholder="nas.lan"
-                pattern="[A-Za-z0-9._\-]+"
-              />
-            </FormDialog>
-          }
-        >
-          <Load query={query}>
-            {(d) => (
-              <List
-                empty="No records"
-                onDelete={remove("cnameRecords")}
-                rows={d.config.dns.cnameRecords.map((c) => {
-                  const parts = c.split(",")
-                  return {
-                    key: c,
-                    from: parts.slice(0, -1).join(", ") || c,
-                    to: parts.at(-1)!,
-                  }
-                })}
-              />
-            )}
-          </Load>
-        </Panel>
-      </div>
-    </Page>
+            />
+          )}
+        </Load>
+      </Panel>
+    </>
   )
 }
 

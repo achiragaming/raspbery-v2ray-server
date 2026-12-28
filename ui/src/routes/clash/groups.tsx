@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { ArrowDownIcon, PinIcon, PlusIcon } from "@/components/icons"
-import { useState } from "react"
+import { ChevronRightIcon, PinIcon } from "@/components/icons"
+import { Fragment, useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
 import { OrderedPicker } from "@/components/ordered-picker"
 import { OptionSelect } from "@/components/option-select"
-import { Dot, Enter, Load, Page } from "@/components/panel"
+import { Dot, Load, Panel } from "@/components/panel"
+import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
-import { Sheet } from "@/components/ui/sheet"
 import {
   queries,
   useAction,
@@ -145,212 +145,170 @@ function latency(p?: Proxies[string]) {
   return p?.delay ? `${p.delay} ms` : p?.alive === false ? "Down" : "–"
 }
 
-function Inside({ group, proxies }: { group: Group; proxies: Proxies }) {
-  const { mutate, isPending } = useAction()
-  const live = proxies[group.name]
-  if (group.kind === "chain")
-    return (
-      <ol className="grid gap-1 text-sm">
-        {["Gateway", ...group.members, "Internet"].map((m, i, all) => (
-          <li key={m} className="grid justify-items-center gap-1">
-            <span
-              className={cn(
-                "w-full rounded-full bg-foreground/[0.06] px-4 py-2.5 text-center",
-                (!i || i === all.length - 1) &&
-                  "bg-transparent text-muted-foreground"
-              )}
-            >
-              {m}
-            </span>
-            {i < all.length - 1 && (
-              <ArrowDownIcon className="size-4 text-muted-foreground" />
-            )}
-          </li>
-        ))}
-      </ol>
-    )
-  return (
-    <ul className="divide-y rounded-3xl bg-foreground/[0.04]">
-      {group.members.map((m) => {
-        const p = proxies[m]
-        const used = live?.now === m
-        const pinned = live?.pinned === m && group.kind !== "select"
-        const fixed = ["DIRECT", "REJECT"].includes(m)
-        return (
-          <li
-            key={m}
-            className="flex h-14 items-center gap-3 pr-3 pl-4 text-sm"
-          >
-            <Dot ok={fixed ? null : (p?.alive ?? null)} live={used} />
-            <span className="flex min-w-0 flex-1 items-center gap-2">
-              <span className={cn("truncate", used && "font-medium")}>
-                {targetName(m)}
-              </span>
-              {pinned && (
-                <PinIcon
-                  className="size-3.5 text-muted-foreground"
-                  aria-label="Pinned"
-                />
-              )}
-            </span>
-            <span className="text-muted-foreground tabular-nums">
-              {fixed ? "" : latency(p)}
-            </span>
-            {group.kind !== "load-balance" && (
-              <Button
-                variant={used ? "lime" : "secondary"}
-                size="sm"
-                className="w-18"
-                disabled={
-                  isPending || (used && (group.kind === "select" || pinned))
-                }
-                onClick={() =>
-                  mutate({
-                    path: `/proxies/${encodeURIComponent(group.name)}/pick`,
-                    body: { target: m },
-                    done: `${group.name} uses ${targetName(m)}`,
-                  })
-                }
-              >
-                {used ? "In use" : "Use"}
-              </Button>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-function Groups() {
-  const query = useQuery(queries.routing)
-  const proxies = useQuery(queries.proxies).data ?? {}
-  const [open, setOpen] = useState<string | null>(null)
-  const [editing, setEditing] = useState<Group | "new" | null>(null)
+function GroupPanel({
+  group,
+  proxies,
+  onEdit,
+}: {
+  group: Group
+  proxies: Proxies
+  onEdit: () => void
+}) {
   const { mutate, isPending } = useAction()
   const confirm = useConfirm()
-  const remove = async ({ name }: Group) => {
-    if (await confirm({ title: `Delete ${name}?`, action: "Delete" }))
+  const live = proxies[group.name]
+  const path = `/proxies/${encodeURIComponent(group.name)}`
+  const isChain = group.kind === "chain"
+  const pick = (target: string | null) =>
+    mutate({
+      path: `${path}/pick`,
+      body: { target },
+      done: target
+        ? `${group.name} uses ${targetName(target)}`
+        : `${group.name} unpinned`,
+    })
+  const remove = async () => {
+    if (await confirm({ title: `Delete ${group.name}?`, action: "Delete" }))
       mutate({
-        path: `/groups/${encodeURIComponent(name)}`,
+        path: `/groups/${encodeURIComponent(group.name)}`,
         method: "DELETE",
         done: "Group deleted",
       })
   }
   return (
-    <Page
-      title="Groups"
+    <Panel
+      title={group.name}
+      detail={GROUP_KINDS[group.kind]}
+      flush
       actions={
-        <Button disabled={!query.data} onClick={() => setEditing("new")}>
-          <PlusIcon />
-          Add group
-        </Button>
+        <>
+          <span className="w-16 text-right text-sm text-muted-foreground tabular-nums">
+            {latency(live)}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isPending}
+            onClick={() => mutate({ path: `${path}/test` })}
+          >
+            Test
+          </Button>
+          <RowMenu
+            label={group.name}
+            items={[
+              { label: "Edit", run: onEdit },
+              !!live?.pinned &&
+                group.kind !== "select" && {
+                  label: "Unpin",
+                  run: () => pick(null),
+                },
+              group.name !== "VPN" && {
+                label: "Delete",
+                run: remove,
+                danger: true,
+              },
+            ]}
+          />
+        </>
       }
     >
-      <Load query={query}>
-        {(r) => (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-3">
-            {r.groups.map((g) => {
-              const live = proxies[g.name]
-              return (
-                <li key={g.name}>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(g.name)}
-                    className="group/tile grid h-52 w-full content-between rounded-[1.75rem] border bg-card p-5 text-left transition-colors duration-300 outline-none hover:border-foreground/20 focus-visible:border-ring"
-                  >
-                    <span className="flex items-start justify-between">
-                      <span className="grid min-w-0 grid-cols-1 gap-0.5">
-                        <span className="truncate font-display text-2xl font-semibold tracking-tight">
-                          {g.name}
-                        </span>
-                        <span className="text-[13px] text-muted-foreground">
-                          {GROUP_KINDS[g.kind]}
-                        </span>
-                      </span>
-                      <Enter />
-                    </span>
-                    <span className="grid grid-cols-1 gap-3">
-                      <span className="flex items-center justify-between gap-3 text-sm">
-                        <span className="truncate">
-                          {g.kind === "chain"
-                            ? g.members.join(" → ")
-                            : g.kind === "load-balance"
-                              ? "All at once"
-                              : live?.now
-                                ? targetName(live.now)
-                                : "–"}
-                        </span>
-                        <span className="shrink-0 text-muted-foreground tabular-nums">
-                          {latency(live)}
-                        </span>
-                      </span>
-                      <span className="flex gap-1" aria-hidden>
-                        {g.members.map((m) => (
-                          <span
-                            key={m}
-                            className={cn(
-                              "h-2 flex-1 rounded-full transition-colors duration-500",
-                              proxies[m]?.alive === false
-                                ? "bg-destructive"
-                                : live?.now === m ||
-                                    ["chain", "load-balance"].includes(g.kind)
-                                  ? "bg-lime"
-                                  : "bg-foreground/15"
-                            )}
-                          />
-                        ))}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Load>
-      <Sheet
-        item={query.data?.groups.find((g) => g.name === open)}
-        onClose={() => setOpen(null)}
-        title={(g) => g.name}
-        detail={(g) => `${GROUP_KINDS[g.kind]}, ${latency(proxies[g.name])}`}
-        footer={(g) => (
-          <>
-            <Button onClick={() => setEditing(g)}>Edit</Button>
-            <Button
-              variant="secondary"
-              disabled={isPending}
-              onClick={() =>
-                mutate({ path: `/proxies/${encodeURIComponent(g.name)}/test` })
-              }
-            >
-              Test
-            </Button>
-            {!!proxies[g.name]?.pinned && g.kind !== "select" && (
-              <Button
-                variant="secondary"
-                disabled={isPending}
-                onClick={() =>
-                  mutate({
-                    path: `/proxies/${encodeURIComponent(g.name)}/pick`,
-                    body: { target: null },
-                    done: `${g.name} unpinned`,
-                  })
-                }
+      {isChain ? (
+        <div className="flex flex-wrap items-center gap-2 p-6 text-sm">
+          <span className="text-muted-foreground">Gateway</span>
+          {group.members.map((m) => (
+            <Fragment key={m}>
+              <ChevronRightIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden
+              />
+              <span className="rounded-md border px-2.5 py-1">{m}</span>
+            </Fragment>
+          ))}
+          <ChevronRightIcon
+            className="size-4 text-muted-foreground"
+            aria-hidden
+          />
+          <span className="text-muted-foreground">Internet</span>
+        </div>
+      ) : (
+        <ul className="divide-y">
+          {group.members.map((m) => {
+            const p = proxies[m]
+            const used = live?.now === m
+            const fixed = ["DIRECT", "REJECT"].includes(m)
+            return (
+              <li
+                key={m}
+                className="flex h-12 items-center gap-3 pr-4 pl-6 text-sm"
               >
-                Unpin
-              </Button>
-            )}
-            {g.name !== "VPN" && (
-              <Button variant="destructive" onClick={() => void remove(g)}>
-                Delete
-              </Button>
-            )}
-          </>
-        )}
-      >
-        {(g) => <Inside group={g} proxies={proxies} />}
-      </Sheet>
+                <Dot ok={fixed ? null : (p?.alive ?? null)} />
+                <span
+                  className={cn(
+                    "flex min-w-0 flex-1 items-center gap-2",
+                    used && "font-medium"
+                  )}
+                >
+                  <span className="truncate">{targetName(m)}</span>
+                  {used && (
+                    <span className="text-[13px] font-normal text-muted-foreground">
+                      Active
+                    </span>
+                  )}
+                  {live?.pinned === m && group.kind !== "select" && (
+                    <PinIcon
+                      className="size-3.5 text-muted-foreground"
+                      aria-label="Pinned"
+                    />
+                  )}
+                </span>
+                <span className="w-16 text-right text-muted-foreground tabular-nums">
+                  {fixed ? "" : latency(p)}
+                </span>
+                {group.kind !== "load-balance" && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={
+                      isPending ||
+                      (used && (group.kind === "select" || live?.pinned === m))
+                    }
+                    onClick={() => pick(m)}
+                  >
+                    Use
+                  </Button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
+function Groups() {
+  const query = useQuery(queries.routing)
+  const proxies = useQuery(queries.proxies)
+  const [editing, setEditing] = useState<Group | "new" | null>(null)
+  return (
+    <>
+      <div className="flex justify-end">
+        <Button disabled={!query.data} onClick={() => setEditing("new")}>
+          Add group
+        </Button>
+      </div>
+      <Load query={query}>
+        {(r) =>
+          r.groups.map((g) => (
+            <GroupPanel
+              key={g.name}
+              group={g}
+              proxies={proxies.data ?? {}}
+              onEdit={() => setEditing(g)}
+            />
+          ))
+        }
+      </Load>
       {editing && query.data && (
         <GroupDialog
           routing={query.data}
@@ -358,7 +316,7 @@ function Groups() {
           onClose={() => setEditing(null)}
         />
       )}
-    </Page>
+    </>
   )
 }
 

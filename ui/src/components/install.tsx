@@ -1,12 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
 import { toast } from "sonner"
-import { Doorstep } from "@/components/doorstep"
 import { AreaField, text, TextField } from "@/components/form"
 import { HomeFields, inRange, rangeOf } from "@/components/home-fields"
 import { EthernetIcon, PlusIcon, XIcon } from "@/components/icons"
 import { LineDialog } from "@/components/line-dialog"
-import { Dot, Item, Round } from "@/components/panel"
+import { Dot } from "@/components/panel"
+import { Logo } from "@/components/shell"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 import {
@@ -48,9 +48,9 @@ function Progress({
                   .join(" ")}
         </span>
       </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full origin-left rounded-full bg-lime transition-transform duration-700 ease-fluid"
+          className="h-full origin-left rounded-full bg-primary transition-transform duration-700 ease-out"
           style={{
             transform: `scaleX(${done ? 1 : (task?.percent ?? 0) / 100})`,
           }}
@@ -78,27 +78,26 @@ function Screen({
   children: ReactNode
 }) {
   return (
-    <Doorstep>
-      <div className="grid w-[min(460px,calc(100vw-2rem))] gap-6">
-        <div className="grid gap-6">
+    <main className="grid min-h-dvh place-content-center px-4 py-10">
+      <div className="grid w-[min(440px,calc(100vw-2rem))] gap-6">
+        <Logo />
+        <div className="grid gap-3">
           <div className="flex gap-1.5" aria-label={`Step ${step} of 5`}>
             {[1, 2, 3, 4, 5].map((n) => (
               <span
                 key={n}
                 className={cn(
-                  "h-1.5 flex-1 rounded-full transition-colors duration-700",
-                  n <= step ? "bg-lime" : "bg-foreground/10"
+                  "h-1 flex-1 rounded-full transition-colors duration-500",
+                  n <= step ? "bg-primary" : "bg-muted"
                 )}
               />
             ))}
           </div>
-          <h1 className="font-display text-4xl font-semibold tracking-tight">
-            {title}
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         </div>
         {children}
       </div>
-    </Doorstep>
+    </main>
   )
 }
 
@@ -110,7 +109,7 @@ function Containers({
   starting: boolean
 }) {
   return (
-    <ul className="divide-y overflow-hidden rounded-[1.75rem] border bg-card text-sm">
+    <ul className="divide-y rounded-2xl border bg-card text-sm">
       {data.containers.map((c) => (
         <Progress key={c.name} container={c} starting={starting} />
       ))}
@@ -133,14 +132,16 @@ function Lines({
   const rows = [{ name: "Main", card: a.card, router: a.router }, ...lines]
   return (
     <>
-      <ul className="divide-y overflow-hidden rounded-[1.75rem] border bg-card text-sm">
+      <ul className="divide-y rounded-2xl border bg-card text-sm">
         {rows.map((l, i) => (
-          <Item
-            key={l.name}
-            lead={<Round icon={EthernetIcon} />}
-            title={l.name}
-            text={`${l.card}, router ${l.router}`}
-          >
+          <li key={l.name} className="flex min-h-16 items-center gap-3 px-5">
+            <EthernetIcon className="size-5" />
+            <span className="grid flex-1">
+              <span className="font-medium">{l.name}</span>
+              <span className="text-[13px] text-muted-foreground tabular-nums">
+                {l.card}, router {l.router}
+              </span>
+            </span>
             {i > 0 && (
               <Button
                 type="button"
@@ -152,10 +153,10 @@ function Lines({
                 <XIcon />
               </Button>
             )}
-          </Item>
+          </li>
         ))}
       </ul>
-      <Button type="button" variant="secondary" onClick={() => setAdding(true)}>
+      <Button type="button" variant="outline" onClick={() => setAdding(true)}>
         <PlusIcon />
         Add another internet line
       </Button>
@@ -271,7 +272,7 @@ function Choose({ data }: { data: Installation }) {
         {next.error && <FieldError>{next.error.message}</FieldError>}
         <div className="flex gap-3">
           {at > 0 && (
-            <Button type="button" size="lg" variant="secondary" onClick={back}>
+            <Button type="button" size="lg" variant="outline" onClick={back}>
               Back
             </Button>
           )}

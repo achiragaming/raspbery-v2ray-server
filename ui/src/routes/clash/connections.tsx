@@ -3,22 +3,21 @@ import { load } from "@/lib/load"
 import { useMemo, useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { DataTable, type Column } from "@/components/data-table"
-import { Load, Page, Panel } from "@/components/panel"
+import { Load, Panel } from "@/components/panel"
+import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Facts, Sheet } from "@/components/ui/sheet"
 import { queries, useAction, type Connection } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { ago, bytes, pathName } from "@/lib/format"
 import { useSiteRule } from "@/lib/site-rule"
 
 const id = (c: Connection) => c.id
-const WIDTHS = [0, 180, 180, 110]
+const WIDTHS = [0, 120, 140, 150, 84, 84, 92, 60]
 
 function Connections() {
   const query = useQuery(queries.connections)
   const [search, setSearch] = useState("")
-  const [open, setOpen] = useState<Connection | null>(null)
   const { mutate, isPending } = useAction()
   const confirm = useConfirm()
   const siteRule = useSiteRule()
@@ -46,15 +45,61 @@ function Connections() {
         accessorFn: (c) => pathName(c.path),
       },
       {
-        id: "size",
-        header: "Data",
-        accessorFn: (c) => c.down + c.up,
+        id: "rule",
+        header: "Rule",
+        accessorFn: (c) => `${c.rule} ${c.value}`,
         cell: ({ row: { original: c } }) => (
-          <span className="tabular-nums">{bytes(c.down + c.up)}</span>
+          <div
+            className="truncate text-muted-foreground"
+            title={`${c.rule} ${c.value}`}
+          >
+            {c.rule === "Match" ? "Default" : `${c.rule} ${c.value}`}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "down",
+        header: "Down",
+        cell: ({ row }) => (
+          <span className="tabular-nums">{bytes(row.original.down)}</span>
+        ),
+      },
+      {
+        accessorKey: "up",
+        header: "Up",
+        cell: ({ row }) => (
+          <span className="tabular-nums">{bytes(row.original.up)}</span>
+        ),
+      },
+      {
+        accessorKey: "start",
+        header: "Opened",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {ago(Date.parse(row.original.start) / 1000)}
+          </span>
+        ),
+      },
+      {
+        id: "menu",
+        header: "",
+        enableSorting: false,
+        cell: ({ row: { original: c } }) => (
+          <RowMenu
+            label={c.host ?? c.ip}
+            items={[
+              ...siteRule(c.host ?? c.ip),
+              {
+                label: "Close connection",
+                run: () =>
+                  mutate({ path: `/connections/${c.id}`, method: "DELETE" }),
+              },
+            ]}
+          />
         ),
       },
     ],
-    []
+    [mutate, siteRule]
   )
   const closeAll = async () => {
     if (
@@ -66,25 +111,22 @@ function Connections() {
     )
       mutate({ path: "/connections", method: "DELETE" })
   }
-  const all = query.data?.connections
-  // Its figures go on while it is looked at.
-  const shown = open && (all?.find((c) => c.id === open.id) ?? open)
   return (
-    <Page
+    <Panel
       title="Connections"
+      flush
       actions={
         <>
           <Input
-            type="search"
-            className="w-56"
-            placeholder="Site, device or route"
-            aria-label="Find a connection"
+            className="w-48"
+            placeholder="Filter"
+            aria-label="Filter connections"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <Button
-            variant="destructive"
-            disabled={isPending || !all?.length}
+            variant="outline"
+            disabled={isPending || !query.data?.connections.length}
             onClick={closeAll}
           >
             Close all
@@ -92,66 +134,19 @@ function Connections() {
         </>
       }
     >
-      <Panel flush>
-        <Load query={query}>
-          {(d) => (
-            <DataTable
-              data={d.connections}
-              columns={columns}
-              search={search}
-              rowId={id}
-              widths={WIDTHS}
-              empty="No open connections"
-              onOpen={setOpen}
-            />
-          )}
-        </Load>
-      </Panel>
-      <Sheet
-        item={shown}
-        onClose={() => setOpen(null)}
-        title={(c) => c.host ?? c.ip}
-        detail={(c) => c.device ?? c.source}
-        footer={(c) => (
-          <>
-            {siteRule(c.host ?? c.ip).map((item) => (
-              <Button
-                key={item.label}
-                variant="secondary"
-                disabled={item.disabled}
-                onClick={item.run}
-              >
-                {item.label}
-              </Button>
-            ))}
-            <Button
-              variant="destructive"
-              onClick={() => {
-                mutate({ path: `/connections/${c.id}`, method: "DELETE" })
-                setOpen(null)
-              }}
-            >
-              Close connection
-            </Button>
-          </>
-        )}
-      >
-        {(c) => (
-          <Facts
-            rows={[
-              ["Route", pathName(c.path)],
-              ["Rule", c.rule === "Match" ? "Default" : `${c.rule} ${c.value}`],
-              ["Download", bytes(c.down)],
-              ["Upload", bytes(c.up)],
-              ["Address", `${c.ip || c.host}:${c.port}`],
-              ["Kind", c.network.toUpperCase()],
-              ["From", c.source],
-              ["Opened", ago(Date.parse(c.start) / 1000)],
-            ]}
+      <Load query={query}>
+        {(d) => (
+          <DataTable
+            data={d.connections}
+            columns={columns}
+            search={search}
+            rowId={id}
+            widths={WIDTHS}
+            empty="No open connections"
           />
         )}
-      </Sheet>
-    </Page>
+      </Load>
+    </Panel>
   )
 }
 

@@ -1,4 +1,4 @@
-import { CheckChip } from "@/components/ui/checkbox"
+import { Checkbox } from "@/components/ui/checkbox"
 import { queries, type DnsGroup } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 
@@ -16,16 +16,16 @@ export function useGroupNames() {
 export function GroupPicker({ selected }: { selected: number[] }) {
   const { data } = useQuery(dnsGroups)
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="grid gap-2">
       {data?.groups.map((g) => (
-        <CheckChip
-          key={g.id}
-          name="groups"
-          value={String(g.id)}
-          defaultChecked={selected.includes(g.id)}
-        >
+        <label key={g.id} className="flex items-center gap-2 text-sm">
+          <Checkbox
+            name="groups"
+            value={String(g.id)}
+            defaultChecked={selected.includes(g.id)}
+          />
           {g.name}
-        </CheckChip>
+        </label>
       ))}
     </div>
   )

@@ -11,7 +11,7 @@ import {
   TriangleAlertIcon,
   ZapIcon,
 } from "@/components/icons"
-import { Load, Page, Panel } from "@/components/panel"
+import { Load, Panel } from "@/components/panel"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { queries, useAction, type Tunnel } from "@/lib/api"
@@ -80,7 +80,7 @@ function AddAddress({ target, title }: { target: string; title: string }) {
         </li>
         <li>Fill it in like this:</li>
       </ol>
-      <dl className="grid gap-x-6 gap-y-1 rounded-3xl bg-foreground/[0.04] px-4 py-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-y-3">
+      <dl className="grid gap-x-6 gap-y-1 rounded-xl border bg-background px-4 py-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-y-3">
         {fields.map(([name, value]) => (
           <Fragment key={name}>
             <dt className="font-medium">{name}</dt>
@@ -93,7 +93,7 @@ function AddAddress({ target, title }: { target: string; title: string }) {
           <Button
             type="button"
             size="sm"
-            variant="secondary"
+            variant="outline"
             onClick={() => copy(url)}
           >
             <CopyIcon />
@@ -133,7 +133,7 @@ function TurnOn({ tunnel }: { tunnel: Tunnel }) {
       }}
     >
       <Panel
-        title="Open it from anywhere"
+        title="Remote access"
         detail={<Badge variant="secondary">Off</Badge>}
         footer={
           tunnel.password ? (
@@ -141,7 +141,7 @@ function TurnOn({ tunnel }: { tunnel: Tunnel }) {
               Turn on
             </Button>
           ) : (
-            <Link to="/settings/passwords" className={buttonVariants()}>
+            <Link to="/settings" className={buttonVariants()}>
               Set a password
             </Link>
           )
@@ -149,7 +149,8 @@ function TurnOn({ tunnel }: { tunnel: Tunnel }) {
       >
         <div className="grid gap-6">
           <p className="text-sm text-pretty text-muted-foreground">
-            It goes through Cloudflare, so no port is opened on your router.
+            Open this dashboard from anywhere, through Cloudflare. No port is
+            opened on your router.
           </p>
           <Choices
             label="Address"
@@ -236,14 +237,14 @@ function TurnedOn({ tunnel: t }: { tunnel: Tunnel }) {
   const waiting = t.own && t.connected && !t.address
   return (
     <Panel
-      title="Your address"
+      title="Remote access"
       detail={
         <Badge variant={live ? "default" : "secondary"}>
           {live ? "On" : waiting ? "One step left" : "Connecting"}
         </Badge>
       }
       footer={
-        <Button variant="secondary" disabled={isPending} onClick={off}>
+        <Button variant="outline" disabled={isPending} onClick={off}>
           Turn off
         </Button>
       }
@@ -255,13 +256,13 @@ function TurnedOn({ tunnel: t }: { tunnel: Tunnel }) {
             title="The tunnel is connected. Now give it an address"
           />
         ) : (
-          <div className="flex min-h-16 flex-wrap items-center gap-3 rounded-3xl bg-foreground/[0.04] px-4 py-3">
+          <div className="flex min-h-16 flex-wrap items-center gap-3 rounded-xl border bg-background px-4 py-3">
             {t.address ? (
               <>
                 <span className="min-w-0 flex-1 basis-60 truncate font-mono text-sm">
                   {t.address.replace("https://", "")}
                 </span>
-                <Button variant="secondary" onClick={() => copy(t.address!)}>
+                <Button variant="outline" onClick={() => copy(t.address!)}>
                   <CopyIcon />
                   Copy
                 </Button>
@@ -296,8 +297,8 @@ function TurnedOn({ tunnel: t }: { tunnel: Tunnel }) {
         )}
         <p className="text-[13px] text-pretty text-muted-foreground">
           {t.own
-            ? "Sign-ins from outside are listed under the bell."
-            : "The address changes with every restart. Sign-ins from outside are listed under the bell."}
+            ? "Sign-ins from outside are listed under Events on the overview."
+            : "The address changes with every restart. Sign-ins from outside are listed under Events on the overview."}
         </p>
       </div>
     </Panel>
@@ -307,11 +308,9 @@ function TurnedOn({ tunnel: t }: { tunnel: Tunnel }) {
 function Remote() {
   const query = useQuery(queries.tunnel)
   return (
-    <Page title="Remote access">
-      <Load query={query}>
-        {(t) => (t.on ? <TurnedOn tunnel={t} /> : <TurnOn tunnel={t} />)}
-      </Load>
-    </Page>
+    <Load query={query}>
+      {(t) => (t.on ? <TurnedOn tunnel={t} /> : <TurnOn tunnel={t} />)}
+    </Load>
   )
 }
 

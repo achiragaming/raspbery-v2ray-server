@@ -3,10 +3,9 @@ import { load } from "@/lib/load"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { text } from "@/components/form"
-import { Blank, Dot, Item, Load, Page, Panel } from "@/components/panel"
+import { Blank, Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Facts } from "@/components/ui/sheet"
 import { queries, useAction } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { ago, bytes, count } from "@/lib/format"
@@ -41,9 +40,9 @@ function Search() {
     enabled: !!domain,
   })
   return (
-    <Panel title="Is it blocked?" flush>
+    <Panel title="Search lists" flush>
       <form
-        className="flex gap-2 px-6 pt-1 pb-6"
+        className="flex gap-2 p-6"
         onSubmit={(event) => {
           event.preventDefault()
           setDomain(
@@ -52,15 +51,15 @@ function Search() {
         }}
       >
         <Input
-          type="search"
-          className="flex-1"
           name="domain"
           aria-label="Domain"
           placeholder="doubleclick.net"
           required
           spellCheck={false}
         />
-        <Button type="submit">Check</Button>
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
       </form>
       {domain && (
         <div className="border-t">
@@ -82,12 +81,15 @@ function Search() {
               return (
                 <ul className="divide-y">
                   {rows.map((r, i) => (
-                    <Item
-                      key={i}
-                      lead={<Dot ok={r.type === "allow"} />}
-                      title={`${r.type === "allow" ? "Allowed" : "Blocked"} by ${r.match}`}
-                      text={r.source}
-                    />
+                    <li key={i} className="grid gap-0.5 px-6 py-3 text-sm">
+                      <span>
+                        {r.type === "allow" ? "Allowed" : "Blocked"} by{" "}
+                        {r.match}
+                      </span>
+                      <span className="truncate text-[13px] text-muted-foreground">
+                        {r.source}
+                      </span>
+                    </li>
                   ))}
                 </ul>
               )
@@ -107,24 +109,24 @@ function Messages() {
   )
   const { mutate } = useAction()
   return (
-    <Panel title="Problems" flush>
+    <Panel title="Diagnosis" flush>
       <Load query={query}>
         {(d) =>
           d.messages.length === 0 ? (
-            <Blank>Pi-hole has nothing to report</Blank>
+            <Blank>None</Blank>
           ) : (
             <ul className="divide-y">
               {d.messages.map((m) => (
                 <li
                   key={m.id}
-                  className="flex items-center gap-4 px-6 py-3 text-sm"
+                  className="flex items-start gap-4 px-6 py-3 text-sm"
                 >
                   <span className="min-w-0 flex-1 break-words">{m.plain}</span>
                   <span className="shrink-0 text-muted-foreground">
                     {ago(m.timestamp)}
                   </span>
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
                     onClick={() =>
                       mutate({
@@ -189,8 +191,18 @@ function Status() {
     ],
   ]
   return (
-    <Panel title="System">
-      <Facts rows={rows.map(([label, value]) => [label, value ?? "–"])} />
+    <Panel title="System" flush>
+      <dl className="divide-y">
+        {rows.map(([label, value]) => (
+          <div
+            key={label}
+            className="flex min-h-12 items-center justify-between gap-4 px-6 py-2 text-sm"
+          >
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right tabular-nums">{value ?? "–"}</dd>
+          </div>
+        ))}
+      </dl>
     </Panel>
   )
 }
@@ -204,15 +216,15 @@ const ACTIONS = [
   },
   {
     path: "flush/logs",
-    name: "Clear query log",
-    detail: "Forgets the last 24 hours.",
-    button: "Clear",
+    name: "Flush query log",
+    detail: "Deletes queries from the last 24 hours.",
+    button: "Flush",
   },
   {
     path: "flush/network",
-    name: "Clear network table",
-    detail: "Forgets which devices it has seen.",
-    button: "Clear",
+    name: "Flush network table",
+    detail: "",
+    button: "Flush",
   },
 ]
 
@@ -223,9 +235,20 @@ function Actions() {
     <Panel title="Maintenance" flush>
       <ul className="divide-y">
         {ACTIONS.map((a) => (
-          <Item key={a.path} title={a.name} text={a.detail || undefined}>
+          <li
+            key={a.path}
+            className="flex min-h-16 items-center justify-between gap-4 px-6 py-3 text-sm"
+          >
+            <div className="grid">
+              <span>{a.name}</span>
+              {a.detail && (
+                <span className="text-[13px] text-muted-foreground">
+                  {a.detail}
+                </span>
+              )}
+            </div>
             <Button
-              variant="secondary"
+              variant="outline"
               disabled={isPending}
               onClick={async () => {
                 if (
@@ -240,7 +263,7 @@ function Actions() {
             >
               {a.button}
             </Button>
-          </Item>
+          </li>
         ))}
       </ul>
     </Panel>
@@ -249,14 +272,12 @@ function Actions() {
 
 function DnsTools() {
   return (
-    <Page title="Tools">
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Search />
-        <Messages />
-        <Status />
-        <Actions />
-      </div>
-    </Page>
+    <>
+      <Search />
+      <Messages />
+      <Status />
+      <Actions />
+    </>
   )
 }
 

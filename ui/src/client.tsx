@@ -6,18 +6,6 @@ import { startStream } from "@/lib/stream"
 import { applyTheme } from "@/lib/theme"
 import { getRouter } from "@/router"
 
-/** Devices once had a page for Clash and one for Pi-hole. Whoever kept the address still gets there. */
-const [old, by, ip] =
-  /^\/(clash|pihole)\/devices\/?([^/]*)/.exec(location.pathname) ?? []
-if (old)
-  history.replaceState(
-    null,
-    "",
-    ip
-      ? `/common/devices/${ip}?view=${by === "clash" ? "internet" : "dns"}`
-      : "/common/devices"
-  )
-
 applyTheme()
 startStream(client)
 
@@ -37,11 +25,7 @@ const prepare = async () => {
 
 // Text would change width if the font arrived after the first paint.
 await Promise.race([
-  Promise.all([
-    document.fonts.load("1em 'Geist Variable'"),
-    document.fonts.load("1em 'Urbanist Variable'"),
-    prepare(),
-  ]),
+  Promise.all([document.fonts.load("1em 'Geist Variable'"), prepare()]),
   new Promise((done) => setTimeout(done, 2000)),
 ])
 

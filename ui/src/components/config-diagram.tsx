@@ -6,12 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
-import {
-  ArrowUpRightIcon,
-  ExpandIcon,
-  LockIcon,
-  ShieldIcon,
-} from "@/components/icons"
+import { ExpandIcon, LockIcon } from "@/components/icons"
 import { Dot } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import {
@@ -26,8 +21,8 @@ import { mbps, recent, targetName } from "@/lib/format"
 import { GROUP_KINDS, ruleName } from "@/lib/rules"
 import { cn } from "@/lib/utils"
 
-const WIDTH = 184
-const GAP = 44
+const WIDTH = 196
+const GAP = 36
 const SPACE = 14
 const HEAD = 36
 const BOX = 52
@@ -52,9 +47,29 @@ const OWN: Record<string, string[]> = {
   pihole: ["Block list updates"],
   clash: ["DNS lookups", "Rule set updates", "VPN checks"],
 }
+/** A free lane through a column, for the lines that skip it. */
+const VIA = "via:"
+const LANE = 8
 const ownHeight = (id: string) => BOX + OWN[id].length * LINE + 10
 
 const lineId = (name: string) => `line:${name}`
+
+/** The same config as it runs with the kill switch on: nothing you chose goes around the VPN. */
+function tight(config: Config): Config {
+  const closed = <T extends { target: string }>(item: T): T =>
+    item.target === "DIRECT" ? { ...item, target: "VPN" } : item
+  return {
+    ...config,
+    rules: config.rules.map(closed),
+    devices: config.devices.map(closed),
+    default: config.default === "DIRECT" ? "VPN" : config.default,
+    groups: config.groups.map((g) => {
+      if (g.kind === "chain") return g
+      const members = g.members.filter((m) => m !== "DIRECT")
+      return { ...g, members: members.length ? members : ["REJECT"] }
+    }),
+  }
+}
 
 /** The rules in the order Clash reads them, joined where they lead to the same place. */
 function sourcesOf(config: Config, system: System) {
@@ -99,21 +114,28 @@ function sourcesOf(config: Config, system: System) {
   return list
 }
 
-/** The same config as it runs with the kill switch on: nothing you chose goes around the VPN. */
-function tight(config: Config): Config {
-  const closed = <T extends { target: string }>(item: T): T =>
-    item.target === "DIRECT" ? { ...item, target: "VPN" } : item
-  return {
-    ...config,
-    rules: config.rules.map(closed),
-    devices: config.devices.map(closed),
-    default: config.default === "DIRECT" ? "VPN" : config.default,
-    groups: config.groups.map((g) => {
-      if (g.kind === "chain") return g
-      const members = g.members.filter((m) => m !== "DIRECT")
-      return { ...g, members: members.length ? members : ["REJECT"] }
-    }),
+/** Lines that skip columns go through a lane in each one, so none runs behind a box. */
+function addLanes(boxes: Box[], edges: Edge[]) {
+  const columnOf = new Map(boxes.map((b) => [b.id, b.column]))
+  const lanes = new Map<string, Box>()
+  const out = new Map<string, Edge>()
+  const add = (from: string, to: string, live: boolean) => {
+    const id = `${from}>${to}`
+    out.set(id, { from, to, live: live || !!out.get(id)?.live })
   }
+  for (const e of edges) {
+    let from = e.from
+    const [start, end] = [columnOf.get(e.from), columnOf.get(e.to)]
+    if (start !== undefined && end !== undefined)
+      for (let column = start + 1; column < end; column++) {
+        const id = `${VIA}${column}:${e.to}`
+        lanes.set(id, { id, column, height: LANE, x: 0, y: 0 })
+        add(from, id, e.live)
+        from = id
+      }
+    add(from, e.to, e.live)
+  }
+  return { boxes: [...boxes, ...lanes.values()], edges: [...out.values()] }
 }
 
 function layout(
@@ -126,7 +148,7 @@ function layout(
   const groups = new Map(config.groups.map((g) => [g.name, g]))
   const sources = sourcesOf(config, system)
   const columns = new Map<string, number>()
-  const edges: Edge[] = []
+  const wanted: Edge[] = []
   const visit = (name: string, column: number) => {
     const seen = columns.get(name)
     if (seen !== undefined && seen >= column) return
@@ -134,7 +156,7 @@ function layout(
     const group = groups.get(name)
     group?.members.forEach((m) => {
       if (seen === undefined)
-        edges.push({
+        wanted.push({
           from: name,
           to: m,
           live: ALL_USED.includes(group.kind) || proxies[name]?.now === m,
@@ -152,7 +174,7 @@ function layout(
   const internet = nodes + 1
 
   const left = remote ? AROUND : PAD
-  const boxes: Box[] = [
+  const real: Box[] = [
     { id: "devices", column: 0, height: BOX, x: 0, y: 0 },
     { id: "pihole", column: 0, height: ownHeight("pihole"), x: 0, y: 0 },
     ...(remote ? [{ id: "remote", column: 0, height: BOX, x: 0, y: 0 }] : []),
@@ -180,13 +202,13 @@ function layout(
       y: 0,
     })),
   ]
-  if (remote) edges.push({ from: "remote", to: "pihole", live: true })
-  edges.push(
+  if (remote) wanted.push({ from: "remote", to: "pihole", live: true })
+  wanted.push(
     { from: "devices", to: "pihole", live: true },
     { from: "pihole", to: "clash", live: true }
   )
   sources.forEach((s) =>
-    edges.push(
+    wanted.push(
       { from: "devices", to: s.id, live: true },
       { from: s.id, to: s.target, live: true }
     )
@@ -194,7 +216,7 @@ function layout(
   columns.forEach((_, id) => {
     if (groups.has(id) || id === "REJECT") return
     lines.lines.forEach((l) =>
-      edges.push({
+      wanted.push({
         from: id,
         to: lineId(l.name),
         live:
@@ -203,6 +225,7 @@ function layout(
     )
   })
 
+  const { boxes, edges } = addLanes(real, wanted)
   const stacks = Array.from({ length: internet + 1 }, (_, c) =>
     boxes.filter((b) => b.column === c)
   )
@@ -267,7 +290,8 @@ function curve(from: Box, to: Box) {
     to.y + to.height / 2,
   ]
   const bend = Math.max(28, (x2 - x1) / 2)
-  return `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`
+  const through = to.id.startsWith(VIA) ? WIDTH : 0
+  return `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2} L${x2 + through},${y2}`
 }
 
 const wait = (ms: number) => ({ "--wait": `${ms}ms` }) as CSSProperties
@@ -351,7 +375,7 @@ export function ConfigDiagram({
       ...wait(b.column * STEP),
     }
     const box = cn(
-      "diagram-box absolute flex rounded-2xl border bg-background px-4 text-sm",
+      "diagram-box absolute flex rounded-xl border bg-background px-3.5 text-sm",
       className
     )
     return config.active ? (
@@ -411,7 +435,7 @@ export function ConfigDiagram({
 
   const draw = (b: Box) => {
     if (b.id === "devices")
-      return plain(b, "/common/devices", "Devices", system.subnet, {
+      return plain(b, "/clash/devices", "Devices", system.subnet, {
         locked: true,
       })
     if (b.id === "remote")
@@ -518,8 +542,8 @@ export function ConfigDiagram({
   return (
     <div className="diagram group/diagram relative bg-card">
       <Button
-        variant="secondary"
-        size="icon"
+        variant="outline"
+        size="icon-sm"
         className="absolute top-2 right-4 z-10 opacity-0 transition-opacity group-hover/diagram:opacity-100 focus-visible:opacity-100"
         aria-label="Full screen"
         title="Full screen"
@@ -532,20 +556,16 @@ export function ConfigDiagram({
         <ExpandIcon />
       </Button>
       {killed && (
-        <Link
-          to="/clash/protection"
-          className="group/tile mx-6 mt-2 mb-3 flex min-h-12 items-center gap-3 rounded-2xl bg-lime/12 py-2 pr-4 pl-4 text-sm outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ring)] sm:mr-16"
-        >
-          <ShieldIcon className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="font-medium">Kill switch is on.</span>{" "}
-            <span className="text-muted-foreground">
-              What you set to Direct uses the VPN, and is blocked while the VPN
-              is down.
-            </span>
-          </span>
-          <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-300 group-hover/tile:translate-x-0.5 group-hover/tile:-translate-y-0.5" />
-        </Link>
+        <p className="border-t px-6 py-3 text-[13px] text-muted-foreground">
+          <Link
+            to="/clash/protection"
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            Kill switch is on.
+          </Link>{" "}
+          What you set to Direct uses the VPN, and is blocked while the VPN is
+          down.
+        </p>
       )}
       <div ref={outer} className="mx-6 overflow-x-auto pt-2 pb-6">
         <div
@@ -567,7 +587,7 @@ export function ConfigDiagram({
             ))}
             <Link
               to="/clash/internal"
-              className="absolute flex items-end rounded-3xl border bg-foreground/[0.03] px-4 pb-2 text-xs text-muted-foreground outline-none hover:border-ring hover:text-foreground focus-visible:border-ring"
+              className="absolute flex items-end rounded-2xl border bg-muted/40 px-3.5 pb-2 text-xs text-muted-foreground outline-none hover:border-ring hover:text-foreground focus-visible:border-ring"
               style={{
                 left: 0,
                 top: first.y - PAD,
@@ -613,12 +633,12 @@ export function ConfigDiagram({
                     d={flow}
                     fill="none"
                     strokeWidth={1.5}
-                    className="flow stroke-chart-1"
+                    className="flow stroke-foreground/80"
                   />
                 </g>
               )}
             </svg>
-            {boxes.map((b) => (b.column <= internet ? draw(b) : null))}
+            {boxes.map((b) => (b.id.startsWith(VIA) ? null : draw(b)))}
           </div>
         </div>
       </div>

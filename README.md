@@ -70,10 +70,10 @@ Pi-hole's own website is off, and Clash's control port answers only the dashboar
 
 | Tab | What it has |
 | --- | --- |
-| Overview | What is slowing the internet down, traffic, devices, nodes, containers, events, the address websites see and where it is |
-| Network | All devices (route, pause or block the internet, their own blocked and allowed websites, what they look up), home network and DHCP, schedules, site lookup, system config |
-| Clash | Traffic by node, line, device and site, with the day as a replay, protection, connections, internal network (what Clash, Pi-hole and the tunnel do themselves), logs, internet lines, and configs, each with its own diagram, nodes, groups, rules, DNS, services and rule sets |
-| Pi-hole | Activity, query log, lists, domains, clients and groups, local records, DHCP leases, internal network, logs, tools, settings |
+| Overview | What is slowing the internet down, the internet lines with their share of the traffic, the address websites see and where it is, traffic, devices, sites, containers, events |
+| Common | All devices, home network and DHCP, schedules, site lookup, system config |
+| Clash | Traffic by node, line, device and site, devices (route, pause or block the internet, their own blocked and allowed websites), protection, connections, internal network (what Clash, Pi-hole and the tunnel do themselves), logs, internet lines, and configs, each with its own diagram, nodes, groups, rules, DNS, services and rule sets |
+| Pi-hole | Activity, devices (filter, pause DNS, sites, groups with their rules), query log, internal network, logs, lists, domains, clients, local records, DHCP leases |
 | Settings | Passwords, two-step sign-in and signed-in browsers, the dashboard's address, remote access, containers, updates, backups, restart and shut down |
 
 A change that leaves no working VPN node is undone. The dashboard's settings are saved before every change and Pi-hole's once a day. Both are under Settings, Backups.
@@ -82,13 +82,13 @@ What connects Pi-hole and Clash is applied on top of every config and can't be c
 
 DNS lookups go through the VPN unless you pick another way under Clash, DNS. With Direct, sites that don't use the VPN keep opening while it is down, but your internet provider can see which DNS servers you use. The kill switch sends DNS through the VPN again.
 
-The addresses of Clash and Pi-hole can be changed later under Network, Home network, and the dashboard's under Settings, Addresses.
+The addresses of Clash and Pi-hole can be changed later under Common, Home network, and the dashboard's under Settings, Addresses.
 
 ## Internet on one card, devices on another
 
 With two network cards the computer sits between your router and your devices. The router is on one card, and a switch or a Wi-Fi access point with your devices is on the other, with an address range of its own. Nothing on the router's side can reach your devices, and no device can go around the gateway.
 
-Pick the card of your devices during the setup, or later under Network, Home network. When the range changes, names, rules, schedules, filters and reserved addresses move along. An old router works as the access point if its own DHCP server is off and the cable is in one of its LAN ports.
+Pick the card of your devices during the setup, or later under Common, Home network. When the range changes, names, rules, schedules, filters and reserved addresses move along. An old router works as the access point if its own DHCP server is off and the cable is in one of its LAN ports.
 
 ## Protection
 
@@ -160,5 +160,3 @@ This needs Docker. It builds the dashboard and writes `gateway-install.sh`. With
 cd server && cargo fmt --check && cargo clippy --all-targets && cargo test
 cd ui && npm ci && npm run lint && npm run build
 ```
-
-Some of the moving parts are adapted from [Skiper UI](https://gxuri.me) by @gurvinder-singh02.

@@ -2,13 +2,11 @@ import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
 import { useState } from "react"
 import { OptionSelect, targetOptions } from "@/components/option-select"
-import { Blank, Load, Page, Panel } from "@/components/panel"
-import { Badge } from "@/components/ui/badge"
+import { Blank, Load, Panel } from "@/components/panel"
 import { Input } from "@/components/ui/input"
 import { queries, useAction, type Routing } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
-import { cn } from "@/lib/utils"
 
 /** Names on the left, their GeoSite category on the right. */
 const SERVICES: Record<string, [name: string, category: string][]> = {
@@ -101,68 +99,52 @@ function Table({ routing, search }: { routing: Routing; search: string }) {
     )
     .filter(([, list]) => list.length)
   if (!shown.length) return <Blank>No matches</Blank>
-  return (
-    <div className="columns-1 gap-5 md:columns-2 xl:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">
-      {shown.map(([group, list]) => {
-        const own = list.filter(([, category]) => rule(category)).length
-        return (
-          <Panel
-            key={group}
-            title={group}
-            actions={own > 0 && <Badge>{own} changed</Badge>}
-            flush
+  return shown.map(([group, list]) => (
+    <section key={group} className="border-b last:border-b-0">
+      <h3 className="px-6 pt-4 pb-1 text-[13px] text-muted-foreground">
+        {group}
+      </h3>
+      <ul className="grid gap-x-8 px-6 pb-3 lg:grid-cols-2">
+        {list.map(([name, category]) => (
+          <li
+            key={category}
+            className="flex h-12 items-center justify-between gap-4 text-sm"
           >
-            <ul className="grid gap-1 px-6 pb-5">
-              {list.map(([name, category]) => (
-                <li
-                  key={category}
-                  className="flex h-13 items-center gap-3 text-sm"
-                >
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {name}
-                  </span>
-                  <OptionSelect
-                    label={`Route for ${name}`}
-                    className={cn(
-                      "w-36",
-                      rule(category)
-                        ? "border-transparent bg-lime-soft text-lime-text"
-                        : "text-muted-foreground"
-                    )}
-                    disabled={isPending}
-                    value={rule(category)?.target ?? NONE}
-                    options={targetOptions([NONE, ...routing.targets])}
-                    onChange={(target) => set(name, category, target)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        )
-      })}
-    </div>
-  )
+            {name}
+            <OptionSelect
+              label={`Route for ${name}`}
+              className="w-40"
+              disabled={isPending}
+              value={rule(category)?.target ?? NONE}
+              options={targetOptions([NONE, ...routing.targets])}
+              onChange={(target) => set(name, category, target)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))
 }
 
 function Services() {
   const query = useQuery(queries.routing)
   const [search, setSearch] = useState("")
   return (
-    <Page
+    <Panel
       title="Services"
+      flush
       actions={
         <Input
-          type="search"
-          className="w-56"
-          placeholder="YouTube"
-          aria-label="Find a service"
+          className="w-48"
+          placeholder="Filter"
+          aria-label="Filter services"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       }
     >
       <Load query={query}>{(r) => <Table routing={r} search={search} />}</Load>
-    </Page>
+    </Panel>
   )
 }
 

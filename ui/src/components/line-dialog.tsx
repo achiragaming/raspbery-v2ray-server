@@ -82,7 +82,7 @@ export function LineDialog({
     >
       <Labelled label="Network card">
         {cards.isPending ? (
-          <div className="h-10 w-full animate-pulse rounded-full bg-muted" />
+          <div className="h-8 w-full animate-pulse rounded-full bg-muted" />
         ) : free.length || line ? (
           <OptionSelect
             label="Network card"
@@ -96,7 +96,7 @@ export function LineDialog({
             }
           />
         ) : (
-          <p className="flex h-10 items-center text-sm text-muted-foreground">
+          <p className="flex h-9 items-center text-sm text-muted-foreground">
             {cards.error?.message ?? "No free network card in this machine"}
           </p>
         )}
@@ -128,7 +128,7 @@ export function LineDialog({
       </div>
       <Button
         type="button"
-        variant="secondary"
+        variant="outline"
         disabled={!card || detect.isPending}
         onClick={() => detect.mutate()}
       >

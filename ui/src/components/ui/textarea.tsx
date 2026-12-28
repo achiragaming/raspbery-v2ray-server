@@ -1,29 +1,17 @@
-import { useRef, type ComponentPropsWithoutRef } from "react"
-import { Caret } from "@/components/ui/caret"
-import { fieldBox } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
+import * as React from "react"
+import { cn } from "cn"
 
-/** Several lines, which grow with the text. `className` is for the box around them. */
-export function Textarea({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<"textarea">) {
-  const field = useRef<HTMLTextAreaElement>(null)
+function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
-    <span
+    <textarea
       data-slot="textarea"
       className={cn(
-        fieldBox,
-        "w-full overflow-hidden rounded-[1.25rem]",
+        "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
         className
       )}
-    >
-      <textarea
-        ref={field}
-        {...props}
-        className="field-sizing-content max-h-72 min-h-16 w-full resize-none bg-transparent px-4 py-3 [font-family:inherit] text-base leading-6 outline-none placeholder:text-muted-foreground placeholder:transition-opacity placeholder:duration-300 focus:placeholder:opacity-50 md:text-[13px]"
-      />
-      <Caret field={field} />
-    </span>
+      {...props}
+    />
   )
 }
+
+export { Textarea }

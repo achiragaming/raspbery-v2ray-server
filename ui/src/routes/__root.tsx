@@ -70,7 +70,7 @@ function Gate() {
   return (
     <div className="grid min-h-dvh place-content-center justify-items-center gap-4 text-sm">
       {me.error.message}
-      <Button variant="secondary" onClick={() => me.refetch()}>
+      <Button variant="outline" onClick={() => me.refetch()}>
         Try again
       </Button>
     </div>
@@ -124,5 +124,5 @@ export const Route = createRootRoute({
   }),
   shellComponent: Document,
   component: Root,
-  notFoundComponent: () => <Navigate to="/" replace />,
+  notFoundComponent: () => <Navigate to="/" />,
 })

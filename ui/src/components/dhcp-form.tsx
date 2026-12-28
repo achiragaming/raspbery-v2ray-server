@@ -45,8 +45,8 @@ export function DhcpForm({ settings }: { settings: Settings }) {
           </Button>
         }
       >
-        <div className="grid gap-5">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid max-w-md gap-5">
+          <div className="grid grid-cols-2 gap-4">
             <TextField
               label="Range start"
               name="start"

@@ -10,9 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClashRouteRouteImport } from './routes/clash/route'
+import { Route as CommonRouteRouteImport } from './routes/common/route'
+import { Route as PiholeRouteRouteImport } from './routes/pihole/route'
+import { Route as SettingsRouteRouteImport } from './routes/settings/route'
 import { Route as ClashIndexRouteImport } from './routes/clash/index'
 import { Route as ClashConfigsRouteImport } from './routes/clash/configs'
 import { Route as ClashConnectionsRouteImport } from './routes/clash/connections'
+import { Route as ClashDevicesRouteImport } from './routes/clash/devices'
 import { Route as ClashDiagramRouteImport } from './routes/clash/diagram'
 import { Route as ClashDnsRouteImport } from './routes/clash/dns'
 import { Route as ClashGroupsRouteImport } from './routes/clash/groups'
@@ -25,16 +30,14 @@ import { Route as ClashRuleSetsRouteImport } from './routes/clash/rule-sets'
 import { Route as ClashRulesRouteImport } from './routes/clash/rules'
 import { Route as ClashServicesRouteImport } from './routes/clash/services'
 import { Route as ClashSettingsRouteImport } from './routes/clash/settings'
-import { Route as ClashTrafficRouteImport } from './routes/clash/traffic'
 import { Route as CommonIndexRouteImport } from './routes/common/index'
-import { Route as CommonDevicesRouteImport } from './routes/common/devices'
 import { Route as CommonHomeRouteImport } from './routes/common/home'
 import { Route as CommonLookupRouteImport } from './routes/common/lookup'
 import { Route as CommonSchedulesRouteImport } from './routes/common/schedules'
 import { Route as CommonSystemRouteImport } from './routes/common/system'
 import { Route as PiholeIndexRouteImport } from './routes/pihole/index'
-import { Route as PiholeActivityRouteImport } from './routes/pihole/activity'
 import { Route as PiholeClientsRouteImport } from './routes/pihole/clients'
+import { Route as PiholeDevicesRouteImport } from './routes/pihole/devices'
 import { Route as PiholeDhcpRouteImport } from './routes/pihole/dhcp'
 import { Route as PiholeDomainsRouteImport } from './routes/pihole/domains'
 import { Route as PiholeInternalRouteImport } from './routes/pihole/internal'
@@ -48,237 +51,257 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAddressesRouteImport } from './routes/settings/addresses'
 import { Route as SettingsBackupsRouteImport } from './routes/settings/backups'
 import { Route as SettingsContainersRouteImport } from './routes/settings/containers'
-import { Route as SettingsPasswordsRouteImport } from './routes/settings/passwords'
 import { Route as SettingsRemoteRouteImport } from './routes/settings/remote'
 import { Route as SettingsSignInRouteImport } from './routes/settings/sign-in'
 import { Route as SettingsUpdatesRouteImport } from './routes/settings/updates'
-import { Route as CommonDevicesIpRouteImport } from './routes/common/devices_.$ip'
+import { Route as ClashDevicesIpRouteImport } from './routes/clash/devices_.$ip'
+import { Route as PiholeDevicesIpRouteImport } from './routes/pihole/devices_.$ip'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ClashIndexRoute = ClashIndexRouteImport.update({
-  id: '/clash/',
-  path: '/clash/',
+const ClashRouteRoute = ClashRouteRouteImport.update({
+  id: '/clash',
+  path: '/clash',
   getParentRoute: () => rootRouteImport,
+} as any)
+const CommonRouteRoute = CommonRouteRouteImport.update({
+  id: '/common',
+  path: '/common',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PiholeRouteRoute = PiholeRouteRouteImport.update({
+  id: '/pihole',
+  path: '/pihole',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRouteRoute = SettingsRouteRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClashIndexRoute = ClashIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashConfigsRoute = ClashConfigsRouteImport.update({
-  id: '/clash/configs',
-  path: '/clash/configs',
-  getParentRoute: () => rootRouteImport,
+  id: '/configs',
+  path: '/configs',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashConnectionsRoute = ClashConnectionsRouteImport.update({
-  id: '/clash/connections',
-  path: '/clash/connections',
-  getParentRoute: () => rootRouteImport,
+  id: '/connections',
+  path: '/connections',
+  getParentRoute: () => ClashRouteRoute,
+} as any)
+const ClashDevicesRoute = ClashDevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashDiagramRoute = ClashDiagramRouteImport.update({
-  id: '/clash/diagram',
-  path: '/clash/diagram',
-  getParentRoute: () => rootRouteImport,
+  id: '/diagram',
+  path: '/diagram',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashDnsRoute = ClashDnsRouteImport.update({
-  id: '/clash/dns',
-  path: '/clash/dns',
-  getParentRoute: () => rootRouteImport,
+  id: '/dns',
+  path: '/dns',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashGroupsRoute = ClashGroupsRouteImport.update({
-  id: '/clash/groups',
-  path: '/clash/groups',
-  getParentRoute: () => rootRouteImport,
+  id: '/groups',
+  path: '/groups',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashInternalRoute = ClashInternalRouteImport.update({
-  id: '/clash/internal',
-  path: '/clash/internal',
-  getParentRoute: () => rootRouteImport,
+  id: '/internal',
+  path: '/internal',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashLinesRoute = ClashLinesRouteImport.update({
-  id: '/clash/lines',
-  path: '/clash/lines',
-  getParentRoute: () => rootRouteImport,
+  id: '/lines',
+  path: '/lines',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashLogsRoute = ClashLogsRouteImport.update({
-  id: '/clash/logs',
-  path: '/clash/logs',
-  getParentRoute: () => rootRouteImport,
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashNodesRoute = ClashNodesRouteImport.update({
-  id: '/clash/nodes',
-  path: '/clash/nodes',
-  getParentRoute: () => rootRouteImport,
+  id: '/nodes',
+  path: '/nodes',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashProtectionRoute = ClashProtectionRouteImport.update({
-  id: '/clash/protection',
-  path: '/clash/protection',
-  getParentRoute: () => rootRouteImport,
+  id: '/protection',
+  path: '/protection',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashRuleSetsRoute = ClashRuleSetsRouteImport.update({
-  id: '/clash/rule-sets',
-  path: '/clash/rule-sets',
-  getParentRoute: () => rootRouteImport,
+  id: '/rule-sets',
+  path: '/rule-sets',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashRulesRoute = ClashRulesRouteImport.update({
-  id: '/clash/rules',
-  path: '/clash/rules',
-  getParentRoute: () => rootRouteImport,
+  id: '/rules',
+  path: '/rules',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashServicesRoute = ClashServicesRouteImport.update({
-  id: '/clash/services',
-  path: '/clash/services',
-  getParentRoute: () => rootRouteImport,
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashSettingsRoute = ClashSettingsRouteImport.update({
-  id: '/clash/settings',
-  path: '/clash/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClashTrafficRoute = ClashTrafficRouteImport.update({
-  id: '/clash/traffic',
-  path: '/clash/traffic',
-  getParentRoute: () => rootRouteImport,
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => ClashRouteRoute,
 } as any)
 const CommonIndexRoute = CommonIndexRouteImport.update({
-  id: '/common/',
-  path: '/common/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CommonDevicesRoute = CommonDevicesRouteImport.update({
-  id: '/common/devices',
-  path: '/common/devices',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => CommonRouteRoute,
 } as any)
 const CommonHomeRoute = CommonHomeRouteImport.update({
-  id: '/common/home',
-  path: '/common/home',
-  getParentRoute: () => rootRouteImport,
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => CommonRouteRoute,
 } as any)
 const CommonLookupRoute = CommonLookupRouteImport.update({
-  id: '/common/lookup',
-  path: '/common/lookup',
-  getParentRoute: () => rootRouteImport,
+  id: '/lookup',
+  path: '/lookup',
+  getParentRoute: () => CommonRouteRoute,
 } as any)
 const CommonSchedulesRoute = CommonSchedulesRouteImport.update({
-  id: '/common/schedules',
-  path: '/common/schedules',
-  getParentRoute: () => rootRouteImport,
+  id: '/schedules',
+  path: '/schedules',
+  getParentRoute: () => CommonRouteRoute,
 } as any)
 const CommonSystemRoute = CommonSystemRouteImport.update({
-  id: '/common/system',
-  path: '/common/system',
-  getParentRoute: () => rootRouteImport,
+  id: '/system',
+  path: '/system',
+  getParentRoute: () => CommonRouteRoute,
 } as any)
 const PiholeIndexRoute = PiholeIndexRouteImport.update({
-  id: '/pihole/',
-  path: '/pihole/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PiholeActivityRoute = PiholeActivityRouteImport.update({
-  id: '/pihole/activity',
-  path: '/pihole/activity',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeClientsRoute = PiholeClientsRouteImport.update({
-  id: '/pihole/clients',
-  path: '/pihole/clients',
-  getParentRoute: () => rootRouteImport,
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => PiholeRouteRoute,
+} as any)
+const PiholeDevicesRoute = PiholeDevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeDhcpRoute = PiholeDhcpRouteImport.update({
-  id: '/pihole/dhcp',
-  path: '/pihole/dhcp',
-  getParentRoute: () => rootRouteImport,
+  id: '/dhcp',
+  path: '/dhcp',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeDomainsRoute = PiholeDomainsRouteImport.update({
-  id: '/pihole/domains',
-  path: '/pihole/domains',
-  getParentRoute: () => rootRouteImport,
+  id: '/domains',
+  path: '/domains',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeInternalRoute = PiholeInternalRouteImport.update({
-  id: '/pihole/internal',
-  path: '/pihole/internal',
-  getParentRoute: () => rootRouteImport,
+  id: '/internal',
+  path: '/internal',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeListsRoute = PiholeListsRouteImport.update({
-  id: '/pihole/lists',
-  path: '/pihole/lists',
-  getParentRoute: () => rootRouteImport,
+  id: '/lists',
+  path: '/lists',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeLogsRoute = PiholeLogsRouteImport.update({
-  id: '/pihole/logs',
-  path: '/pihole/logs',
-  getParentRoute: () => rootRouteImport,
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeQueriesRoute = PiholeQueriesRouteImport.update({
-  id: '/pihole/queries',
-  path: '/pihole/queries',
-  getParentRoute: () => rootRouteImport,
+  id: '/queries',
+  path: '/queries',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeRecordsRoute = PiholeRecordsRouteImport.update({
-  id: '/pihole/records',
-  path: '/pihole/records',
-  getParentRoute: () => rootRouteImport,
+  id: '/records',
+  path: '/records',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeSettingsRoute = PiholeSettingsRouteImport.update({
-  id: '/pihole/settings',
-  path: '/pihole/settings',
-  getParentRoute: () => rootRouteImport,
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeToolsRoute = PiholeToolsRouteImport.update({
-  id: '/pihole/tools',
-  path: '/pihole/tools',
-  getParentRoute: () => rootRouteImport,
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
-  id: '/settings/',
-  path: '/settings/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
 const SettingsAddressesRoute = SettingsAddressesRouteImport.update({
-  id: '/settings/addresses',
-  path: '/settings/addresses',
-  getParentRoute: () => rootRouteImport,
+  id: '/addresses',
+  path: '/addresses',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
 const SettingsBackupsRoute = SettingsBackupsRouteImport.update({
-  id: '/settings/backups',
-  path: '/settings/backups',
-  getParentRoute: () => rootRouteImport,
+  id: '/backups',
+  path: '/backups',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
 const SettingsContainersRoute = SettingsContainersRouteImport.update({
-  id: '/settings/containers',
-  path: '/settings/containers',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsPasswordsRoute = SettingsPasswordsRouteImport.update({
-  id: '/settings/passwords',
-  path: '/settings/passwords',
-  getParentRoute: () => rootRouteImport,
+  id: '/containers',
+  path: '/containers',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
 const SettingsRemoteRoute = SettingsRemoteRouteImport.update({
-  id: '/settings/remote',
-  path: '/settings/remote',
-  getParentRoute: () => rootRouteImport,
+  id: '/remote',
+  path: '/remote',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
 const SettingsSignInRoute = SettingsSignInRouteImport.update({
-  id: '/settings/sign-in',
-  path: '/settings/sign-in',
-  getParentRoute: () => rootRouteImport,
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
 const SettingsUpdatesRoute = SettingsUpdatesRouteImport.update({
-  id: '/settings/updates',
-  path: '/settings/updates',
-  getParentRoute: () => rootRouteImport,
+  id: '/updates',
+  path: '/updates',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
-const CommonDevicesIpRoute = CommonDevicesIpRouteImport.update({
-  id: '/common/devices_/$ip',
-  path: '/common/devices/$ip',
-  getParentRoute: () => rootRouteImport,
+const ClashDevicesIpRoute = ClashDevicesIpRouteImport.update({
+  id: '/devices_/$ip',
+  path: '/devices/$ip',
+  getParentRoute: () => ClashRouteRoute,
+} as any)
+const PiholeDevicesIpRoute = PiholeDevicesIpRouteImport.update({
+  id: '/devices_/$ip',
+  path: '/devices/$ip',
+  getParentRoute: () => PiholeRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/clash': typeof ClashRouteRouteWithChildren
+  '/common': typeof CommonRouteRouteWithChildren
+  '/pihole': typeof PiholeRouteRouteWithChildren
+  '/settings': typeof SettingsRouteRouteWithChildren
   '/clash/configs': typeof ClashConfigsRoute
   '/clash/connections': typeof ClashConnectionsRoute
+  '/clash/devices': typeof ClashDevicesRoute
   '/clash/diagram': typeof ClashDiagramRoute
   '/clash/dns': typeof ClashDnsRoute
   '/clash/groups': typeof ClashGroupsRoute
@@ -291,14 +314,12 @@ export interface FileRoutesByFullPath {
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
-  '/clash/traffic': typeof ClashTrafficRoute
-  '/common/devices': typeof CommonDevicesRoute
   '/common/home': typeof CommonHomeRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
-  '/pihole/activity': typeof PiholeActivityRoute
   '/pihole/clients': typeof PiholeClientsRoute
+  '/pihole/devices': typeof PiholeDevicesRoute
   '/pihole/dhcp': typeof PiholeDhcpRoute
   '/pihole/domains': typeof PiholeDomainsRoute
   '/pihole/internal': typeof PiholeInternalRoute
@@ -311,7 +332,6 @@ export interface FileRoutesByFullPath {
   '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
-  '/settings/passwords': typeof SettingsPasswordsRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/sign-in': typeof SettingsSignInRoute
   '/settings/updates': typeof SettingsUpdatesRoute
@@ -319,12 +339,14 @@ export interface FileRoutesByFullPath {
   '/common/': typeof CommonIndexRoute
   '/pihole/': typeof PiholeIndexRoute
   '/settings/': typeof SettingsIndexRoute
-  '/common/devices/$ip': typeof CommonDevicesIpRoute
+  '/clash/devices/$ip': typeof ClashDevicesIpRoute
+  '/pihole/devices/$ip': typeof PiholeDevicesIpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clash/configs': typeof ClashConfigsRoute
   '/clash/connections': typeof ClashConnectionsRoute
+  '/clash/devices': typeof ClashDevicesRoute
   '/clash/diagram': typeof ClashDiagramRoute
   '/clash/dns': typeof ClashDnsRoute
   '/clash/groups': typeof ClashGroupsRoute
@@ -337,14 +359,12 @@ export interface FileRoutesByTo {
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
-  '/clash/traffic': typeof ClashTrafficRoute
-  '/common/devices': typeof CommonDevicesRoute
   '/common/home': typeof CommonHomeRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
-  '/pihole/activity': typeof PiholeActivityRoute
   '/pihole/clients': typeof PiholeClientsRoute
+  '/pihole/devices': typeof PiholeDevicesRoute
   '/pihole/dhcp': typeof PiholeDhcpRoute
   '/pihole/domains': typeof PiholeDomainsRoute
   '/pihole/internal': typeof PiholeInternalRoute
@@ -357,7 +377,6 @@ export interface FileRoutesByTo {
   '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
-  '/settings/passwords': typeof SettingsPasswordsRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/sign-in': typeof SettingsSignInRoute
   '/settings/updates': typeof SettingsUpdatesRoute
@@ -365,13 +384,19 @@ export interface FileRoutesByTo {
   '/common': typeof CommonIndexRoute
   '/pihole': typeof PiholeIndexRoute
   '/settings': typeof SettingsIndexRoute
-  '/common/devices/$ip': typeof CommonDevicesIpRoute
+  '/clash/devices/$ip': typeof ClashDevicesIpRoute
+  '/pihole/devices/$ip': typeof PiholeDevicesIpRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/clash': typeof ClashRouteRouteWithChildren
+  '/common': typeof CommonRouteRouteWithChildren
+  '/pihole': typeof PiholeRouteRouteWithChildren
+  '/settings': typeof SettingsRouteRouteWithChildren
   '/clash/configs': typeof ClashConfigsRoute
   '/clash/connections': typeof ClashConnectionsRoute
+  '/clash/devices': typeof ClashDevicesRoute
   '/clash/diagram': typeof ClashDiagramRoute
   '/clash/dns': typeof ClashDnsRoute
   '/clash/groups': typeof ClashGroupsRoute
@@ -384,14 +409,12 @@ export interface FileRoutesById {
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
-  '/clash/traffic': typeof ClashTrafficRoute
-  '/common/devices': typeof CommonDevicesRoute
   '/common/home': typeof CommonHomeRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
-  '/pihole/activity': typeof PiholeActivityRoute
   '/pihole/clients': typeof PiholeClientsRoute
+  '/pihole/devices': typeof PiholeDevicesRoute
   '/pihole/dhcp': typeof PiholeDhcpRoute
   '/pihole/domains': typeof PiholeDomainsRoute
   '/pihole/internal': typeof PiholeInternalRoute
@@ -404,7 +427,6 @@ export interface FileRoutesById {
   '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
-  '/settings/passwords': typeof SettingsPasswordsRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/sign-in': typeof SettingsSignInRoute
   '/settings/updates': typeof SettingsUpdatesRoute
@@ -412,14 +434,20 @@ export interface FileRoutesById {
   '/common/': typeof CommonIndexRoute
   '/pihole/': typeof PiholeIndexRoute
   '/settings/': typeof SettingsIndexRoute
-  '/common/devices_/$ip': typeof CommonDevicesIpRoute
+  '/clash/devices_/$ip': typeof ClashDevicesIpRoute
+  '/pihole/devices_/$ip': typeof PiholeDevicesIpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/clash'
+    | '/common'
+    | '/pihole'
+    | '/settings'
     | '/clash/configs'
     | '/clash/connections'
+    | '/clash/devices'
     | '/clash/diagram'
     | '/clash/dns'
     | '/clash/groups'
@@ -432,14 +460,12 @@ export interface FileRouteTypes {
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
-    | '/clash/traffic'
-    | '/common/devices'
     | '/common/home'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
-    | '/pihole/activity'
     | '/pihole/clients'
+    | '/pihole/devices'
     | '/pihole/dhcp'
     | '/pihole/domains'
     | '/pihole/internal'
@@ -452,7 +478,6 @@ export interface FileRouteTypes {
     | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
-    | '/settings/passwords'
     | '/settings/remote'
     | '/settings/sign-in'
     | '/settings/updates'
@@ -460,12 +485,14 @@ export interface FileRouteTypes {
     | '/common/'
     | '/pihole/'
     | '/settings/'
-    | '/common/devices/$ip'
+    | '/clash/devices/$ip'
+    | '/pihole/devices/$ip'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/clash/configs'
     | '/clash/connections'
+    | '/clash/devices'
     | '/clash/diagram'
     | '/clash/dns'
     | '/clash/groups'
@@ -478,14 +505,12 @@ export interface FileRouteTypes {
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
-    | '/clash/traffic'
-    | '/common/devices'
     | '/common/home'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
-    | '/pihole/activity'
     | '/pihole/clients'
+    | '/pihole/devices'
     | '/pihole/dhcp'
     | '/pihole/domains'
     | '/pihole/internal'
@@ -498,7 +523,6 @@ export interface FileRouteTypes {
     | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
-    | '/settings/passwords'
     | '/settings/remote'
     | '/settings/sign-in'
     | '/settings/updates'
@@ -506,12 +530,18 @@ export interface FileRouteTypes {
     | '/common'
     | '/pihole'
     | '/settings'
-    | '/common/devices/$ip'
+    | '/clash/devices/$ip'
+    | '/pihole/devices/$ip'
   id:
     | '__root__'
     | '/'
+    | '/clash'
+    | '/common'
+    | '/pihole'
+    | '/settings'
     | '/clash/configs'
     | '/clash/connections'
+    | '/clash/devices'
     | '/clash/diagram'
     | '/clash/dns'
     | '/clash/groups'
@@ -524,14 +554,12 @@ export interface FileRouteTypes {
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
-    | '/clash/traffic'
-    | '/common/devices'
     | '/common/home'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
-    | '/pihole/activity'
     | '/pihole/clients'
+    | '/pihole/devices'
     | '/pihole/dhcp'
     | '/pihole/domains'
     | '/pihole/internal'
@@ -544,7 +572,6 @@ export interface FileRouteTypes {
     | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
-    | '/settings/passwords'
     | '/settings/remote'
     | '/settings/sign-in'
     | '/settings/updates'
@@ -552,13 +579,356 @@ export interface FileRouteTypes {
     | '/common/'
     | '/pihole/'
     | '/settings/'
-    | '/common/devices_/$ip'
+    | '/clash/devices_/$ip'
+    | '/pihole/devices_/$ip'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClashRouteRoute: typeof ClashRouteRouteWithChildren
+  CommonRouteRoute: typeof CommonRouteRouteWithChildren
+  PiholeRouteRoute: typeof PiholeRouteRouteWithChildren
+  SettingsRouteRoute: typeof SettingsRouteRouteWithChildren
+}
+
+declare module '@tanstack/react-router' {
+  interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clash': {
+      id: '/clash'
+      path: '/clash'
+      fullPath: '/clash'
+      preLoaderRoute: typeof ClashRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/common': {
+      id: '/common'
+      path: '/common'
+      fullPath: '/common'
+      preLoaderRoute: typeof CommonRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pihole': {
+      id: '/pihole'
+      path: '/pihole'
+      fullPath: '/pihole'
+      preLoaderRoute: typeof PiholeRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clash/': {
+      id: '/clash/'
+      path: '/'
+      fullPath: '/clash/'
+      preLoaderRoute: typeof ClashIndexRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/configs': {
+      id: '/clash/configs'
+      path: '/configs'
+      fullPath: '/clash/configs'
+      preLoaderRoute: typeof ClashConfigsRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/connections': {
+      id: '/clash/connections'
+      path: '/connections'
+      fullPath: '/clash/connections'
+      preLoaderRoute: typeof ClashConnectionsRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/devices': {
+      id: '/clash/devices'
+      path: '/devices'
+      fullPath: '/clash/devices'
+      preLoaderRoute: typeof ClashDevicesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/diagram': {
+      id: '/clash/diagram'
+      path: '/diagram'
+      fullPath: '/clash/diagram'
+      preLoaderRoute: typeof ClashDiagramRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/dns': {
+      id: '/clash/dns'
+      path: '/dns'
+      fullPath: '/clash/dns'
+      preLoaderRoute: typeof ClashDnsRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/groups': {
+      id: '/clash/groups'
+      path: '/groups'
+      fullPath: '/clash/groups'
+      preLoaderRoute: typeof ClashGroupsRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/internal': {
+      id: '/clash/internal'
+      path: '/internal'
+      fullPath: '/clash/internal'
+      preLoaderRoute: typeof ClashInternalRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/lines': {
+      id: '/clash/lines'
+      path: '/lines'
+      fullPath: '/clash/lines'
+      preLoaderRoute: typeof ClashLinesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/logs': {
+      id: '/clash/logs'
+      path: '/logs'
+      fullPath: '/clash/logs'
+      preLoaderRoute: typeof ClashLogsRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/nodes': {
+      id: '/clash/nodes'
+      path: '/nodes'
+      fullPath: '/clash/nodes'
+      preLoaderRoute: typeof ClashNodesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/protection': {
+      id: '/clash/protection'
+      path: '/protection'
+      fullPath: '/clash/protection'
+      preLoaderRoute: typeof ClashProtectionRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/rule-sets': {
+      id: '/clash/rule-sets'
+      path: '/rule-sets'
+      fullPath: '/clash/rule-sets'
+      preLoaderRoute: typeof ClashRuleSetsRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/rules': {
+      id: '/clash/rules'
+      path: '/rules'
+      fullPath: '/clash/rules'
+      preLoaderRoute: typeof ClashRulesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/services': {
+      id: '/clash/services'
+      path: '/services'
+      fullPath: '/clash/services'
+      preLoaderRoute: typeof ClashServicesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/settings': {
+      id: '/clash/settings'
+      path: '/settings'
+      fullPath: '/clash/settings'
+      preLoaderRoute: typeof ClashSettingsRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/common/': {
+      id: '/common/'
+      path: '/'
+      fullPath: '/common/'
+      preLoaderRoute: typeof CommonIndexRouteImport
+      parentRoute: typeof CommonRouteRoute
+    }
+    '/common/home': {
+      id: '/common/home'
+      path: '/home'
+      fullPath: '/common/home'
+      preLoaderRoute: typeof CommonHomeRouteImport
+      parentRoute: typeof CommonRouteRoute
+    }
+    '/common/lookup': {
+      id: '/common/lookup'
+      path: '/lookup'
+      fullPath: '/common/lookup'
+      preLoaderRoute: typeof CommonLookupRouteImport
+      parentRoute: typeof CommonRouteRoute
+    }
+    '/common/schedules': {
+      id: '/common/schedules'
+      path: '/schedules'
+      fullPath: '/common/schedules'
+      preLoaderRoute: typeof CommonSchedulesRouteImport
+      parentRoute: typeof CommonRouteRoute
+    }
+    '/common/system': {
+      id: '/common/system'
+      path: '/system'
+      fullPath: '/common/system'
+      preLoaderRoute: typeof CommonSystemRouteImport
+      parentRoute: typeof CommonRouteRoute
+    }
+    '/pihole/': {
+      id: '/pihole/'
+      path: '/'
+      fullPath: '/pihole/'
+      preLoaderRoute: typeof PiholeIndexRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/clients': {
+      id: '/pihole/clients'
+      path: '/clients'
+      fullPath: '/pihole/clients'
+      preLoaderRoute: typeof PiholeClientsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/devices': {
+      id: '/pihole/devices'
+      path: '/devices'
+      fullPath: '/pihole/devices'
+      preLoaderRoute: typeof PiholeDevicesRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/dhcp': {
+      id: '/pihole/dhcp'
+      path: '/dhcp'
+      fullPath: '/pihole/dhcp'
+      preLoaderRoute: typeof PiholeDhcpRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/domains': {
+      id: '/pihole/domains'
+      path: '/domains'
+      fullPath: '/pihole/domains'
+      preLoaderRoute: typeof PiholeDomainsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/internal': {
+      id: '/pihole/internal'
+      path: '/internal'
+      fullPath: '/pihole/internal'
+      preLoaderRoute: typeof PiholeInternalRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/lists': {
+      id: '/pihole/lists'
+      path: '/lists'
+      fullPath: '/pihole/lists'
+      preLoaderRoute: typeof PiholeListsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/logs': {
+      id: '/pihole/logs'
+      path: '/logs'
+      fullPath: '/pihole/logs'
+      preLoaderRoute: typeof PiholeLogsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/queries': {
+      id: '/pihole/queries'
+      path: '/queries'
+      fullPath: '/pihole/queries'
+      preLoaderRoute: typeof PiholeQueriesRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/records': {
+      id: '/pihole/records'
+      path: '/records'
+      fullPath: '/pihole/records'
+      preLoaderRoute: typeof PiholeRecordsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/settings': {
+      id: '/pihole/settings'
+      path: '/settings'
+      fullPath: '/pihole/settings'
+      preLoaderRoute: typeof PiholeSettingsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/tools': {
+      id: '/pihole/tools'
+      path: '/tools'
+      fullPath: '/pihole/tools'
+      preLoaderRoute: typeof PiholeToolsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/addresses': {
+      id: '/settings/addresses'
+      path: '/addresses'
+      fullPath: '/settings/addresses'
+      preLoaderRoute: typeof SettingsAddressesRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/backups': {
+      id: '/settings/backups'
+      path: '/backups'
+      fullPath: '/settings/backups'
+      preLoaderRoute: typeof SettingsBackupsRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/containers': {
+      id: '/settings/containers'
+      path: '/containers'
+      fullPath: '/settings/containers'
+      preLoaderRoute: typeof SettingsContainersRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/remote': {
+      id: '/settings/remote'
+      path: '/remote'
+      fullPath: '/settings/remote'
+      preLoaderRoute: typeof SettingsRemoteRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/sign-in': {
+      id: '/settings/sign-in'
+      path: '/sign-in'
+      fullPath: '/settings/sign-in'
+      preLoaderRoute: typeof SettingsSignInRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/updates': {
+      id: '/settings/updates'
+      path: '/updates'
+      fullPath: '/settings/updates'
+      preLoaderRoute: typeof SettingsUpdatesRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/clash/devices_/$ip': {
+      id: '/clash/devices_/$ip'
+      path: '/devices/$ip'
+      fullPath: '/clash/devices/$ip'
+      preLoaderRoute: typeof ClashDevicesIpRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/pihole/devices_/$ip': {
+      id: '/pihole/devices_/$ip'
+      path: '/devices/$ip'
+      fullPath: '/pihole/devices/$ip'
+      preLoaderRoute: typeof PiholeDevicesIpRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+  }
+}
+
+interface ClashRouteRouteChildren {
   ClashConfigsRoute: typeof ClashConfigsRoute
   ClashConnectionsRoute: typeof ClashConnectionsRoute
+  ClashDevicesRoute: typeof ClashDevicesRoute
   ClashDiagramRoute: typeof ClashDiagramRoute
   ClashDnsRoute: typeof ClashDnsRoute
   ClashGroupsRoute: typeof ClashGroupsRoute
@@ -571,354 +941,14 @@ export interface RootRouteChildren {
   ClashRulesRoute: typeof ClashRulesRoute
   ClashServicesRoute: typeof ClashServicesRoute
   ClashSettingsRoute: typeof ClashSettingsRoute
-  ClashTrafficRoute: typeof ClashTrafficRoute
-  CommonDevicesRoute: typeof CommonDevicesRoute
-  CommonHomeRoute: typeof CommonHomeRoute
-  CommonLookupRoute: typeof CommonLookupRoute
-  CommonSchedulesRoute: typeof CommonSchedulesRoute
-  CommonSystemRoute: typeof CommonSystemRoute
-  PiholeActivityRoute: typeof PiholeActivityRoute
-  PiholeClientsRoute: typeof PiholeClientsRoute
-  PiholeDhcpRoute: typeof PiholeDhcpRoute
-  PiholeDomainsRoute: typeof PiholeDomainsRoute
-  PiholeInternalRoute: typeof PiholeInternalRoute
-  PiholeListsRoute: typeof PiholeListsRoute
-  PiholeLogsRoute: typeof PiholeLogsRoute
-  PiholeQueriesRoute: typeof PiholeQueriesRoute
-  PiholeRecordsRoute: typeof PiholeRecordsRoute
-  PiholeSettingsRoute: typeof PiholeSettingsRoute
-  PiholeToolsRoute: typeof PiholeToolsRoute
-  SettingsAddressesRoute: typeof SettingsAddressesRoute
-  SettingsBackupsRoute: typeof SettingsBackupsRoute
-  SettingsContainersRoute: typeof SettingsContainersRoute
-  SettingsPasswordsRoute: typeof SettingsPasswordsRoute
-  SettingsRemoteRoute: typeof SettingsRemoteRoute
-  SettingsSignInRoute: typeof SettingsSignInRoute
-  SettingsUpdatesRoute: typeof SettingsUpdatesRoute
   ClashIndexRoute: typeof ClashIndexRoute
-  CommonIndexRoute: typeof CommonIndexRoute
-  PiholeIndexRoute: typeof PiholeIndexRoute
-  SettingsIndexRoute: typeof SettingsIndexRoute
-  CommonDevicesIpRoute: typeof CommonDevicesIpRoute
+  ClashDevicesIpRoute: typeof ClashDevicesIpRoute
 }
 
-declare module '@tanstack/react-router' {
-  interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/': {
-      id: '/clash/'
-      path: '/clash'
-      fullPath: '/clash/'
-      preLoaderRoute: typeof ClashIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/configs': {
-      id: '/clash/configs'
-      path: '/clash/configs'
-      fullPath: '/clash/configs'
-      preLoaderRoute: typeof ClashConfigsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/connections': {
-      id: '/clash/connections'
-      path: '/clash/connections'
-      fullPath: '/clash/connections'
-      preLoaderRoute: typeof ClashConnectionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/diagram': {
-      id: '/clash/diagram'
-      path: '/clash/diagram'
-      fullPath: '/clash/diagram'
-      preLoaderRoute: typeof ClashDiagramRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/dns': {
-      id: '/clash/dns'
-      path: '/clash/dns'
-      fullPath: '/clash/dns'
-      preLoaderRoute: typeof ClashDnsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/groups': {
-      id: '/clash/groups'
-      path: '/clash/groups'
-      fullPath: '/clash/groups'
-      preLoaderRoute: typeof ClashGroupsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/internal': {
-      id: '/clash/internal'
-      path: '/clash/internal'
-      fullPath: '/clash/internal'
-      preLoaderRoute: typeof ClashInternalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/lines': {
-      id: '/clash/lines'
-      path: '/clash/lines'
-      fullPath: '/clash/lines'
-      preLoaderRoute: typeof ClashLinesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/logs': {
-      id: '/clash/logs'
-      path: '/clash/logs'
-      fullPath: '/clash/logs'
-      preLoaderRoute: typeof ClashLogsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/nodes': {
-      id: '/clash/nodes'
-      path: '/clash/nodes'
-      fullPath: '/clash/nodes'
-      preLoaderRoute: typeof ClashNodesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/protection': {
-      id: '/clash/protection'
-      path: '/clash/protection'
-      fullPath: '/clash/protection'
-      preLoaderRoute: typeof ClashProtectionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/rule-sets': {
-      id: '/clash/rule-sets'
-      path: '/clash/rule-sets'
-      fullPath: '/clash/rule-sets'
-      preLoaderRoute: typeof ClashRuleSetsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/rules': {
-      id: '/clash/rules'
-      path: '/clash/rules'
-      fullPath: '/clash/rules'
-      preLoaderRoute: typeof ClashRulesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/services': {
-      id: '/clash/services'
-      path: '/clash/services'
-      fullPath: '/clash/services'
-      preLoaderRoute: typeof ClashServicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/settings': {
-      id: '/clash/settings'
-      path: '/clash/settings'
-      fullPath: '/clash/settings'
-      preLoaderRoute: typeof ClashSettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clash/traffic': {
-      id: '/clash/traffic'
-      path: '/clash/traffic'
-      fullPath: '/clash/traffic'
-      preLoaderRoute: typeof ClashTrafficRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/common/': {
-      id: '/common/'
-      path: '/common'
-      fullPath: '/common/'
-      preLoaderRoute: typeof CommonIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/common/devices': {
-      id: '/common/devices'
-      path: '/common/devices'
-      fullPath: '/common/devices'
-      preLoaderRoute: typeof CommonDevicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/common/home': {
-      id: '/common/home'
-      path: '/common/home'
-      fullPath: '/common/home'
-      preLoaderRoute: typeof CommonHomeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/common/lookup': {
-      id: '/common/lookup'
-      path: '/common/lookup'
-      fullPath: '/common/lookup'
-      preLoaderRoute: typeof CommonLookupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/common/schedules': {
-      id: '/common/schedules'
-      path: '/common/schedules'
-      fullPath: '/common/schedules'
-      preLoaderRoute: typeof CommonSchedulesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/common/system': {
-      id: '/common/system'
-      path: '/common/system'
-      fullPath: '/common/system'
-      preLoaderRoute: typeof CommonSystemRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/': {
-      id: '/pihole/'
-      path: '/pihole'
-      fullPath: '/pihole/'
-      preLoaderRoute: typeof PiholeIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/activity': {
-      id: '/pihole/activity'
-      path: '/pihole/activity'
-      fullPath: '/pihole/activity'
-      preLoaderRoute: typeof PiholeActivityRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/clients': {
-      id: '/pihole/clients'
-      path: '/pihole/clients'
-      fullPath: '/pihole/clients'
-      preLoaderRoute: typeof PiholeClientsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/dhcp': {
-      id: '/pihole/dhcp'
-      path: '/pihole/dhcp'
-      fullPath: '/pihole/dhcp'
-      preLoaderRoute: typeof PiholeDhcpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/domains': {
-      id: '/pihole/domains'
-      path: '/pihole/domains'
-      fullPath: '/pihole/domains'
-      preLoaderRoute: typeof PiholeDomainsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/internal': {
-      id: '/pihole/internal'
-      path: '/pihole/internal'
-      fullPath: '/pihole/internal'
-      preLoaderRoute: typeof PiholeInternalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/lists': {
-      id: '/pihole/lists'
-      path: '/pihole/lists'
-      fullPath: '/pihole/lists'
-      preLoaderRoute: typeof PiholeListsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/logs': {
-      id: '/pihole/logs'
-      path: '/pihole/logs'
-      fullPath: '/pihole/logs'
-      preLoaderRoute: typeof PiholeLogsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/queries': {
-      id: '/pihole/queries'
-      path: '/pihole/queries'
-      fullPath: '/pihole/queries'
-      preLoaderRoute: typeof PiholeQueriesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/records': {
-      id: '/pihole/records'
-      path: '/pihole/records'
-      fullPath: '/pihole/records'
-      preLoaderRoute: typeof PiholeRecordsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/settings': {
-      id: '/pihole/settings'
-      path: '/pihole/settings'
-      fullPath: '/pihole/settings'
-      preLoaderRoute: typeof PiholeSettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pihole/tools': {
-      id: '/pihole/tools'
-      path: '/pihole/tools'
-      fullPath: '/pihole/tools'
-      preLoaderRoute: typeof PiholeToolsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/': {
-      id: '/settings/'
-      path: '/settings'
-      fullPath: '/settings/'
-      preLoaderRoute: typeof SettingsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/addresses': {
-      id: '/settings/addresses'
-      path: '/settings/addresses'
-      fullPath: '/settings/addresses'
-      preLoaderRoute: typeof SettingsAddressesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/backups': {
-      id: '/settings/backups'
-      path: '/settings/backups'
-      fullPath: '/settings/backups'
-      preLoaderRoute: typeof SettingsBackupsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/containers': {
-      id: '/settings/containers'
-      path: '/settings/containers'
-      fullPath: '/settings/containers'
-      preLoaderRoute: typeof SettingsContainersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/passwords': {
-      id: '/settings/passwords'
-      path: '/settings/passwords'
-      fullPath: '/settings/passwords'
-      preLoaderRoute: typeof SettingsPasswordsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/remote': {
-      id: '/settings/remote'
-      path: '/settings/remote'
-      fullPath: '/settings/remote'
-      preLoaderRoute: typeof SettingsRemoteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/sign-in': {
-      id: '/settings/sign-in'
-      path: '/settings/sign-in'
-      fullPath: '/settings/sign-in'
-      preLoaderRoute: typeof SettingsSignInRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/updates': {
-      id: '/settings/updates'
-      path: '/settings/updates'
-      fullPath: '/settings/updates'
-      preLoaderRoute: typeof SettingsUpdatesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/common/devices_/$ip': {
-      id: '/common/devices_/$ip'
-      path: '/common/devices/$ip'
-      fullPath: '/common/devices/$ip'
-      preLoaderRoute: typeof CommonDevicesIpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-  }
-}
-
-const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+const ClashRouteRouteChildren: ClashRouteRouteChildren = {
   ClashConfigsRoute: ClashConfigsRoute,
   ClashConnectionsRoute: ClashConnectionsRoute,
+  ClashDevicesRoute: ClashDevicesRoute,
   ClashDiagramRoute: ClashDiagramRoute,
   ClashDnsRoute: ClashDnsRoute,
   ClashGroupsRoute: ClashGroupsRoute,
@@ -931,14 +961,53 @@ const rootRouteChildren: RootRouteChildren = {
   ClashRulesRoute: ClashRulesRoute,
   ClashServicesRoute: ClashServicesRoute,
   ClashSettingsRoute: ClashSettingsRoute,
-  ClashTrafficRoute: ClashTrafficRoute,
-  CommonDevicesRoute: CommonDevicesRoute,
+  ClashIndexRoute: ClashIndexRoute,
+  ClashDevicesIpRoute: ClashDevicesIpRoute,
+}
+
+const ClashRouteRouteWithChildren = ClashRouteRoute._addFileChildren(
+  ClashRouteRouteChildren,
+)
+
+interface CommonRouteRouteChildren {
+  CommonHomeRoute: typeof CommonHomeRoute
+  CommonLookupRoute: typeof CommonLookupRoute
+  CommonSchedulesRoute: typeof CommonSchedulesRoute
+  CommonSystemRoute: typeof CommonSystemRoute
+  CommonIndexRoute: typeof CommonIndexRoute
+}
+
+const CommonRouteRouteChildren: CommonRouteRouteChildren = {
   CommonHomeRoute: CommonHomeRoute,
   CommonLookupRoute: CommonLookupRoute,
   CommonSchedulesRoute: CommonSchedulesRoute,
   CommonSystemRoute: CommonSystemRoute,
-  PiholeActivityRoute: PiholeActivityRoute,
+  CommonIndexRoute: CommonIndexRoute,
+}
+
+const CommonRouteRouteWithChildren = CommonRouteRoute._addFileChildren(
+  CommonRouteRouteChildren,
+)
+
+interface PiholeRouteRouteChildren {
+  PiholeClientsRoute: typeof PiholeClientsRoute
+  PiholeDevicesRoute: typeof PiholeDevicesRoute
+  PiholeDhcpRoute: typeof PiholeDhcpRoute
+  PiholeDomainsRoute: typeof PiholeDomainsRoute
+  PiholeInternalRoute: typeof PiholeInternalRoute
+  PiholeListsRoute: typeof PiholeListsRoute
+  PiholeLogsRoute: typeof PiholeLogsRoute
+  PiholeQueriesRoute: typeof PiholeQueriesRoute
+  PiholeRecordsRoute: typeof PiholeRecordsRoute
+  PiholeSettingsRoute: typeof PiholeSettingsRoute
+  PiholeToolsRoute: typeof PiholeToolsRoute
+  PiholeIndexRoute: typeof PiholeIndexRoute
+  PiholeDevicesIpRoute: typeof PiholeDevicesIpRoute
+}
+
+const PiholeRouteRouteChildren: PiholeRouteRouteChildren = {
   PiholeClientsRoute: PiholeClientsRoute,
+  PiholeDevicesRoute: PiholeDevicesRoute,
   PiholeDhcpRoute: PiholeDhcpRoute,
   PiholeDomainsRoute: PiholeDomainsRoute,
   PiholeInternalRoute: PiholeInternalRoute,
@@ -948,18 +1017,44 @@ const rootRouteChildren: RootRouteChildren = {
   PiholeRecordsRoute: PiholeRecordsRoute,
   PiholeSettingsRoute: PiholeSettingsRoute,
   PiholeToolsRoute: PiholeToolsRoute,
+  PiholeIndexRoute: PiholeIndexRoute,
+  PiholeDevicesIpRoute: PiholeDevicesIpRoute,
+}
+
+const PiholeRouteRouteWithChildren = PiholeRouteRoute._addFileChildren(
+  PiholeRouteRouteChildren,
+)
+
+interface SettingsRouteRouteChildren {
+  SettingsAddressesRoute: typeof SettingsAddressesRoute
+  SettingsBackupsRoute: typeof SettingsBackupsRoute
+  SettingsContainersRoute: typeof SettingsContainersRoute
+  SettingsRemoteRoute: typeof SettingsRemoteRoute
+  SettingsSignInRoute: typeof SettingsSignInRoute
+  SettingsUpdatesRoute: typeof SettingsUpdatesRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsAddressesRoute: SettingsAddressesRoute,
   SettingsBackupsRoute: SettingsBackupsRoute,
   SettingsContainersRoute: SettingsContainersRoute,
-  SettingsPasswordsRoute: SettingsPasswordsRoute,
   SettingsRemoteRoute: SettingsRemoteRoute,
   SettingsSignInRoute: SettingsSignInRoute,
   SettingsUpdatesRoute: SettingsUpdatesRoute,
-  ClashIndexRoute: ClashIndexRoute,
-  CommonIndexRoute: CommonIndexRoute,
-  PiholeIndexRoute: PiholeIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
-  CommonDevicesIpRoute: CommonDevicesIpRoute,
+}
+
+const SettingsRouteRouteWithChildren = SettingsRouteRoute._addFileChildren(
+  SettingsRouteRouteChildren,
+)
+
+const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
+  ClashRouteRoute: ClashRouteRouteWithChildren,
+  CommonRouteRoute: CommonRouteRouteWithChildren,
+  PiholeRouteRoute: PiholeRouteRouteWithChildren,
+  SettingsRouteRoute: SettingsRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

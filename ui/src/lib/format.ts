@@ -20,8 +20,6 @@ export function recent(samples: [number, number, number][] = []) {
 }
 
 export const count = (n?: number | null) => (n ?? 0).toLocaleString("en")
-export const many = (n: number, one: string) =>
-  `${count(n)} ${n === 1 ? one : `${one}s`}`
 
 /** Samples have no time. Theirs must look the same whenever and wherever it is shown. */
 const timeless = (seconds: number) => !seconds

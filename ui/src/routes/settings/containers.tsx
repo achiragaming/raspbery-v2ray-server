@@ -3,34 +3,26 @@ import { load } from "@/lib/load"
 import { useConfirm } from "@/components/confirm"
 import {
   DownloadIcon,
-  LogsIcon,
-  PlayIcon,
   PowerIcon,
   RestartIcon,
   ServerIcon,
+  ShieldIcon,
+  WorkflowIcon,
 } from "@/components/icons"
-import {
-  Dot,
-  Item,
-  Load,
-  Page,
-  Panel,
-  Round,
-  surface,
-} from "@/components/panel"
+import { Dot, Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
-import { Facts } from "@/components/ui/sheet"
 import { queries, useAction } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { ago } from "@/lib/format"
 import { usePower } from "@/lib/power"
-import { cn } from "@/lib/utils"
 
 const NAMES: Record<string, string> = { clash: "Clash", pihole: "Pi-hole" }
+const tile =
+  "grid size-11 shrink-0 place-items-center rounded-xl border bg-background"
 const STATES: Record<string, string> = {
-  exited: "Stopped",
-  created: "Not started",
-  missing: "Not installed",
+  exited: "stopped",
+  created: "not started",
+  missing: "not installed",
 }
 const STOPPED: Record<string, string> = {
   clash: "All devices lose internet access while Clash is down.",
@@ -61,33 +53,75 @@ function Containers() {
       })
   }
   return (
-    <Page title="Containers">
-      <Load query={query}>
-        {(o) => (
-          <div className="grid gap-5 lg:grid-cols-2">
-            {o.containers.map((c) => {
-              const running = c.state === "running"
-              const busy = isPending || c.task?.busy
-              return (
-                <Panel
-                  key={c.name}
-                  title={NAMES[c.name]}
-                  detail={
-                    <span className="flex items-center gap-2">
-                      <Dot
-                        ok={running && c.health !== "unhealthy"}
-                        live={running}
-                      />
-                      {running
-                        ? c.health === "unhealthy"
-                          ? "Not well"
-                          : "Running"
-                        : (STATES[c.state] ?? c.state)}
+    <>
+      <Panel
+        title="Containers"
+        detail={
+          query.data && `Updates download over ${query.data.card}, not the VPN`
+        }
+        flush
+      >
+        <Load query={query}>
+          {(o) => (
+            <ul className="divide-y border-t">
+              {o.containers.map((c) => {
+                const running = c.state === "running"
+                return (
+                  <li
+                    key={c.name}
+                    className="flex flex-wrap items-center gap-3 px-6 py-4 text-sm"
+                  >
+                    <span className={tile}>
+                      {c.name === "clash" ? (
+                        <WorkflowIcon className="size-5" />
+                      ) : (
+                        <ShieldIcon className="size-5" />
+                      )}
                     </span>
-                  }
-                  actions={
+                    <div className="grid min-w-40 flex-1">
+                      <span className="flex items-center gap-2">
+                        {NAMES[c.name]}
+                        <Dot ok={running && c.health !== "unhealthy"} />
+                      </span>
+                      <span
+                        className="truncate text-[13px] text-muted-foreground tabular-nums"
+                        title={c.task?.text}
+                      >
+                        {c.task?.busy
+                          ? null
+                          : (c.error ??
+                            [
+                              c.version,
+                              running && c.started
+                                ? `started ${ago(Date.parse(c.started) / 1000)}`
+                                : (STATES[c.state] ?? c.state),
+                              c.task?.text,
+                            ]
+                              .filter(Boolean)
+                              .join(" · "))}
+                        {c.task?.busy &&
+                          [
+                            c.task.text,
+                            c.task.percent !== null && `${c.task.percent}%`,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                      </span>
+                    </div>
+                    {running && (
+                      <Button
+                        variant="outline"
+                        disabled={isPending || c.task?.busy}
+                        onClick={() =>
+                          mutate({ path: `/containers/${c.name}/update` })
+                        }
+                      >
+                        <DownloadIcon />
+                        Update
+                      </Button>
+                    )}
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       nativeButton={false}
                       render={
                         <Link
@@ -97,117 +131,61 @@ function Containers() {
                         />
                       }
                     >
-                      <LogsIcon />
                       Logs
                     </Button>
-                  }
-                  footer={
-                    running ? (
+                    {running ? (
                       <>
                         <Button
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => act(c.name, "stop", "Stop")}
-                        >
-                          Stop
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          disabled={busy}
+                          variant="outline"
+                          disabled={isPending || c.task?.busy}
                           onClick={() => act(c.name, "restart", "Restart")}
                         >
                           Restart
                         </Button>
                         <Button
-                          disabled={busy}
-                          onClick={() =>
-                            mutate({ path: `/containers/${c.name}/update` })
-                          }
+                          variant="outline"
+                          disabled={isPending || c.task?.busy}
+                          onClick={() => act(c.name, "stop", "Stop")}
                         >
-                          <DownloadIcon />
-                          Update
+                          Stop
                         </Button>
                       </>
                     ) : (
                       <Button
-                        disabled={busy || c.state === "missing"}
+                        disabled={
+                          isPending || c.task?.busy || c.state === "missing"
+                        }
                         onClick={() => act(c.name, "start", "Start")}
                       >
-                        <PlayIcon />
                         Start
                       </Button>
-                    )
-                  }
-                >
-                  <Facts
-                    rows={[
-                      ["Version", c.version ?? "–"],
-                      [
-                        "Started",
-                        running && c.started
-                          ? ago(Date.parse(c.started) / 1000)
-                          : "–",
-                      ],
-                    ]}
-                  />
-                  <div className="mt-5 h-10 text-[13px]">
-                    <p
-                      className={cn(
-                        "truncate",
-                        c.error || c.task?.failed
-                          ? "text-destructive"
-                          : "text-muted-foreground"
-                      )}
-                      title={c.error ?? c.task?.text}
-                    >
-                      {c.error ??
-                        ([
-                          c.task?.text,
-                          c.task?.busy &&
-                            c.task.percent !== null &&
-                            `${c.task.percent}%`,
-                        ]
-                          .filter(Boolean)
-                          .join(" ") ||
-                          `Updates download over ${o.card}, not the VPN`)}
-                    </p>
-                    <div
-                      className={cn(
-                        "mt-2 h-1.5 overflow-hidden rounded-full bg-foreground/[0.07] transition-opacity duration-500",
-                        !c.task?.busy && "opacity-0"
-                      )}
-                    >
-                      <div
-                        className="h-full origin-left rounded-full bg-lime transition-transform duration-700 ease-fluid"
-                        style={{
-                          transform: `scaleX(${(c.task?.percent ?? 0) / 100})`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </Panel>
-              )
-            })}
-          </div>
-        )}
-      </Load>
-      <ul className={surface}>
-        <Item
-          lead={<Round icon={ServerIcon} />}
-          title="This machine"
-          text="Clash, Pi-hole and this dashboard run on it"
-        >
-          <Button variant="secondary" onClick={() => power("reboot")}>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Load>
+      </Panel>
+      <Panel title="Machine" flush>
+        <div className="flex flex-wrap items-center gap-4 border-t px-6 py-5 text-sm">
+          <span className={tile}>
+            <ServerIcon className="size-5" />
+          </span>
+          <span className="mr-auto min-w-40">
+            The computer Clash and Pi-hole run on
+          </span>
+          <Button variant="outline" onClick={() => power("reboot")}>
             <RestartIcon />
-            <span className="max-sm:sr-only">Restart</span>
+            Restart
           </Button>
           <Button variant="destructive" onClick={() => power("poweroff")}>
             <PowerIcon />
-            <span className="max-sm:sr-only">Shut down</span>
+            Shut down
           </Button>
-        </Item>
-      </ul>
-    </Page>
+        </div>
+      </Panel>
+    </>
   )
 }
 

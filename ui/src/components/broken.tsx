@@ -11,7 +11,9 @@ export function Broken({ error }: { error: unknown }) {
         This page didn&apos;t load:{" "}
         {error instanceof Error ? error.message : String(error)}
       </p>
-      <Button onClick={() => location.reload()}>Reload</Button>
+      <Button variant="outline" onClick={() => location.reload()}>
+        Reload
+      </Button>
     </Blank>
   )
 }

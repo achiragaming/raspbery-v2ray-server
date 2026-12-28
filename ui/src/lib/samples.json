@@ -279,8 +279,8 @@
         "tolerance": 0
       }
     ],
-    "default": "VPN",
     "dns": "VPN",
+    "default": "VPN",
     "rules": [
       {
         "kind": "GEOSITE",

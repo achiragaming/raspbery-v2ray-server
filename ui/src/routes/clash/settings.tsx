@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
 import { text, TextField } from "@/components/form"
-import { Load, Page, Panel } from "@/components/panel"
+import { Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { queries, useAction, type Settings } from "@/lib/api"
 import { useQuery } from "@/lib/query"
@@ -29,7 +29,7 @@ function Form({ settings }: { settings: Settings }) {
       }}
     >
       <Panel
-        title="Health check"
+        title="Clash"
         detail={settings.clash_ip}
         footer={
           <Button type="submit" disabled={run.isPending}>
@@ -37,9 +37,9 @@ function Form({ settings }: { settings: Settings }) {
           </Button>
         }
       >
-        <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="grid max-w-md gap-5">
           <TextField
-            label="URL"
+            label="Health check URL"
             name="url"
             type="url"
             required
@@ -73,11 +73,9 @@ function Form({ settings }: { settings: Settings }) {
 
 function ClashSettingsPage() {
   return (
-    <Page title="Clash settings">
-      <Load query={useQuery(queries.settings)}>
-        {(s) => <Form key={JSON.stringify(s.clash)} settings={s} />}
-      </Load>
-    </Page>
+    <Load query={useQuery(queries.settings)}>
+      {(s) => <Form key={JSON.stringify(s.clash)} settings={s} />}
+    </Load>
   )
 }
 

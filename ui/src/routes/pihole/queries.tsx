@@ -3,14 +3,10 @@ import { load } from "@/lib/load"
 import { useMemo, useState } from "react"
 import { DataTable, type Column } from "@/components/data-table"
 import { OptionSelect } from "@/components/option-select"
-import { Labelled } from "@/components/form"
-import { FilterIcon } from "@/components/icons"
-import { Dot, Load, Page, Panel } from "@/components/panel"
-import { Segments } from "@/components/segments"
-import { Badge } from "@/components/ui/badge"
+import { Dot, Load, Panel } from "@/components/panel"
+import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Facts, Sheet } from "@/components/ui/sheet"
 import { params, queries, useAction, type Lookup } from "@/lib/api"
 import { useQuery } from "@/lib/query"
 import { clock, count, isBlocked } from "@/lib/format"
@@ -18,15 +14,15 @@ import { clock, count, isBlocked } from "@/lib/format"
 const PAGE = 50
 const ANY = ""
 const STATUS: Record<string, string> = {
-  GRAVITY: "Blocked by a list",
-  DENYLIST: "Blocked by you",
-  REGEX: "Blocked by a pattern",
-  GRAVITY_CNAME: "Alias blocked by a list",
-  DENYLIST_CNAME: "Alias blocked by you",
-  REGEX_CNAME: "Alias blocked by a pattern",
-  FORWARDED: "Looked up",
-  CACHE: "From memory",
-  CACHE_STALE: "From memory, old",
+  GRAVITY: "Gravity",
+  DENYLIST: "Denylist",
+  REGEX: "Regex denylist",
+  GRAVITY_CNAME: "Gravity (CNAME)",
+  DENYLIST_CNAME: "Denylist (CNAME)",
+  REGEX_CNAME: "Regex denylist (CNAME)",
+  FORWARDED: "Forwarded",
+  CACHE: "Cached",
+  CACHE_STALE: "Cached (stale)",
   RETRIED: "Retried",
   IN_PROGRESS: "In progress",
   SPECIAL_DOMAIN: "Special domain",
@@ -57,7 +53,7 @@ type Suggestions = {
 const statusName = (s: string) =>
   STATUS[s] ?? s.toLowerCase().replaceAll("_", " ")
 const id = (q: Lookup) => String(q.id)
-const WIDTHS = [120, 0, 190]
+const WIDTHS = [104, 0, 80, 140, 130, 92, 60]
 
 const search = (filters: Filters, page: number, disk: string) => {
   const domain = filters.domain.trim()
@@ -79,8 +75,6 @@ function DnsQueries() {
   const [filters, setFilters] = useState(EMPTY)
   const [page, setPage] = useState(0)
   const [disk, setDisk] = useState("live")
-  const [filtering, setFiltering] = useState(false)
-  const [open, setOpen] = useState<Lookup | null>(null)
   const set = (key: keyof Filters) => (value: string) => {
     setFilters({ ...filters, [key]: value })
     setPage(0)
@@ -121,87 +115,108 @@ function DnsQueries() {
           </div>
         ),
       },
+      { accessorKey: "type", header: "Type" },
       {
         id: "client",
-        header: "Device",
+        header: "Client",
         accessorFn: (q) => q.client.name || q.client.ip,
       },
-    ],
-    []
-  )
-  const add = (q: Lookup, type: "allow" | "deny") =>
-    mutate({
-      path: `/pihole/domains/${type}/exact`,
-      body: {
-        domain: q.domain,
-        comment: "Added from the query log",
-        groups: [0],
-        enabled: true,
+      {
+        id: "status",
+        header: "Status",
+        accessorFn: (q) => statusName(q.status),
       },
-      done: `${q.domain} ${type === "allow" ? "allowed" : "blocked"}`,
-    })
-  const picked = Object.entries(filters).filter(
-    ([key, value]) => key !== "domain" && value
-  ).length
+      {
+        id: "reply",
+        header: "Reply",
+        accessorFn: (q) => q.reply.time,
+        cell: ({ row: { original: q } }) => (
+          <span className="text-muted-foreground tabular-nums">
+            {q.reply.time > 0 ? `${(q.reply.time * 1000).toFixed(1)} ms` : "–"}
+          </span>
+        ),
+      },
+      {
+        id: "menu",
+        header: "",
+        enableSorting: false,
+        cell: ({ row: { original: q } }) => {
+          const add = (type: "allow" | "deny") =>
+            mutate({
+              path: `/pihole/domains/${type}/exact`,
+              body: {
+                domain: q.domain,
+                comment: "Added from the query log",
+                groups: [0],
+                enabled: true,
+              },
+              done: `${q.domain} ${type === "allow" ? "allowed" : "blocked"}`,
+            })
+          return (
+            <RowMenu
+              label={q.domain}
+              items={[
+                isBlocked(q.status)
+                  ? { label: "Allow", run: () => add("allow") }
+                  : { label: "Block", run: () => add("deny") },
+              ]}
+            />
+          )
+        },
+      },
+    ],
+    [mutate]
+  )
   const pick = (
     key: Exclude<keyof Filters, "domain">,
-    title: string,
     label: string,
     name = (v: string) => v
   ) => (
-    <Labelled label={title}>
-      <OptionSelect
-        label={label}
-        className="w-full"
-        value={filters[key]}
-        onChange={set(key)}
-        options={[
-          { value: ANY, label },
-          ...(suggestions.data?.suggestions[key] ?? []).map((v) => ({
-            value: v,
-            label: name(v),
-          })),
-        ]}
-      />
-    </Labelled>
+    <OptionSelect
+      label={label}
+      className="w-36"
+      value={filters[key]}
+      onChange={set(key)}
+      options={[
+        { value: ANY, label },
+        ...(suggestions.data?.suggestions[key] ?? []).map((v) => ({
+          value: v,
+          label: name(v),
+        })),
+      ]}
+    />
   )
   const total = query.data?.recordsFiltered ?? 0
   return (
-    <Page
-      title="Query log"
-      actions={
-        <>
-          <Segments
-            label="Period"
-            value={disk}
-            onChange={(v) => {
-              setDisk(v)
-              setPage(0)
-            }}
-            options={[
-              ["live", "24 hours"],
-              ["disk", "Everything"],
-            ]}
-          />
-          <Input
-            type="search"
-            className="w-56"
-            placeholder="Domain"
-            aria-label="Domain"
-            value={filters.domain}
-            onChange={(e) => set("domain")(e.target.value)}
-            spellCheck={false}
-          />
-          <Button
-            variant={picked ? "lime" : "secondary"}
-            onClick={() => setFiltering(true)}
-          >
-            <FilterIcon />
-            {picked ? `${picked} filters` : "Filters"}
-          </Button>
-        </>
-      }
-    >
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          className="w-full sm:w-56"
+          placeholder="Domain"
+          aria-label="Domain"
+          value={filters.domain}
+          onChange={(e) => set("domain")(e.target.value)}
+          spellCheck={false}
+        />
+        {pick("client_ip", "Any client")}
+        {pick("status", "Any status", statusName)}
+        {pick("type", "Any type")}
+        {pick("upstream", "Any upstream")}
+        {pick("reply", "Any reply")}
+        <OptionSelect
+          label="Period"
+          className="w-36"
+          value={disk}
+          onChange={(v) => {
+            setDisk(v)
+            setPage(0)
+          }}
+          options={[
+            { value: "live", label: "Last 24 hours" },
+            { value: "disk", label: "All history" },
+          ]}
+        />
+      </div>
       <Panel
         flush
         footer={
@@ -212,14 +227,16 @@ function DnsQueries() {
                 : ""}
             </span>
             <Button
-              variant="secondary"
+              variant="outline"
+              size="sm"
               disabled={!page}
               onClick={() => setPage(page - 1)}
             >
               Newer
             </Button>
             <Button
-              variant="secondary"
+              variant="outline"
+              size="sm"
               disabled={(page + 1) * PAGE >= total}
               onClick={() => setPage(page + 1)}
             >
@@ -235,84 +252,12 @@ function DnsQueries() {
               columns={columns}
               rowId={id}
               widths={WIDTHS}
-              onOpen={setOpen}
               empty="No queries match"
             />
           )}
         </Load>
       </Panel>
-      <Sheet
-        item={filtering ? "Filters" : null}
-        onClose={() => setFiltering(false)}
-        title={(t) => t}
-        footer={() => (
-          <>
-            <Button onClick={() => setFiltering(false)}>
-              Show {count(total)}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={!picked}
-              onClick={() => {
-                setFilters({ ...EMPTY, domain: filters.domain })
-                setPage(0)
-              }}
-            >
-              Clear
-            </Button>
-          </>
-        )}
-      >
-        {() => (
-          <div className="grid gap-5 pb-1">
-            {pick("client_ip", "Device", "Any device")}
-            {pick("status", "Answer", "Any answer", statusName)}
-            {pick("type", "Record", "Any record")}
-            {pick("upstream", "Answered by", "Anyone")}
-            {pick("reply", "Reply", "Any reply")}
-          </div>
-        )}
-      </Sheet>
-      <Sheet
-        item={open}
-        onClose={() => setOpen(null)}
-        title={(q) => q.domain}
-        detail={(q) => (
-          <Badge variant={isBlocked(q.status) ? "destructive" : "default"}>
-            {statusName(q.status)}
-          </Badge>
-        )}
-        footer={(q) =>
-          isBlocked(q.status) ? (
-            <Button onClick={() => add(q, "allow")}>Allow this domain</Button>
-          ) : (
-            <Button variant="destructive" onClick={() => add(q, "deny")}>
-              Block this domain
-            </Button>
-          )
-        }
-      >
-        {(q) => (
-          <Facts
-            rows={[
-              ["When", clock(q.time)],
-              ["Device", q.client.name || q.client.ip],
-              !!q.client.name && ["Address", q.client.ip],
-              ["Record", q.type],
-              !!q.cname && ["Blocked because of", q.cname],
-              ["Answered by", q.upstream || "Pi-hole"],
-              ["Reply", q.reply.type],
-              [
-                "Took",
-                q.reply.time > 0
-                  ? `${(q.reply.time * 1000).toFixed(1)} ms`
-                  : "–",
-              ],
-            ]}
-          />
-        )}
-      </Sheet>
-    </Page>
+    </>
   )
 }
 

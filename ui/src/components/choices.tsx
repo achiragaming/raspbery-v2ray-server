@@ -32,30 +32,18 @@ export function Choices<T extends string>({
             disabled={disabled}
             onClick={() => !on && onChange(v)}
             className={cn(
-              "flex items-start gap-3.5 rounded-3xl border p-4 text-left transition-[background-color,border-color,scale] duration-300 ease-fluid outline-none hover:bg-foreground/5 focus-visible:border-ring active:scale-[0.98] disabled:opacity-60",
-              on && "border-transparent bg-lime-soft hover:bg-lime-soft"
+              "flex items-start gap-3 rounded-xl border p-4 text-left outline-none hover:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+              on && "border-primary bg-muted/50 hover:border-primary"
             )}
           >
-            <span
-              className={cn(
-                "grid size-10 shrink-0 place-items-center rounded-full bg-foreground/[0.07] transition-colors duration-300",
-                on && "bg-lime text-lime-foreground"
-              )}
-            >
-              <Icon className="size-5" />
-            </span>
+            <Icon className="mt-0.5 size-5 shrink-0" />
             <span className="grid min-w-0 flex-1 gap-0.5">
               <span className="text-sm font-medium">{title}</span>
               <span className="text-[13px] text-pretty text-muted-foreground">
                 {text}
               </span>
             </span>
-            <CheckIcon
-              className={cn(
-                "size-4 shrink-0 text-lime-text transition-[scale,opacity] duration-300 ease-spring",
-                !on && "scale-0 opacity-0"
-              )}
-            />
+            <CheckIcon className={cn("size-4 shrink-0", !on && "invisible")} />
           </button>
         )
       })}

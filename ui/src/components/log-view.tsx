@@ -8,11 +8,11 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { Blank, Dot, Load, surface } from "@/components/panel"
+import { toast } from "sonner"
+import { Blank, Load, surface } from "@/components/panel"
 import { Segments } from "@/components/segments"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { copy } from "@/lib/copy"
 import { clock, count } from "@/lib/format"
 import type { Line, Tone } from "@/lib/logs"
 import { cn } from "@/lib/utils"
@@ -33,7 +33,7 @@ function Marked({ text, search }: { text: string; search: string }) {
   return (
     <>
       {text.slice(0, at)}
-      <mark className="rounded-[4px] bg-lime text-lime-foreground">
+      <mark className="rounded-[3px] bg-primary text-primary-foreground">
         {text.slice(at, at + search.length)}
       </mark>
       {text.slice(at + search.length)}
@@ -63,24 +63,21 @@ const Row = memo(function Row({
     </button>
   )
   return (
-    <li className="flex min-h-8 items-start gap-x-3 px-6 py-1.5 text-[13px] leading-5 [contain-intrinsic-height:32px] [content-visibility:auto] hover:bg-muted/40 max-sm:flex-wrap max-sm:gap-y-0.5 max-sm:border-b max-sm:px-4 max-sm:py-2.5 max-sm:[contain-intrinsic-height:63px]">
+    <li className="flex min-h-8 items-start gap-3 px-6 py-1.5 text-[13px] leading-5 [contain-intrinsic-height:32px] [content-visibility:auto] hover:bg-muted/40">
       <time className="w-22 shrink-0 text-muted-foreground tabular-nums">
         {clock(l.time)}
       </time>
       <span
         className={cn(
-          "w-20 shrink-0 rounded-full text-center text-xs leading-5",
+          "w-20 shrink-0 rounded-md text-center text-xs leading-5",
           TONES[l.tone]
         )}
       >
         {l.tag}
       </span>
       {l.who !== undefined &&
-        pick(
-          l.who,
-          "w-32 shrink-0 truncate text-muted-foreground max-sm:w-auto max-sm:flex-1"
-        )}
-      <span className="min-w-0 flex-1 break-words max-sm:order-last max-sm:basis-full">
+        pick(l.who, "w-32 shrink-0 truncate text-muted-foreground")}
+      <span className="min-w-0 flex-1 break-words">
         {l.who !== undefined || l.end !== undefined ? (
           pick(l.text, "break-all")
         ) : (
@@ -168,6 +165,10 @@ export function LogView<T>({
     if (down && held) setHeld(null)
     if (!down && !held) setHeld(latest)
   }
+  const copy = async () => {
+    await navigator.clipboard.writeText(shown.map(asText).join("\n"))
+    toast.success(`${count(shown.length)} lines copied`)
+  }
   const download = () => {
     const link = document.createElement("a")
     link.href = URL.createObjectURL(
@@ -178,17 +179,11 @@ export function LogView<T>({
     URL.revokeObjectURL(link.href)
   }
   return (
-    <section
-      className={cn(
-        surface,
-        "h-[calc(100dvh-13.5rem)] min-h-96 max-lg:h-[calc(100dvh-16rem)]"
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-2 p-4">
+    <section className={cn(surface, "h-[calc(100dvh-8.5rem)] min-h-96")}>
+      <div className="flex flex-wrap items-center gap-2 border-b px-6 py-4">
         {source}
         <Input
-          type="search"
-          className="w-64 max-sm:w-full"
+          className="w-56 max-sm:w-full"
           placeholder="Search"
           aria-label="Search the log"
           spellCheck={false}
@@ -205,16 +200,16 @@ export function LogView<T>({
         )}
         <div className="ml-auto flex gap-2">
           <Button
-            variant="secondary"
+            variant="outline"
             size="icon"
             aria-label="Copy"
             title="Copy"
-            onClick={() => copy(shown.map(asText).join("\n"))}
+            onClick={copy}
           >
             <CopyIcon />
           </Button>
           <Button
-            variant="secondary"
+            variant="outline"
             size="icon"
             aria-label="Download"
             title="Download"
@@ -263,10 +258,7 @@ export function LogView<T>({
       </div>
       <div className="flex h-10 items-center justify-between border-t px-6 text-[13px] text-muted-foreground tabular-nums">
         <span>{count(shown.length)} lines</span>
-        <span className="flex items-center gap-2">
-          <Dot ok={held ? null : true} live={!held} />
-          {held ? "Paused" : "Live"}
-        </span>
+        <span>{held ? "Paused" : "Live"}</span>
       </div>
     </section>
   )

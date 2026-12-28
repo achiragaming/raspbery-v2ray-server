@@ -1,227 +1,277 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { CornerArt } from "@/components/art"
-import { DOWN, Key, MiniArea, UP } from "@/components/charts"
-import { ConfigSwitch } from "@/components/config-switch"
-import { LiveChart, type Sample } from "@/components/live-chart"
-import { Door, Dot, Page, Tile } from "@/components/panel"
-import { allLists, useProtected } from "@/components/protection-lists"
-import { Rolling } from "@/components/rolling"
-import { Ring } from "@/components/shapes"
-import { queries } from "@/lib/api"
-import { bytes, count, many, mbps, recent, targetName } from "@/lib/format"
 import { load } from "@/lib/load"
-import { SECTIONS } from "@/lib/nav"
+import { useState, type ReactNode } from "react"
+import {
+  DayBars,
+  DOWN,
+  Ranking,
+  UP,
+  UsageChart,
+  type Ranked,
+} from "@/components/charts"
+import { FormDialog, TextField } from "@/components/form"
+import { OptionSelect } from "@/components/option-select"
+import { Blank, ChartPanel, Load, Panel } from "@/components/panel"
+import { Segments } from "@/components/segments"
+import { Donut, Gauge, Heatmap, Split } from "@/components/shapes"
+import { Button } from "@/components/ui/button"
+import { RowMenu } from "@/components/row-menu"
+import { queries, type Usage } from "@/lib/api"
 import { useQuery } from "@/lib/query"
+import { bytes, targetName } from "@/lib/format"
+import { useSiteRule } from "@/lib/site-rule"
 
-const NONE: Sample[] = []
-const one = (n: number) => n.toFixed(1)
-const icons = new Map(
-  SECTIONS.flatMap((s) => s.pages.map((p) => [p.to, p.icon] as const))
-)
+const GB = 1e9
+const day = (t: number) =>
+  new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" })
 
-function Clash() {
-  const o = useQuery(queries.overview).data
-  const live = useQuery(queries.traffic).data ?? NONE
-  const usage = useQuery(queries.usage(1)).data
-  const routing = useQuery(queries.routing).data
-  const configs = useQuery(queries.configs).data
-  const lines = useQuery(queries.lines).data?.lines
-  const safe = useProtected()
-  const killed = useQuery(queries.devices).data?.protect.vpn_only
-  const [down, up] = recent(live)
-  const node = o?.nodes.find((n) => n.name === o.active)
-  const alive = o?.nodes.filter((n) => n.alive !== false).length ?? 0
-  const services = routing?.rules.filter(
-    (r) => r.kind === "GEOSITE" && !r.from && r.enabled
-  ).length
-  const doors: [to: string, title: string, detail?: string][] = [
-    ["/clash/diagram", "Diagram", "From your devices to the internet"],
-    [
-      "/clash/groups",
-      "Groups",
-      routing && many(routing.groups.length, "group"),
-    ],
-    [
-      "/clash/rules",
-      "Rules",
-      routing &&
-        `${routing.rules.filter((r) => r.enabled).length} of ${routing.rules.length} on`,
-    ],
-    [
-      "/clash/dns",
-      "DNS",
-      routing &&
-        (routing.dns === "DIRECT" && !killed
-          ? "Goes direct"
-          : `Goes through ${targetName(routing.dns === "DIRECT" ? "VPN" : routing.dns)}`),
-    ],
-    [
-      "/clash/services",
-      "Services",
-      services ? `${services} with their own route` : "All take the default",
-    ],
-    [
-      "/clash/rule-sets",
-      "Rule sets",
-      routing &&
-        (routing.rule_sets.length
-          ? many(routing.rule_sets.length, "set")
-          : "None"),
-    ],
-    [
-      "/clash/lines",
-      "Internet lines",
-      lines && `${lines.filter((l) => !l.error).length} of ${lines.length} up`,
-    ],
-    ["/clash/configs", "Configs", configs && `${configs.length} saved`],
-    ["/clash/internal", "Internal network", "What this machine itself uses"],
-    [
-      "/clash/logs",
-      "Logs",
-      o && `${count(o.problems.hour)} warnings this hour`,
-    ],
-    [
-      "/clash/settings",
-      "Settings",
-      o?.clash.version ? `Version ${o.clash.version}` : "Health check",
-    ],
-  ]
+function Plan({ usage: u }: { usage: Usage }) {
+  const limit = u.plan.gb * GB
+  if (!limit) return null
+  const part = u.plan_used / limit
   return (
-    <Page
-      title="Clash"
-      actions={
-        <>
-          <span className="text-sm text-muted-foreground">Config</span>
-          <ConfigSwitch className="min-w-40" />
-        </>
-      }
-    >
-      <div className="grid gap-3 lg:grid-cols-4">
-        <Tile
-          to="/clash/traffic"
-          title="Traffic"
-          className="min-h-92 lg:col-span-2"
-          value={
-            <>
-              <Rolling value={mbps(down)} format={one} />{" "}
-              <span className="font-sans text-sm font-normal tracking-normal text-muted-foreground">
-                Mbps
-              </span>
-            </>
-          }
-          detail={
-            usage && `${bytes(usage.total[0] + usage.total[1])} used today`
-          }
-        >
-          <div className="mb-2 flex gap-4 text-[13px] text-muted-foreground">
-            {[DOWN, UP].map((s, i) => (
-              <span key={s.key} className="flex items-center gap-2">
-                <Key color={s.color} />
-                {s.name}
-                <span className="text-foreground tabular-nums">
-                  {one(mbps([down, up][i]))}
-                </span>
-              </span>
-            ))}
-          </div>
-          <div className="-mx-6 -mb-6">
-            <LiveChart data={live} bare className="h-44" />
-          </div>
-        </Tile>
-        <Tile
-          to="/clash/nodes"
-          title="Nodes"
-          className="lg:col-span-2"
-          value={
-            o ? (o.clash.up ? (o.active ?? "None") : "Clash is down") : "–"
-          }
-          detail={
-            o &&
-            [
-              node?.history.at(-1) && `${node.history.at(-1)} ms`,
-              `${alive} of ${o.nodes.length} up`,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          }
-          art={
-            <CornerArt
-              name="world"
-              className="max-sm:hidden lg:right-3 lg:bottom-4 lg:size-44 xl:right-6 xl:size-72"
-            />
-          }
-        >
-          <ul className="grid max-w-60 gap-2 text-[13px]">
-            {o?.nodes.slice(0, 4).map((n) => (
-              <li key={n.name} className="flex h-6 items-center gap-2.5">
-                <Dot ok={n.alive} live={n.name === o.active} />
-                <span className="min-w-0 flex-1 truncate">{n.name}</span>
-                <MiniArea
-                  values={n.history}
-                  label={`Ping of ${n.name}`}
-                  className="h-5 w-16"
-                />
-                <span className="w-14 text-right text-muted-foreground tabular-nums">
-                  {n.history.at(-1)
-                    ? `${n.history.at(-1)} ms`
-                    : n.alive === false
-                      ? "Down"
-                      : "–"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Tile>
-        <Tile
-          to="/clash/connections"
-          title="Connections"
-          className="lg:col-span-2"
-          value={<Rolling value={o?.connections ?? 0} format={count} />}
-          detail="Open right now"
-          art={<CornerArt name="routes" />}
+    <Panel title="Data plan" detail={`Since ${day(u.plan_since)}`} flush>
+      <Gauge part={part} danger={part >= 0.9}>
+        <span className="text-3xl font-semibold tracking-tight tabular-nums">
+          {(part * 100).toFixed(0)}%
+        </span>
+        <span className="text-[13px] text-muted-foreground tabular-nums">
+          {bytes(u.plan_used)} of {bytes(limit)}
+        </span>
+      </Gauge>
+    </Panel>
+  )
+}
+
+function Parts({ title, rows }: { title: string; rows: Ranked[] }) {
+  return (
+    <Panel title={title} flush>
+      {rows.some((r) => r.count) ? (
+        <Donut rows={rows} label="Total" format={bytes} />
+      ) : (
+        <Blank>No data yet</Blank>
+      )}
+    </Panel>
+  )
+}
+
+type TopProps = {
+  title: string
+  rows: Ranked[]
+  onPick?: (row: Ranked) => void
+  action?: (row: Ranked) => ReactNode
+}
+
+function Top({ title, rows, ...rest }: TopProps) {
+  const list = rows.filter((r) => r.count > 0).slice(0, 10)
+  return (
+    <Panel title={title} flush>
+      {list.length ? (
+        <Ranking format={bytes} rows={list} {...rest} />
+      ) : (
+        <Blank>No data yet</Blank>
+      )}
+    </Panel>
+  )
+}
+
+const SERIES = [[DOWN, UP], [DOWN], [UP]]
+const size = (u: { down: number; up: number }) => u.down + u.up
+
+function Traffic() {
+  const [days, setDays] = useState(1)
+  const [device, setDevice] = useState("")
+  const [node, setNode] = useState("")
+  const [line, setLine] = useState("")
+  const [shown, setShown] = useState(0)
+  const siteRule = useSiteRule()
+  const query = useQuery(queries.usage(days, { device, node, line }))
+  const everyone = useQuery(queries.usage(days)).data
+  const devices = useQuery(queries.devices).data?.devices ?? []
+  const names = new Map(devices.map((d) => [d.ip, d.name || d.ip]))
+  const label = (ip: string) => names.get(ip) ?? (ip || "Other")
+  const keep = query.data?.history_days ?? 30
+  const ranges: [number, string][] = [
+    [1, "Today"],
+    [7, "7 days"],
+    [30, "30 days"],
+    [keep, `${keep} days`],
+  ]
+  const lines = everyone?.lines.filter((l) => l.name) ?? []
+  const named = (list: Usage["nodes"]) =>
+    list.map((r) => ({
+      id: r.name,
+      name: r.name ? targetName(r.name) : "Other",
+      count: size(r),
+    }))
+  const known = (everyone?.devices ?? []).filter((d) => d.ip)
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-lg font-semibold tracking-tight">
+          Traffic
+        </h2>
+        <OptionSelect
+          label="Device"
+          className="w-48"
+          value={device}
+          onChange={setDevice}
+          options={[
+            { value: "", label: "All devices" },
+            ...known.map((d) => ({ value: d.ip, label: label(d.ip) })),
+          ]}
         />
-        <Tile
-          to="/clash/protection"
-          title="Protection"
-          className="lg:col-span-2"
-          value={
-            <>
-              {safe.on} of {safe.all} on
-            </>
-          }
-          detail="Leaks, malware and tracking"
-          art={<CornerArt name="shield" />}
-        >
-          <Ring part={safe.on / Math.max(1, safe.all)} size={64}>
-            {Math.round((safe.on / Math.max(1, safe.all)) * 100)}%
-          </Ring>
-        </Tile>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {doors.map(([to, title, detail]) => (
-          <Door
-            key={to}
-            to={to}
-            icon={icons.get(to)!}
-            title={title}
-            detail={detail ?? ""}
+        <OptionSelect
+          label="Node"
+          className="w-40"
+          value={node}
+          onChange={setNode}
+          options={[
+            { value: "", label: "All nodes" },
+            ...(everyone?.nodes ?? [])
+              .filter((n) => n.name)
+              .map((n) => ({ value: n.name, label: targetName(n.name) })),
+          ]}
+        />
+        {lines.length > 1 && (
+          <OptionSelect
+            label="Internet line"
+            className="w-36"
+            value={line}
+            onChange={setLine}
+            options={[
+              { value: "", label: "All lines" },
+              ...lines.map((l) => ({ value: l.name, label: l.name })),
+            ]}
           />
-        ))}
+        )}
+        <Segments
+          label="Period"
+          value={days}
+          onChange={setDays}
+          options={ranges.filter(
+            ([d], i) => d <= keep && ranges.findIndex(([o]) => o === d) === i
+          )}
+        />
+        <FormDialog
+          title="Usage settings"
+          action="Save"
+          trigger={(open) => (
+            <Button variant="outline" disabled={!query.data} onClick={open}>
+              Settings
+            </Button>
+          )}
+          submit={(data) => ({
+            path: "/usage",
+            method: "PUT",
+            body: {
+              plan: {
+                gb: Number(data.get("gb")),
+                day: Number(data.get("day")),
+              },
+              history_days: Number(data.get("history")),
+            },
+            done: "Settings saved",
+          })}
+        >
+          <TextField
+            label="Data plan (GB per month)"
+            name="gb"
+            type="number"
+            min={0}
+            max={100000}
+            required
+            defaultValue={query.data?.plan.gb}
+            hint="0 for no limit"
+          />
+          <TextField
+            label="Plan renews on day"
+            name="day"
+            type="number"
+            min={1}
+            max={28}
+            required
+            defaultValue={query.data?.plan.day}
+          />
+          <TextField
+            label="Keep history (days)"
+            name="history"
+            type="number"
+            min={1}
+            max={90}
+            required
+            defaultValue={keep}
+          />
+        </FormDialog>
       </div>
-    </Page>
+      <Load query={query}>
+        {(u) => {
+          const [down, up] = u.total
+          return (
+            <>
+              <ChartPanel
+                picked={shown}
+                onPick={setShown}
+                figures={[
+                  { label: "Total", value: bytes(down + up) },
+                  { label: DOWN.name, color: DOWN.color, value: bytes(down) },
+                  { label: UP.name, color: UP.color, value: bytes(up) },
+                ]}
+              >
+                {days === 1 ? (
+                  <UsageChart points={u.points} series={SERIES[shown]} />
+                ) : (
+                  <DayBars points={u.points} series={SERIES[shown]} />
+                )}
+              </ChartPanel>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Parts title="Nodes" rows={named(u.nodes)} />
+                {u.plan.gb > 0 && <Plan usage={u} />}
+                {days === 7 && (
+                  <Panel title="By hour" flush>
+                    <Heatmap points={u.points} />
+                  </Panel>
+                )}
+                {lines.length > 1 && (
+                  <Panel title="Internet lines" flush>
+                    <Split rows={named(u.lines)} format={bytes} />
+                  </Panel>
+                )}
+                {!device && (
+                  <Top
+                    title="Devices"
+                    rows={u.devices.map((r) => ({
+                      id: r.ip,
+                      name: label(r.ip),
+                      count: size(r),
+                    }))}
+                    onPick={(r) => r.id && setDevice(r.id)}
+                  />
+                )}
+                <Top
+                  title="Sites"
+                  rows={u.sites.map((r) => ({
+                    name: r.name || "Other",
+                    count: size(r),
+                  }))}
+                  action={(r) =>
+                    r.name === "Other" ? (
+                      <span className="size-7 shrink-0" />
+                    ) : (
+                      <RowMenu label={r.name} items={siteRule(r.name)} />
+                    )
+                  }
+                />
+              </div>
+            </>
+          )
+        }}
+      </Load>
+    </>
   )
 }
 
 export const Route = createFileRoute("/clash/")({
-  loader: load([
-    queries.overview,
-    queries.traffic,
-    queries.usage(1),
-    queries.routing,
-    queries.configs,
-    queries.lines,
-    queries.devices,
-    allLists,
-  ]),
-  component: Clash,
+  loader: load([queries.usage(1), queries.devices, queries.live]),
+  component: Traffic,
 })

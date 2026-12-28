@@ -1,27 +1,37 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, Outlet, useLocation } from "@tanstack/react-router"
-import { useContext } from "react"
-import { Alerts } from "@/components/alerts"
-import { LogOutIcon } from "@/components/icons"
-import { Palette } from "@/components/palette"
+import {
+  LogOutIcon,
+  MonitorIcon,
+  MoonIcon,
+  SunIcon,
+  type Icon,
+} from "@/components/icons"
+import { useContext, type ReactNode } from "react"
 import { Skeletal } from "@/components/skeletal"
-import { TextRoll } from "@/components/text-roll"
-import { ThemeButton } from "@/components/theme-button"
 import { Button } from "@/components/ui/button"
-import { Glide } from "@/components/ui/glide"
 import { api, queries } from "@/lib/api"
-import { TABS } from "@/lib/nav"
 import { Sampling, useQuery } from "@/lib/query"
-import { cn } from "@/lib/utils"
+import { useTheme, type Theme } from "@/lib/theme"
+import { Palette } from "@/components/palette"
 
-export function Logo({ className }: { className?: string }) {
+const TABS = [
+  ["/", "Overview"],
+  ["/common", "Common"],
+  ["/clash", "Clash"],
+  ["/pihole", "Pi-hole"],
+  ["/settings", "Settings"],
+] as const
+
+const THEMES = {
+  system: ["light", MonitorIcon],
+  light: ["dark", SunIcon],
+  dark: ["system", MoonIcon],
+} as const satisfies Record<Theme, unknown>
+
+export function Logo() {
   return (
-    <svg
-      viewBox="0 0 20 20"
-      className={cn("size-5", className)}
-      fill="currentColor"
-      aria-hidden
-    >
+    <svg viewBox="0 0 20 20" className="size-5" fill="currentColor" aria-hidden>
       <path d="M2 4h9v3H2zM9 8.5h9v3H9zM2 13h9v3H2z" />
     </svg>
   )
@@ -29,9 +39,10 @@ export function Logo({ className }: { className?: string }) {
 
 export function Shell() {
   const cache = useQueryClient()
-  const sampling = useContext(Sampling)
   const open = useQuery(queries.me).data?.open
-  const home = useLocation({ select: (l) => l.pathname === "/" })
+  const { theme, setTheme } = useTheme()
+  const inSection = useLocation({ select: (l) => l.pathname !== "/" })
+  const [next, Icon] = THEMES[theme]
   const signOut = async () => {
     await api("/logout", "POST").catch(() => null)
     cache.clear()
@@ -39,63 +50,123 @@ export function Shell() {
   return (
     <div
       id="page"
-      className="relative isolate h-dvh [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto"
+      className="h-dvh [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto"
     >
-      {!home && <div aria-hidden className="wash" />}
-      <header className="page-header sticky top-0 z-30 flex h-20 items-center justify-between gap-4 px-4 [view-transition-name:header] sm:px-10">
-        <Link
-          to="/"
-          className="flex h-11 items-center gap-2.5 rounded-full font-display text-xl font-semibold tracking-tight outline-none focus-visible:underline"
-        >
-          <Logo />
-          Gateway
-        </Link>
-        <nav className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:z-40 max-lg:flex max-lg:justify-center lg:absolute lg:left-1/2 lg:-translate-x-1/2">
-          <ul className="relative isolate flex gap-1 rounded-full p-1 bar">
-            <Glide
-              on="[data-status=active]"
-              className="-z-10 rounded-full bg-primary shadow-sm"
-            />
-            {TABS.map(({ to, label, icon: Icon }) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  activeOptions={{ exact: to === "/" }}
-                  className="roll-over flex h-10 items-center rounded-full px-4.5 text-sm font-medium whitespace-nowrap transition-colors duration-300 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/10 data-[status=active]:text-primary-foreground max-lg:h-13 max-lg:w-16 max-lg:flex-col max-lg:justify-center max-lg:gap-0.5 max-lg:px-0 max-lg:text-[11px]"
-                >
-                  <Icon className="size-5 lg:hidden" aria-hidden />
-                  <TextRoll>{label}</TextRoll>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="flex items-center rounded-full p-1 bar">
-          <Palette />
-          <Alerts />
-          <ThemeButton />
-          {!open && (
+      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-xl [view-transition-name:header]">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-6 px-4 sm:px-6">
+          <Link
+            to="/"
+            className="flex h-14 items-center gap-2.5 text-sm font-semibold"
+          >
+            <Logo />
+            Gateway
+          </Link>
+          <nav className="[scrollbar-width:none] overflow-x-auto max-md:order-last max-md:-mx-4 max-md:w-screen max-md:px-4 max-md:pb-2.5">
+            <ul className="flex gap-1">
+              {TABS.map(([to, label]) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    activeOptions={{ exact: to === "/" }}
+                    className="flex h-8 items-center rounded-full px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:bg-accent data-[status=active]:text-foreground"
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="ml-auto flex items-center gap-1">
+            <Palette />
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Sign out"
-              title="Sign out"
-              onClick={signOut}
+              aria-label={`Theme: ${theme}`}
+              title={`Theme: ${theme}`}
+              onClick={() => setTheme(next)}
             >
-              <LogOutIcon />
+              <Icon />
             </Button>
-          )}
+            {!open && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Sign out"
+                title="Sign out"
+                onClick={signOut}
+              >
+                <LogOutIcon />
+              </Button>
+            )}
+          </div>
         </div>
       </header>
-      <main className="pb-32 [view-transition-name:page] lg:pb-16">
-        {sampling ? (
-          <Skeletal>
-            <Outlet />
-          </Skeletal>
-        ) : (
-          <Outlet />
-        )}
+      <main className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
+        {inSection ? <Outlet /> : <Page />}
       </main>
+    </div>
+  )
+}
+
+/** The page, or its skeleton until React has taken over the prebuilt one. */
+function Page() {
+  return useContext(Sampling) ? (
+    <Skeletal>
+      <Outlet />
+    </Skeletal>
+  ) : (
+    <Outlet />
+  )
+}
+
+export type NavGroup = {
+  heading: ReactNode
+  items: { to: string; label: string; icon: Icon }[]
+}
+
+export function Section({
+  title,
+  groups,
+}: {
+  title: string
+  groups: NavGroup[]
+}) {
+  const sampling = useContext(Sampling)
+  return (
+    <div className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-10">
+      <h1 className="sr-only">{title}</h1>
+      <nav className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 md:sticky md:top-22 md:mx-0 md:grid md:gap-6 md:self-start md:px-0">
+        {groups.map(({ heading, items }, i) => (
+          <div key={i} className="flex gap-1 md:grid">
+            {heading && (
+              <div className="px-3 pb-1 text-xs font-medium text-muted-foreground max-md:hidden">
+                {typeof heading === "string" || !sampling ? (
+                  heading
+                ) : (
+                  <Skeletal>{heading}</Skeletal>
+                )}
+              </div>
+            )}
+            <ul className="flex gap-1 md:grid md:gap-0.5">
+              {items.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    activeOptions={{ exact: !to.endsWith("/devices") }}
+                    className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-accent/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:bg-accent data-[status=active]:font-medium data-[status=active]:text-foreground"
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
+        <Page />
+      </div>
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { encode } from "uqr"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, text, TextField } from "@/components/form"
 import { CopyIcon, MonitorSmartphoneIcon } from "@/components/icons"
-import { Item, Load, Page, Panel, Round } from "@/components/panel"
+import { Load, Panel } from "@/components/panel"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { api, client, queries, useAction, type TwoFactor } from "@/lib/api"
@@ -28,7 +28,7 @@ function QrCode({ value }: { value: string }) {
       role="img"
       aria-label="QR code"
       shapeRendering="crispEdges"
-      className="size-48 shrink-0 rounded-3xl bg-white text-black"
+      className="size-48 shrink-0 rounded-xl border bg-white text-black"
     >
       <path d={path} fill="currentColor" />
     </svg>
@@ -53,7 +53,7 @@ function RecoveryCodes({
       title="Recovery codes"
       footer={
         <>
-          <Button variant="secondary" onClick={() => copy(codes.join("\n"))}>
+          <Button variant="outline" onClick={() => copy(codes.join("\n"))}>
             <CopyIcon />
             Copy
           </Button>
@@ -109,7 +109,7 @@ function TurnOn({
             <>
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline"
                 onClick={() => setOffer(null)}
               >
                 Cancel
@@ -130,7 +130,7 @@ function TurnOn({
               <button
                 type="button"
                 onClick={() => copy(offer.secret)}
-                className="rounded-2xl bg-foreground/[0.06] px-4 py-3 text-left font-mono text-[13px] break-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="rounded-lg bg-muted px-3 py-2 text-left font-mono text-[13px] break-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 title="Copy"
               >
                 {offer.secret}
@@ -163,7 +163,7 @@ function TurnOn({
               Set up
             </Button>
           ) : (
-            <Link to="/settings/passwords" className={buttonVariants()}>
+            <Link to="/settings" className={buttonVariants()}>
               Set a password
             </Link>
           )
@@ -201,7 +201,7 @@ function TurnedOn({ left }: { left: number }) {
           title="Turn off two-step sign-in"
           action="Turn off"
           trigger={(open) => (
-            <Button variant="secondary" onClick={open}>
+            <Button variant="outline" onClick={open}>
               Turn off
             </Button>
           )}
@@ -276,7 +276,7 @@ function Browsers() {
             actions={
               sessions.length > 1 && (
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   disabled={isPending}
                   onClick={() => void others()}
                 >
@@ -286,25 +286,32 @@ function Browsers() {
             }
             flush
           >
-            <ul className="divide-y">
+            <ul className="divide-y border-t">
               {sessions.map((s) => (
-                <Item
+                <li
                   key={s.id}
-                  lead={<Round icon={MonitorSmartphoneIcon} on={s.this} />}
-                  title={s.browser || "Signed in before this update"}
-                  text={[
-                    s.from ?? (s.browser && "At home"),
-                    s.since > 0 && `since ${day(s.since)}`,
-                    !s.this && s.seen > 0 && `last used ${ago(s.seen)}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  className="flex min-h-16 items-center gap-4 px-6 py-3"
                 >
+                  <MonitorSmartphoneIcon className="size-5 shrink-0" />
+                  <span className="grid min-w-0 flex-1 gap-0.5 text-sm">
+                    <span className="truncate font-medium">
+                      {s.browser || "Signed in before this update"}
+                    </span>
+                    <span className="truncate text-[13px] text-muted-foreground">
+                      {[
+                        s.from ?? (s.browser && "At home"),
+                        s.since > 0 && `since ${day(s.since)}`,
+                        !s.this && s.seen > 0 && `last used ${ago(s.seen)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
                   {s.this ? (
                     <Badge variant="secondary">This one</Badge>
                   ) : (
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
                       disabled={isPending}
                       onClick={() =>
@@ -318,7 +325,7 @@ function Browsers() {
                       Sign out
                     </Button>
                   )}
-                </Item>
+                </li>
               ))}
             </ul>
           </Panel>
@@ -331,12 +338,10 @@ function Browsers() {
 function SignInSettings() {
   const query = useQuery(queries.twoFactor)
   return (
-    <Page title="Sign-in">
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Load query={query}>{(state) => <SecondStep state={state} />}</Load>
-        <Browsers />
-      </div>
-    </Page>
+    <>
+      <Load query={query}>{(state) => <SecondStep state={state} />}</Load>
+      <Browsers />
+    </>
   )
 }
 

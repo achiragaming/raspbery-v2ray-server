@@ -10,8 +10,7 @@ import {
 } from "@/components/icons"
 import { LogView, type LogFilter } from "@/components/log-view"
 import { OptionSelect } from "@/components/option-select"
-import { Dot, Enter, Load, Page, Panel, Round } from "@/components/panel"
-import { Segments } from "@/components/segments"
+import { Dot, Load, Panel } from "@/components/panel"
 import { queries, type Connection, type Device, type DnsList } from "@/lib/api"
 import { ago, bytes, pathName } from "@/lib/format"
 import { USES, useInternal, type Use } from "@/lib/internal"
@@ -96,7 +95,7 @@ function InUse({ only }: { only: Use[] }) {
     },
     dns: {
       icon: SearchIcon,
-      to: "/clash/dns",
+      to: "/clash/settings",
       text:
         servers?.map((r) => r.value.replace("/32", "")).join(", ") || "None",
       ok: !!servers?.length || null,
@@ -111,44 +110,48 @@ function InUse({ only }: { only: Use[] }) {
     },
   }
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {only.map((use) => {
-        const { icon, to, text, ok } = rows[use]
-        const mine = open.filter((c) => c.use === use)
-        const sum = mine.reduce((n, c) => n + c.down + c.up, 0)
-        return (
-          <li key={use}>
-            <Link
-              to={to}
-              className="group/tile grid h-48 content-between rounded-[1.75rem] border bg-card p-5 transition-colors duration-300 outline-none hover:border-foreground/20 focus-visible:border-ring"
-            >
-              <span className="flex items-start justify-between">
-                <Round icon={icon} on={mine.length > 0} />
-                <Enter />
-              </span>
-              <span className="grid grid-cols-1 gap-0.5">
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <Dot ok={ok} />
-                  <span className="truncate">{USES[use]}</span>
+    <Panel title="Using the internal network" flush>
+      <ul className="divide-y border-t">
+        {only.map((use) => {
+          const { icon: Icon, to, text, ok } = rows[use]
+          const mine = open.filter((c) => c.use === use)
+          const sum = mine.reduce((n, c) => n + c.down + c.up, 0)
+          return (
+            <li key={use}>
+              <Link
+                to={to}
+                className="flex items-center gap-4 px-6 py-4 outline-none hover:bg-muted/40 focus-visible:bg-muted/40"
+              >
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl border bg-background">
+                  <Icon className="size-5" />
                 </span>
-                <span className="truncate text-[13px] text-muted-foreground">
-                  {text}
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    {USES[use]}
+                    <Dot ok={ok} />
+                  </span>
+                  <span className="truncate text-[13px] text-muted-foreground">
+                    {text}
+                  </span>
                 </span>
-                <span className="text-[13px] text-muted-foreground tabular-nums">
-                  {mine.length} open, {bytes(sum)}
+                <span className="grid shrink-0 justify-items-end gap-0.5 text-sm tabular-nums">
+                  {mine.length} open
+                  <span className="text-[13px] text-muted-foreground">
+                    {bytes(sum)}
+                  </span>
                 </span>
-              </span>
-            </Link>
-          </li>
-        )
-      })}
-    </ul>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </Panel>
   )
 }
 
 type Open = Connection & { use: Use }
 const rowId = (c: Open) => c.id
-const WIDTHS = [0, 200, 180, 110, 110]
+const WIDTHS = [0, 200, 180, 92, 92, 100]
 const COLUMNS: Column<Open>[] = [
   {
     id: "host",
@@ -164,11 +167,17 @@ const COLUMNS: Column<Open>[] = [
   { id: "use", header: "For", accessorFn: (c) => USES[c.use] },
   { id: "path", header: "Route", accessorFn: (c) => pathName(c.path) },
   {
-    id: "size",
-    header: "Data",
-    accessorFn: (c) => c.down + c.up,
-    cell: ({ row: { original: c } }) => (
-      <span className="tabular-nums">{bytes(c.down + c.up)}</span>
+    accessorKey: "down",
+    header: "Down",
+    cell: ({ row }) => (
+      <span className="tabular-nums">{bytes(row.original.down)}</span>
+    ),
+  },
+  {
+    accessorKey: "up",
+    header: "Up",
+    cell: ({ row }) => (
+      <span className="tabular-nums">{bytes(row.original.up)}</span>
     ),
   },
   {
@@ -185,7 +194,7 @@ const COLUMNS: Column<Open>[] = [
 function OpenNow({ only }: { only: Use[] }) {
   const { query, open } = useOpen()
   return (
-    <Panel flush>
+    <Panel title="Open connections" flush>
       <Load query={query}>
         {() => (
           <DataTable
@@ -275,7 +284,6 @@ const PIHOLE: Use[] = ["tunnel", "lists"]
 export function InternalNetwork({ by }: { by: "clash" | "pihole" }) {
   const only = by === "clash" ? ALL : PIHOLE
   const tunnel = useQuery(queries.tunnel).data?.on
-  const [show, setShow] = useState<"open" | "log">("open")
   const [picked, setLog] = useState("routes")
   const log = picked === "tunnel" && !tunnel ? "routes" : picked
   const source = by === "pihole" && (
@@ -292,32 +300,16 @@ export function InternalNetwork({ by }: { by: "clash" | "pihole" }) {
     />
   )
   return (
-    <Page
-      title="Internal network"
-      actions={
-        <Segments
-          label="Show"
-          value={show}
-          onChange={setShow}
-          options={[
-            ["open", "Open now"],
-            ["log", "Log"],
-          ]}
-        />
-      }
-    >
-      {show === "open" ? (
-        <>
-          <InUse only={only} />
-          <OpenNow only={only} />
-        </>
-      ) : log === "lookups" ? (
+    <>
+      <InUse only={only} />
+      <OpenNow only={only} />
+      {log === "lookups" ? (
         <LookupLog source={source} />
       ) : log === "tunnel" ? (
         <TunnelLog source={source} />
       ) : (
         <RouteLog only={only} source={source} />
       )}
-    </Page>
+    </>
   )
 }

@@ -422,6 +422,19 @@ mod tests {
     }
 
     #[test]
+    fn a_backup_moves_into_the_range_the_devices_have_now() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.devices.insert("192.168.8.150".into(), Device { name: "pc".into(), ..Device::default() });
+        assert_eq!(s.clone().at_home_in("192.168.8.0/24").unwrap(), s);
+        let there = s.clone().at_home_in("192.168.50.0/24").unwrap();
+        assert_eq!(there.devices["192.168.50.150"].name, "pc");
+        assert_eq!((there.devices.len(), &*there.pihole.dhcp_start), (1, "192.168.50.150"));
+        assert_eq!(there.at_home_in("192.168.8.0/24").unwrap(), s);
+        assert!(s.at_home_in("192.168.50.0/28").is_err());
+    }
+
+    #[test]
     fn protection_comes_first_but_never_cuts_off_the_home_network() {
         let (p, c) = (profile(), cfg());
         let mut s = State::import(&p, &c);

@@ -601,6 +601,19 @@ impl State {
         Ok(s)
     }
 
+    /// A backup from before the devices got their range, moved into it. Its DHCP range tells where it is from.
+    pub fn at_home_in(self, now: &str) -> Result<State, String> {
+        let bits = now.split_once('/').and_then(|(_, b)| b.parse::<u32>().ok());
+        let (Ok(start), Some(bits)) = (self.pihole.dhcp_start.parse::<Ipv4Addr>(), bits) else { return Ok(self) };
+        if in_subnet(start, now) {
+            return Ok(self);
+        }
+        // Home networks are rarely smaller than this, and a device without a place has to be noticed.
+        let bits = bits.min(24);
+        let mask = u32::MAX.checked_shl(32 - bits).unwrap_or(0);
+        self.moved(&format!("{}/{bits}", Ipv4Addr::from(u32::from(start) & mask)), now)
+    }
+
     /// With schedules and pauses worked into the devices' routes.
     pub fn at(&self, now: Clock) -> State {
         let mut state = self.clone();

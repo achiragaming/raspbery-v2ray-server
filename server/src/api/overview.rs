@@ -34,7 +34,12 @@ pub async fn overview(app: &App) -> Res {
     let problems = app.clash.problems.borrow();
     let recent: Vec<Value> = problems.iter().rev().take(20).map(|(t, m)| json!({"time": t, "text": m})).collect();
     let hour = problems.iter().filter(|(t, _)| now() - t < 3600).count();
+    let mut internet = app.monitor.internet.describe();
+    if let Some(ip) = internet["culprit"]["ip"].as_str().map(String::from) {
+        internet["culprit"]["name"] = json!(st.devices.get(&ip).map(|d| &d.name).filter(|n| !n.is_empty()));
+    }
     Ok(json!({
+        "internet": internet,
         "clash": {"up": version.is_ok(), "version": version.ok().map(|v| v["version"].clone())},
         "active": proxies["proxies"][VPN]["now"], "default": st.default_target, "nodes": nodes,
         "connections": conns["connections"].as_array().map(Vec::len).unwrap_or(0),

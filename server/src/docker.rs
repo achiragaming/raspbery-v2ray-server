@@ -12,7 +12,8 @@ const LIMIT: Duration = Duration::from_secs(60);
 /// Docker answers only once the registry did.
 const PULL_LIMIT: Duration = Duration::from_secs(40);
 const HELPER_PATH: &str = "/containers/gateway-helper";
-const HELPER: &str = "/containers/gateway-helper?force=1";
+/// Together with the unnamed volume that Clash's image asks for.
+const HELPER: &str = "/containers/gateway-helper?force=1&v=1";
 pub const CONTAINERS: [&str; 2] = ["clash", "pihole"];
 
 pub struct Docker {
@@ -146,7 +147,7 @@ impl Docker {
     }
 
     pub async fn remove(&self, name: &str) -> Result<(), String> {
-        self.raw("DELETE", &format!("/containers/{name}?force=1"), None, LIMIT).await.map(|_| ())
+        self.raw("DELETE", &format!("/containers/{name}?force=1&v=1"), None, LIMIT).await.map(|_| ())
     }
 
     /// Download an image over the machine's connection, with every step Docker reports.

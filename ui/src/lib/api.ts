@@ -102,6 +102,23 @@ export type Container = {
   error?: string
 }
 export type Overview = {
+  internet: {
+    slow: boolean
+    silent: boolean
+    /** Milliseconds, now and at a quiet moment. */
+    ms: number | null
+    usual: number | null
+    down: number
+    up: number
+    culprit: {
+      ip: string
+      name?: string | null
+      service: string
+      upload: boolean
+      rate: number
+      share: number
+    } | null
+  }
   clash: { up: boolean; version: string | null }
   active: string | null
   default: string

@@ -13,6 +13,7 @@ import {
   UsageChart,
   type History,
 } from "@/components/charts"
+import { InternetStatus } from "@/components/internet-status"
 import { LiveChart, type Sample } from "@/components/live-chart"
 import { OptionSelect, targetOptions } from "@/components/option-select"
 import {
@@ -286,6 +287,7 @@ function Overview() {
                 {o.sync_error}
               </p>
             )}
+            <InternetStatus o={o} />
             <Traffic />
             <Glances o={o} />
             <div className="grid gap-6 lg:grid-cols-2">

@@ -12,6 +12,7 @@ mod monitor;
 mod newline;
 mod pihole;
 mod state;
+mod status;
 mod usage;
 
 use std::{

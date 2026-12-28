@@ -3,6 +3,7 @@ use crate::{
     app::App,
     clash::now,
     state::{VPN, node_name, write_atomic},
+    status::Status,
     usage::Usage,
 };
 use gateway_runtime::{join, sleep};
@@ -37,6 +38,7 @@ pub struct Monitor {
     known: RefCell<Option<BTreeSet<String>>>,
     status: RefCell<BTreeMap<String, bool>>,
     exit: RefCell<String>,
+    pub internet: Status,
 }
 
 fn read<T: for<'a> Deserialize<'a>>(path: PathBuf) -> Option<T> {
@@ -45,7 +47,10 @@ fn read<T: for<'a> Deserialize<'a>>(path: PathBuf) -> Option<T> {
 
 impl Monitor {
     pub fn new(dir: PathBuf) -> Self {
+        let internet = Status::default();
+        internet.load(read(dir.join("response-times.json")).unwrap_or_default());
         Monitor {
+            internet,
             usage: RefCell::new(read(dir.join("usage.json")).unwrap_or_default()),
             events: RefCell::new(read(dir.join("events.json")).unwrap_or_default()),
             known: RefCell::new(read(dir.join("known-devices.json"))),
@@ -65,6 +70,7 @@ impl Monitor {
     pub fn save(&self, keep_days: i64) {
         self.usage.borrow_mut().trim(&Zoned::now(), keep_days);
         self.write("usage.json", &*self.usage.borrow());
+        self.write("response-times.json", &self.internet.usual_times());
     }
 
     pub fn note(&self, ok: Option<bool>, text: String) {
@@ -95,6 +101,22 @@ impl Monitor {
             }
         }
         let exit = proxies["proxies"][VPN]["now"].as_str().unwrap_or("");
+        // A group can use a group.
+        let mut node = exit;
+        while let Some(next) = proxies["proxies"][node]["now"].as_str().filter(|n| !n.is_empty() && *n != node) {
+            node = next;
+        }
+        let ms = proxies["proxies"][node]["history"].as_array().and_then(|h| h.last()?["delay"].as_u64());
+        if let Some(ms) = ms {
+            self.internet.answered(Some(ms).filter(|ms| *ms > 0));
+        }
+        let reason = self.internet.culprit().map(|c| {
+            let name = app.state().devices.get(&c.ip).map(|d| d.name.clone()).filter(|n| !n.is_empty()).unwrap_or(c.ip);
+            format!("{name} was {} {}", if c.upload { "uploading to" } else { "downloading from" }, c.service)
+        });
+        if let Some(text) = self.internet.follow(self.internet.slow() || self.internet.silent(), reason.unwrap_or_default(), now()) {
+            self.note(None, text);
+        }
         let before = self.exit.replace(exit.into());
         if !before.is_empty() && !exit.is_empty() && before != exit {
             self.note(None, format!("VPN switched from {before} to {exit}"));
@@ -127,6 +149,7 @@ impl Monitor {
         loop {
             if let Ok(connections) = app.clash.get(&["connections"]).await {
                 self.usage.borrow_mut().record(&connections, &Zoned::now());
+                self.internet.record(&connections);
             }
             if tick.is_multiple_of(15) {
                 self.health(app).await;

@@ -114,10 +114,14 @@ network() { # name, card, addresses from the end
 network pihole_net macvlan-pihole 8
 network clash_net macvlan-clash 4
 
-echo net.ipv4.ip_forward=1 > /etc/sysctl.d/99-gateway.conf
-sysctl -q -p /etc/sysctl.d/99-gateway.conf
 modprobe tun 2>/dev/null || true
-echo tun > /etc/modules-load.d/gateway.conf
+printf 'tun\ntcp_bbr\n' > /etc/modules-load.d/gateway.conf
+echo net.ipv4.ip_forward=1 > /etc/sysctl.d/99-gateway.conf
+if modprobe tcp_bbr 2>/dev/null; then
+  # One big upload no longer slows down everyone else. Clash's container takes this over from the machine.
+  printf 'net.ipv4.tcp_congestion_control=bbr\nnet.ipv4.tcp_notsent_lowat=131072\n' >> /etc/sysctl.d/99-gateway.conf
+fi
+sysctl -q -p /etc/sysctl.d/99-gateway.conf
 
 # Shares the line fairly between devices.
 cat > /etc/systemd/system/fq-codel.service <<EOF

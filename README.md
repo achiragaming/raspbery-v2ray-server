@@ -2,9 +2,31 @@
 
 Pi-hole, Clash (mihomo) and one dashboard for both. All devices at home go through it.
 
+![Overview](docs/overview.png)
+
 ```
 device -> Pi-hole (blocks ads, gives out addresses) -> Clash (decides the route) -> VPN or direct
 ```
+
+### It tells you who is slowing things down
+
+![A phone's backup is slowing down the internet, with a button to pause it](docs/slow.png)
+
+### Every device, and what it is doing
+
+![Devices with their route and traffic, and a pause menu on each](docs/devices.png)
+
+| One device up close | Protection for the whole network |
+| --- | --- |
+| ![One device: what it is, its apps and its lookups](docs/device.png) | ![Switches that protect every device](docs/protection.png) |
+
+### See where everything goes
+
+![Diagram of the network, rules, groups, nodes and internet lines](docs/diagram.png)
+
+| Traffic by node, line, device and site | What every device looks up, and what is blocked |
+| --- | --- |
+| ![Traffic](docs/traffic.png) | ![Pi-hole activity](docs/pihole.png) |
 
 ## You need
 
@@ -46,11 +68,11 @@ Pi-hole's own website is off, and Clash's control port answers only the dashboar
 
 | Tab | What it has |
 | --- | --- |
-| Overview | Traffic, nodes, containers, events |
-| Common | Devices (route, DNS, pause), schedules, site lookup, internet lines, system config |
-| Clash | Traffic by node, line, device and site, connections, logs, and configs, each with its own diagram, nodes, groups, rules, services and rule sets |
-| Pi-hole | Activity, sites by device, query log, logs, lists, domains, clients, local records, DHCP |
-| Settings | Passwords, addresses, containers, backups, restart and shut down |
+| Overview | What is slowing the internet down, traffic, nodes, containers, events |
+| Common | All devices, schedules, site lookup, system config |
+| Clash | Traffic by node, line, device and site, devices (route, pause the internet), protection, connections, internal network (what Clash, Pi-hole and the tunnel do themselves), logs, internet lines, and configs, each with its own diagram, nodes, groups, rules, services and rule sets |
+| Pi-hole | Activity, devices (filter, pause DNS, sites), query log, internal network, logs, lists, domains, clients, local records, DHCP |
+| Settings | Passwords, addresses, remote access, containers, backups, restart and shut down |
 
 A change that leaves no working VPN node is undone. Older versions are under Settings, Backups.
 
@@ -58,9 +80,20 @@ What connects Pi-hole and Clash is applied on top of every config and can't be c
 
 The three addresses can be changed later under Settings, Addresses.
 
+## From outside your home
+
+Settings, Remote access opens the dashboard through a Cloudflare tunnel. Nothing has to be opened on the router. Take a quick link, which needs no account and changes whenever Pi-hole restarts, or an address on your own domain. The tunnel goes to the internet through Clash, like Pi-hole. It works only with a dashboard password. An address that guesses wrong five times has to wait 15 minutes, and every sign-in from outside is listed on the overview.
+
 ## A second internet line
 
-Put in a second network card, connect it to the other router and add it under Common, Internet lines. The two routers need different address ranges. Clash then shares connections between the lines, or keeps one as a backup.
+Put in a second network card, connect it to the other router and add it under Clash, Internet lines. The two routers need different address ranges. There you also choose how the lines are used:
+
+| Choice | What it does |
+| --- | --- |
+| Share the load | Spreads connections over all lines, in the proportion you set |
+| Share, one line per site | The same, but a device stays on one line for each site |
+| Fastest line | Everything uses the line with the lowest ping |
+| Backup | One line does everything, the others take over when it fails |
 
 ## Problems
 
@@ -100,4 +133,3 @@ This needs Docker. It builds the dashboard and writes `gateway-install.sh`. With
 cd server && cargo fmt --check && cargo clippy --all-targets && cargo test
 cd ui && npm ci && npm run lint && npm run build
 ```
-

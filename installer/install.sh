@@ -2,8 +2,7 @@
 # Installs the gateway on Debian or Ubuntu, or upgrades it. Run as root.
 #   bash gateway-install.sh           install or upgrade
 #   bash gateway-install.sh remove    take it off again, settings stay in /opt/gateway
-# The dashboard then sets up Clash and Pi-hole.
-# Any value below can be set beforehand, for example: PIHOLE_IP=192.168.1.10 bash gateway-install.sh
+# It asks for the dashboard's address and password. The rest is set up in the browser.
 set -euo pipefail
 
 DIR=/opt/gateway
@@ -30,7 +29,7 @@ if [[ "${1:-}" == remove ]]; then
 fi
 
 # ---- Settings: what was chosen before, then what was given, then what the network looks like
-given=$(for v in HOST_IFACE LAN_SUBNET LAN_GATEWAY WEB_IP PIHOLE_IP CLASH_IP DHCP_START DHCP_END DASHBOARD_PORT TZ; do [[ -z "${!v:-}" ]] || printf '%s=%q\n' $v "${!v}"; done)
+given=$(for v in HOST_IFACE LAN_SUBNET LAN_GATEWAY WEB_IP DASHBOARD_PORT TZ; do [[ -z "${!v:-}" ]] || printf '%s=%q\n' $v "${!v}"; done)
 mkdir -p "$DIR"/{data,clash,profiles}
 fresh=yes
 for f in "$DIR/.env" "$DIR/data/addresses"; do
@@ -44,53 +43,45 @@ HOST_IFACE=${HOST_IFACE:-$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/
 LAN_GATEWAY=${LAN_GATEWAY:-$(ip route show default | sed -n 's/^default via \([^ ]*\).*/\1/p' | head -1)}
 LAN_SUBNET=${LAN_SUBNET:-$(ip route show dev "$HOST_IFACE" proto kernel scope link | sed -n 's/^\([0-9./]*\) .*/\1/p' | head -1)}
 MY_IP=$(ip -4 -o addr show dev "$HOST_IFACE" | awk '{split($4, a, "/"); print a[1]; exit}')
-NET=${LAN_SUBNET%.*}
-DHCP_START=${DHCP_START:-$NET.150}
-DHCP_END=${DHCP_END:-$NET.200}
 DASHBOARD_PORT=${DASHBOARD_PORT:-8088}
 TZ=${TZ:-$(cat /etc/timezone 2>/dev/null || timedatectl show -p Timezone --value 2>/dev/null || echo UTC)}
 
-# The four addresses around one, which keeps the two Docker networks apart.
-around() { echo "${1%.*}.$(( ${1##*.} / 4 * 4 ))/30"; }
-
 number() { local a b c d; IFS=. read -r a b c d <<< "$1"; echo $(( (a << 24) + (b << 16) + (c << 8) + d )); }
-problem() { # address: why it can't be used
-  [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { echo "That isn't an address like $NET.202"; return; }
-  local ip mask; ip=$(number "$1"); mask=$(( 0xffffffff << (32 - ${LAN_SUBNET#*/}) & 0xffffffff ))
-  if (( (ip & mask) != ($(number "${LAN_SUBNET%/*}") & mask) )); then echo "$1 isn't in your network, $LAN_SUBNET"
-  elif [[ "$1" == "$LAN_GATEWAY" || "$1" == "$MY_IP" ]]; then echo "$1 is your router or this computer"
-  elif (( ip >= $(number "$DHCP_START") && ip <= $(number "$DHCP_END") )); then echo "$DHCP_START to $DHCP_END are given out to devices. Choose one outside"
+address() { echo "$(( $1 >> 24 & 255 )).$(( $1 >> 16 & 255 )).$(( $1 >> 8 & 255 )).$(( $1 & 255 ))"; }
+size=$(( 1 << (32 - ${LAN_SUBNET#*/}) )); first=$(number "${LAN_SUBNET%/*}")
+
+problem() { # address: why the dashboard can't have it
+  [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { echo "That isn't an address like $MY_IP"; return; }
+  local ip; ip=$(number "$1")
+  if [[ "$1" == "$MY_IP" ]]; then return
+  elif (( ip <= first || ip >= first + size - 1 )); then echo "$1 isn't in your network, $LAN_SUBNET"
+  elif [[ "$1" == "$LAN_GATEWAY" ]]; then echo "$1 is your router"
   elif ping -c 1 -W 1 "$1" &>/dev/null; then echo "$1 is taken by another device"
   fi
 }
-choose() { # variable, name, suggestion
-  local ip why
-  while true; do
-    ip=${!1:-$3}
-    if [[ $asking == yes ]]; then read -rp "  Address for $2 [$ip]: " why </dev/tty; ip=${why:-$ip}; fi
-    why=
-    [[ "$1" == WEB_IP && "$ip" == "$MY_IP" ]] || why=$(problem "$ip")
-    [[ "$1" == WEB_IP || "$ip" != "$WEB_IP" ]] || why="$ip is the dashboard's"
-    [[ -n "$why" || "$1" != CLASH_IP || "$(around "$ip")" != "$(around "$PIHOLE_IP")" ]] || why="$ip is too close to Pi-hole's $PIHOLE_IP. Leave at least 4 between them"
-    [[ -n "$why" ]] || break
-    [[ $asking == yes ]] || stop "$why"
-    say "$why"
-  done
-  printf -v "$1" %s "$ip"
-}
 
+asking=yes; [[ "${1:-}" != -y ]] && { : </dev/tty; } 2>/dev/null || asking=no
 if [[ $fresh == yes ]]; then
-  asking=yes; [[ "${1:-}" != -y ]] && { : </dev/tty; } 2>/dev/null || asking=no
   command -v ping &>/dev/null || { apt-get update -qq; apt-get install -y -qq iputils-ping >/dev/null; }
   echo
-  say "Network card   $HOST_IFACE, $MY_IP"
-  say "Router         $LAN_GATEWAY"
+  while true; do
+    if [[ $asking == yes ]]; then read -rp "  IP address for the dashboard [${WEB_IP:-$MY_IP}]: " answer </dev/tty; WEB_IP=${answer:-${WEB_IP:-$MY_IP}}; fi
+    why=$(problem "${WEB_IP:-$MY_IP}")
+    [[ -n "$why" ]] || break
+    [[ $asking == yes ]] || stop "$why"
+    say "$why"; WEB_IP=
+  done
+fi
+if [[ ! -f "$DIR/data/login" ]]; then
+  while [[ $asking == yes ]]; do
+    read -rsp "  Password for the dashboard: " PASSWORD </dev/tty; echo
+    if (( ${#PASSWORD} < 8 )); then say "Use at least 8 characters"; continue; fi
+    read -rsp "  Once more: " again </dev/tty; echo
+    [[ "$PASSWORD" != "$again" ]] || break
+    say "They aren't the same"
+  done
+  [[ -z "${PASSWORD:-}" ]] || (umask 077; printf %s "$PASSWORD" > "$DIR/data/login.first-password")
   echo
-  choose WEB_IP "the dashboard" "$MY_IP"
-  choose PIHOLE_IP Pi-hole "$NET.202"
-  choose CLASH_IP Clash "$NET.206"
-  echo
-  if [[ $asking == yes ]]; then read -rp "  Install? [Y/n] " answer </dev/tty; [[ "${answer:-y}" == [Yy]* ]] || exit 0; fi
 fi
 
 WEB_IP=${WEB_IP:-$MY_IP}
@@ -105,25 +96,23 @@ fi
 
 # ---- One virtual card each, so that both have their own address on the home network
 say "Setting up the network"
-card() { # name, address
-  ip link show "$1" &>/dev/null || ip link add "$1" link "$HOST_IFACE" type macvlan mode bridge
-  ip link set "$1" up
-  ip route replace "$2/32" dev "$1" metric 10
-  printf '[NetDev]\nName=%s\nKind=macvlan\n\n[MACVLAN]\nMode=bridge\n' "$1" > "/etc/systemd/network/10-$1.netdev"
-  printf '[Match]\nName=%s\n\n[Network]\n\n[Route]\nDestination=%s/32\nMetric=10\n' "$1" "$2" > "/etc/systemd/network/10-$1.network"
-}
-card macvlan-pihole "$PIHOLE_IP"
-card macvlan-clash "$CLASH_IP"
+for card in $CARDS; do
+  ip link show "$card" &>/dev/null || ip link add "$card" link "$HOST_IFACE" type macvlan mode bridge
+  ip link set "$card" up
+  printf '[NetDev]\nName=%s\nKind=macvlan\n\n[MACVLAN]\nMode=bridge\n' "$card" > "/etc/systemd/network/10-$card.netdev"
+  printf '[Match]\nName=%s\n\n[Network]\n' "$card" > "/etc/systemd/network/10-$card.network"
+done
 parent=/etc/systemd/network/10-macvlan-parent.network
 [[ -f $parent ]] || { printf '[Match]\nName=%s\n\n[Network]\n' "$HOST_IFACE"; for c in $CARDS; do echo "MACVLAN=$c"; done; } > $parent
 systemctl enable --now systemd-networkd &>/dev/null || true
 
-network() { # name, card, address
+# Docker wants a range of its own for each. The dashboard gives both containers a fixed address, so nothing is taken from there.
+network() { # name, card, addresses from the end
   docker network inspect "$1" &>/dev/null ||
-    docker network create --driver macvlan --subnet "$LAN_SUBNET" --ip-range "$(around "$3")" --opt parent="$2" "$1" >/dev/null
+    docker network create --driver macvlan --subnet "$LAN_SUBNET" --ip-range "$(address $(( first + size - $3 )))/30" --opt parent="$2" "$1" >/dev/null
 }
-network pihole_net macvlan-pihole "$PIHOLE_IP"
-network clash_net macvlan-clash "$CLASH_IP"
+network pihole_net macvlan-pihole 8
+network clash_net macvlan-clash 4
 
 echo net.ipv4.ip_forward=1 > /etc/sysctl.d/99-gateway.conf
 sysctl -q -p /etc/sysctl.d/99-gateway.conf
@@ -158,14 +147,14 @@ LAN_GATEWAY=$LAN_GATEWAY
 LAN_DNS=${LAN_DNS:-$LAN_GATEWAY}
 MACHINE_IP=$MY_IP
 WEB_IP=$WEB_IP
-PIHOLE_IP=$PIHOLE_IP
-CLASH_IP=$CLASH_IP
+PIHOLE_IP=${PIHOLE_IP:-}
+CLASH_IP=${CLASH_IP:-}
 CLASH_PORT=${CLASH_PORT:-9090}
 CLASH_SECRET=${CLASH_SECRET:-}
 PIHOLE_PASSWORD=${PIHOLE_PASSWORD:-}
 VPS_PROFILE_NAME=${VPS_PROFILE_NAME:-}
-DHCP_START=$DHCP_START
-DHCP_END=$DHCP_END
+DHCP_START=${DHCP_START:-}
+DHCP_END=${DHCP_END:-}
 DHCP_LEASE_TIME=${DHCP_LEASE_TIME:-24h}
 DHCP_DOMAIN=${DHCP_DOMAIN:-lan}
 DASHBOARD_PORT=$DASHBOARD_PORT
@@ -195,7 +184,7 @@ docker logs gateway-dashboard 2>&1 | grep -q listening || { docker logs gateway-
 echo
 say "Dashboard      http://$url"
 code=$(docker logs gateway-dashboard 2>&1 | sed -n 's/.*SETUP CODE: \([0-9A-F]*\).*/\1/p' | tail -1)
-[[ -z "$code" ]] || say "Setup code     $code"
+[[ -f "$DIR/data/login" || -z "$code" ]] || say "Setup code     $code"
 if [[ $fresh == yes ]]; then
   echo
   say "Open it to finish the setup."

@@ -3,8 +3,8 @@
 #   --full       also packs Clash and Pi-hole, for a computer that can't reach Docker's servers
 #   --no-build   uses the dashboard image that is already there
 set -euo pipefail
-cd "$(dirname "$0")"
-[[ " $* " == *" --no-build "* ]] || docker build -t gateway-dashboard:latest dashboard
+cd "$(dirname "$0")/.."
+[[ " $* " == *" --no-build "* ]] || docker build -t gateway-dashboard:latest .
 files=$(mktemp -d); trap 'rm -rf "$files"' EXIT
 docker save gateway-dashboard:latest > "$files/image.tar"
 if [[ " $* " == *" --full "* ]]; then
@@ -13,6 +13,6 @@ if [[ " $* " == *" --full "* ]]; then
   done
   docker save metacubex/mihomo:latest pihole/pihole:latest > "$files/more.tar"
 fi
-tr -d '\r' < dashboard/seccomp.json > "$files/seccomp.json"
-{ tr -d '\r' < install.sh; tar -C "$files" -czf - .; } > gateway-install.sh
+tr -d '\r' < installer/seccomp.json > "$files/seccomp.json"
+{ tr -d '\r' < installer/install.sh; tar -C "$files" -czf - .; } > gateway-install.sh
 ls -lh gateway-install.sh

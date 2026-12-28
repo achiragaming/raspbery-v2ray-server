@@ -9,4 +9,11 @@ for p in udp tcp; do
   iptables -t nat -A POSTROUTING -p $p -d "$PIHOLE_IP" --dport 53 -j MASQUERADE
 done
 
+# Only the dashboard, and this container itself, may control Clash.
+if [ -n "$DASHBOARD_IP" ]; then
+  for port in $PRIVATE_PORTS; do
+    iptables -A INPUT -p tcp --dport $port ! -i lo ! -s "$DASHBOARD_IP" -j DROP
+  done
+fi
+
 exec /mihomo -d /root/.config/mihomo

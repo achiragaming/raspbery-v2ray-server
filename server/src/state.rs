@@ -284,6 +284,14 @@ fn valid_name(s: &str) -> bool {
     !s.trim().is_empty() && s.chars().count() <= 60 && !s.contains([',', '/']) && !s.chars().any(char::is_control)
 }
 
+/// The address `part` of 256 into a network, so `202` gives .202 in a usual one.
+pub fn address_at(cidr: &str, part: u32) -> Option<String> {
+    let (net, bits) = cidr.split_once('/')?;
+    let size = 1u64 << 32u32.checked_sub(bits.parse().ok()?)?;
+    let step = if size >= 256 { part } else { (u64::from(part) * size / 256) as u32 };
+    Some(Ipv4Addr::from(u32::from(net.parse::<Ipv4Addr>().ok()?).checked_add(step)?).to_string())
+}
+
 pub fn in_subnet(ip: Ipv4Addr, cidr: &str) -> bool {
     let Some((net, bits)) = cidr.split_once('/') else { return false };
     let (Ok(net), Ok(bits)) = (net.parse::<Ipv4Addr>(), bits.parse::<u32>()) else { return false };
@@ -662,6 +670,11 @@ impl State {
     }
 
     pub fn validate(&self, cfg: &Config) -> Result<(), String> {
+        self.validate_with(cfg, [&cfg.clash_ip, &cfg.pihole_ip])
+    }
+
+    /// With addresses for Clash and Pi-hole that are yet to be taken into use.
+    pub fn validate_with(&self, cfg: &Config, ours: [&str; 2]) -> Result<(), String> {
         if !valid_name(&self.config) || self.saved.contains_key(&self.config) || !self.saved.keys().all(|n| valid_name(n)) {
             return Err("Every config needs its own name, without commas or slashes".into());
         }
@@ -699,7 +712,7 @@ impl State {
         if a > b || !in_subnet(a, &cfg.lan_subnet) || !in_subnet(b, &cfg.lan_subnet) {
             return Err(format!("The DHCP range must be inside {} with the start before the end", cfg.lan_subnet));
         }
-        for fixed in [&cfg.clash_ip, &cfg.pihole_ip, &cfg.lan_gateway] {
+        for fixed in [ours[0], ours[1], &cfg.lan_gateway] {
             if fixed.parse::<Ipv4Addr>().is_ok_and(|f| f >= a && f <= b) {
                 return Err(format!("The DHCP range includes {fixed}, which is already in use"));
             }

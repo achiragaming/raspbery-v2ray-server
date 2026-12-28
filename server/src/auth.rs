@@ -5,7 +5,7 @@ use argon2::{
 };
 use blake2::{Blake2s256, Digest};
 use gateway_runtime::{sleep, spawn_blocking, sync::Mutex};
-use std::{cell::RefCell, collections::HashMap, fs, path::PathBuf, time::Duration};
+use std::{cell::RefCell, collections::HashMap, fs, path::{Path, PathBuf}, time::Duration};
 
 /// Kept instead of a hash when the dashboard is used without a password.
 const NO_PASSWORD: &str = "none";
@@ -51,11 +51,23 @@ pub fn check_strength(p: &str) -> Result<(), String> {
     }
 }
 
+/// The password that was chosen in the installer.
+fn given(file: &Path) -> Result<Option<String>, String> {
+    let note = file.with_extension("first-password");
+    let Ok(password) = fs::read_to_string(&note) else { return Ok(None) };
+    let password = password.trim_end_matches(['\r', '\n']);
+    check_strength(password)?;
+    let hash = hash(password.to_string())?;
+    write_atomic(file, hash.as_bytes()).map_err(|e| e.to_string())?;
+    fs::remove_file(note).map_err(|e| e.to_string())?;
+    Ok(Some(hash))
+}
+
 impl Auth {
     pub fn new(file: PathBuf) -> Result<Self, String> {
         let hash = match fs::read_to_string(&file) {
             Ok(h) => Some(h.trim().to_string()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => given(&file)?,
             Err(e) => return Err(e.to_string()),
         };
         // Without a code, whoever opened the page first on the LAN could claim it.
@@ -202,6 +214,10 @@ mod tests {
         assert!(c.is_open() && !c.needs_setup() && c.login("none").await.is_err());
         c.change("", "back-again").await.unwrap();
         assert!(!c.is_open() && c.login("back-again").await.is_ok());
+        let _ = (fs::remove_file(f.with_extension("sessions")), fs::remove_file(&f));
+        fs::write(f.with_extension("first-password"), "from-the-installer\n").unwrap();
+        let d = Auth::new(f.clone()).unwrap();
+        assert!(!d.needs_setup() && d.login("from-the-installer").await.is_ok() && !f.with_extension("first-password").exists());
         let _ = (fs::remove_file(f.with_extension("sessions")), fs::remove_file(f));
     }
 }

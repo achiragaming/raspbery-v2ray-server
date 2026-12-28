@@ -22,9 +22,9 @@ Thumbs.db
 *.swo
 
 # Dashboard
-dashboard/data/
-dashboard/target/
-dashboard/ui/dist/
+server/target/
+ui/dist/
+ui/dist-ssr/
 
-# Built by make-installer.sh
+# Built by installer/build.sh
 gateway-install.sh

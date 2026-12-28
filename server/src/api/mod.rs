@@ -124,6 +124,7 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
         ("POST", ["password"]) => session::password(app, body(r)?, cookie).await,
 
         ("GET", ["install"]) => install::show(app).await,
+        ("POST", ["install", "download"]) => install::download(app),
         ("POST", ["install"]) => install::start(app, body(r)?).await,
 
         ("GET", ["overview"]) => overview::overview(app).await,

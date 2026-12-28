@@ -1,7 +1,7 @@
 use gateway_http::server::Response;
 
 #[derive(rust_embed::Embed)]
-#[folder = "ui/dist"]
+#[folder = "../ui/dist"]
 struct Ui;
 
 /// Files are gzipped at build time. Unknown paths get the app, which does its own routing.

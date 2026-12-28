@@ -302,16 +302,15 @@ export type Addresses = {
   card: string
 }
 export type Installation = {
-  started: boolean
-  ready: boolean
-  containers: Container[]
-  network: {
-    subnet: string
-    router: string
-    pihole: string
-    clash: string
-    card: string
-  }
+  step: "new" | "download" | "started" | "ready"
+  containers: (Container & { downloaded: boolean })[]
+  card: string
+  subnet: string
+  router: string
+  gateway: string
+  dns: string
+  dhcp: [start: string, end: string]
+  servers: string[]
 }
 
 export class ApiError extends Error {

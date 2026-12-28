@@ -1,5 +1,5 @@
 //! Talks to Docker's socket. Only the two containers below can ever be touched, plus one short-lived helper.
-use crate::{http, newline};
+use crate::{engine::CLASH_IMAGE, http, newline};
 use gateway_http::{
     client::{Client, Server},
     url::encode,
@@ -231,8 +231,9 @@ impl Docker {
 
     async fn help(&self, script: &str, env: &[String], host: Value) -> Result<String, String> {
         let _ = self.raw("DELETE", HELPER, None, LIMIT).await;
+        let image = self.find("clash").await?.map_or(json!(CLASH_IMAGE), |c| c["Image"].clone());
         let container = json!({
-            "Image": self.inspect("clash").await?["Image"], "Entrypoint": ["sh", "-c", script], "Cmd": [], "Env": env,
+            "Image": image, "Entrypoint": ["sh", "-c", script], "Cmd": [], "Env": env,
             "HostConfig": host
         });
         self.raw("POST", "/containers/create?name=gateway-helper", Some(container), LIMIT).await?;

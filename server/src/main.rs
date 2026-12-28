@@ -76,21 +76,24 @@ impl Config {
         let opt = |k: &str, d: &str| value(k).unwrap_or_else(|| d.to_string());
         let need = |k: &str| value(k).ok_or(format!("{k} is missing from .env"));
         let port = |k: &str, d: &str| opt(k, d).parse::<u16>().map_err(|_| format!("{k} is not a port"));
-        let pihole_ip = need("PIHOLE_IP")?;
+        let lan_subnet = need("LAN_SUBNET")?;
+        // Until setup has asked, these are suggestions.
+        let suggested = |part: u32| state::address_at(&lan_subnet, part).unwrap_or_default();
+        let pihole_ip = opt("PIHOLE_IP", &suggested(202));
         Ok(Config {
-            clash_ip: need("CLASH_IP")?,
+            clash_ip: opt("CLASH_IP", &suggested(206)),
             clash_port: port("CLASH_PORT", "9090")?,
             clash_secret: opt("CLASH_SECRET", "changeme"),
             pihole_host: opt("PIHOLE_HOST", &pihole_ip),
             pihole_port: port("PIHOLE_PORT", "80")?,
             pihole_ip,
             pihole_password: opt("PIHOLE_PASSWORD", ""),
-            lan_subnet: need("LAN_SUBNET")?,
             lan_gateway: need("LAN_GATEWAY")?,
             lan_dns: need("LAN_DNS")?,
             preferred: opt("VPS_PROFILE_NAME", ""),
-            dhcp_start: need("DHCP_START")?,
-            dhcp_end: need("DHCP_END")?,
+            dhcp_start: opt("DHCP_START", &suggested(150)),
+            dhcp_end: opt("DHCP_END", &suggested(200)),
+            lan_subnet,
             dhcp_lease: opt("DHCP_LEASE_TIME", "24h"),
             dhcp_domain: opt("DHCP_DOMAIN", "lan"),
             data_dir,

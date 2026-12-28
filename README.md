@@ -9,17 +9,8 @@ device -> Pi-hole (blocks ads, gives out addresses) -> Clash (decides the route)
 ## You need
 
 - A computer that stays on, with Debian 12 or newer or Ubuntu 24.04 or newer (kernel 6.1 or newer), connected by cable. 1 GB of memory and 4 GB of disk are enough.
-- Two free addresses on your network. By default the ones ending in `.202` (Pi-hole) and `.206` (Clash).
+- Two free addresses on your network, one for Clash and one for Pi-hole.
 - An internet connection that reaches Docker's servers, or an install file made with `--full`.
-
-## Replace the old setup
-
-Only if the computer still runs the version with `setup.sh`. Devices have no internet between steps 2 and 3, so have both files on the computer first.
-
-1. Copy `remove-old.sh` and `gateway-install.sh` to the computer.
-2. `sudo bash remove-old.sh`. It keeps your nodes, rules and Pi-hole's data for the new setup.
-3. Go on with Install below. Use the same addresses as before, so devices don't notice.
-4. When everything works: `sudo bash remove-old.sh clean`. If it doesn't: `sudo bash remove-old.sh undo` puts the old setup back.
 
 ## Install
 
@@ -29,26 +20,22 @@ Only if the computer still runs the version with `setup.sh`. Devices have no int
    sudo bash gateway-install.sh
    ```
 
-   It finds your network and asks which addresses the dashboard, Pi-hole and Clash should get. Press Enter to take the suggestion. `-y` skips the questions, and anything else can be put in front:
+   It asks for the dashboard's IP address (press Enter to use the computer's own) and a password.
 
-   ```sh
-   sudo DHCP_START=192.168.1.50 DHCP_END=192.168.1.150 bash gateway-install.sh
-   ```
+2. Open the address it prints and sign in. The website then takes you through the rest:
 
-   | Setting | Default |
+   | Step | What it asks |
    | --- | --- |
-   | `HOST_IFACE` | the network card with the internet connection |
-   | `LAN_SUBNET`, `LAN_GATEWAY` | read from that card |
-   | `WEB_IP` | the computer's own address |
-   | `PIHOLE_IP`, `CLASH_IP` | `.202`, `.206` |
-   | `DHCP_START`, `DHCP_END` | `.150`, `.200` |
-   | `DASHBOARD_PORT` | `8088` |
+   | Download | Nothing. Clash and Pi-hole come over the computer's main network card |
+   | Clash | The gateway address for your devices, DNS servers and a VPN link, which is optional |
+   | Pi-hole | The DNS address for your devices and the DHCP range |
+   | Start | Nothing |
 
-2. Open the address it prints, enter the setup code it prints and choose a password.
+3. When both are running, turn off DHCP on your router. Devices move over when they reconnect to the network.
 
-3. The dashboard asks for a VPN link, which is optional, and then downloads Clash and Pi-hole and connects them. This takes a few minutes.
+Without questions: `sudo WEB_IP=192.168.1.5 PASSWORD=... bash gateway-install.sh -y`. `HOST_IFACE`, `LAN_SUBNET`, `LAN_GATEWAY`, `DASHBOARD_PORT` (8088) and `TZ` can be set the same way.
 
-4. When both are running, turn off DHCP on your router. Devices move over when they reconnect to the network.
+Pi-hole's own website is off, and Clash's control port answers only the dashboard. Everything is managed on the dashboard.
 
 ## Update
 
@@ -79,7 +66,7 @@ Put in a second network card, connect it to the other router and add it under Co
 
 | Problem | What to do |
 | --- | --- |
-| Forgot the password | `rm /opt/gateway/data/login && docker restart gateway-dashboard`, then `docker logs gateway-dashboard` shows a new setup code |
+| Forgot the password | `rm /opt/gateway/data/login && docker restart gateway-dashboard`, then open the dashboard. `docker logs gateway-dashboard` shows the setup code it asks for |
 | The dashboard doesn't open | `docker logs gateway-dashboard` |
 | No internet on any device | Turn DHCP on the router back on and reconnect the devices |
 
@@ -93,16 +80,24 @@ sudo bash gateway-install.sh remove
 
 Turn DHCP on the router back on first.
 
+## Code
+
+| Folder | What it has |
+| --- | --- |
+| `server` | The dashboard's server, in Rust |
+| `ui` | The website, in React |
+| `installer` | The scripts behind `gateway-install.sh` |
+
 ## Build the install file
 
 ```sh
-./make-installer.sh
+./installer/build.sh
 ```
 
 This needs Docker. It builds the dashboard and writes `gateway-install.sh`. With `--full`, Clash and Pi-hole are in the file too, for a computer that can't reach Docker's servers before the VPN runs.
 
 ```sh
-cd dashboard && cargo test
-cd dashboard/ui && npm ci && npm run build && npm run lint
+cd server && cargo test
+cd ui && npm ci && npm run build && npm run lint
 ```
 

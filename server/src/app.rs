@@ -155,11 +155,11 @@ impl App {
     }
 
     /// Change settings while there is no Clash yet that could take them.
-    pub async fn preset(&self, f: impl FnOnce(&mut State) -> Result<(), String>) -> Result<(), String> {
+    pub async fn preset(&self, ours: [&str; 2], f: impl FnOnce(&mut State) -> Result<(), String>) -> Result<(), String> {
         let _g = self.change.lock().await;
         let mut new = State::clone(&self.state());
         f(&mut new)?;
-        new.validate(&self.cfg)?;
+        new.validate_with(&self.cfg, ours)?;
         state::save(&self.cfg.data_dir, &new)?;
         *self.state.borrow_mut() = Rc::new(new);
         Ok(())

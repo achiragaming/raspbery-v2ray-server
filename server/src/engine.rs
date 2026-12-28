@@ -1,5 +1,5 @@
 //! Makes the Clash and Pi-hole containers from their official images, and swaps them for newer ones.
-use crate::{app::App, docker::Docker, state::write_atomic};
+use crate::{app::App, builder::SPEED_PORT, docker::Docker, state::write_atomic};
 use gateway_runtime::{join, race, sleep, sync::Mutex, Either};
 use serde_json::{json, Value};
 use std::{
@@ -10,8 +10,10 @@ use std::{
     time::Duration,
 };
 
-const CLASH_IMAGE: &str = "metacubex/mihomo:latest";
+pub const CLASH_IMAGE: &str = "metacubex/mihomo:latest";
 const PIHOLE_IMAGE: &str = "pihole/pihole:latest";
+const DOWNLOAD: &str = "download";
+const STARTED: &str = "started";
 const READY: &str = "ready";
 const START_CLASH: &str = include_str!("start-clash.sh");
 const START_PIHOLE: &str = "ip route replace default via $GATEWAY_IP dev eth0; exec start.sh";
@@ -81,8 +83,10 @@ impl Engine {
         }
         let mut reachable = false;
         loop {
-            if !marker(app).exists() {
-                sleep(Duration::from_millis(500)).await;
+            let step = fs::read_to_string(marker(app)).unwrap_or_default();
+            if step != STARTED && step != READY {
+                let failed = step == DOWNLOAD && !self.fetch(app).await;
+                sleep(Duration::from_millis(if failed { 10_000 } else { 500 })).await;
                 continue;
             }
             if !reachable {
@@ -104,12 +108,34 @@ impl Engine {
         }
     }
 
+    /// Both images, before anyone is asked how to set them up.
+    async fn fetch(&self, app: &App) -> bool {
+        let mut all = true;
+        for name in ["clash", "pihole"] {
+            let result = match app.docker.image_id(image(name)).await {
+                Ok(Some(_)) => Ok(()),
+                Ok(None) => self.download(app, name).await,
+                Err(e) => Err(e),
+            };
+            match result {
+                Ok(()) => drop(self.tasks.borrow_mut().remove(name)),
+                Err(e) => {
+                    eprintln!("[dashboard] {e}");
+                    self.end(name, &e, true);
+                    all = false;
+                }
+            }
+        }
+        all
+    }
+
+    pub fn installed(&self, app: &App) -> bool {
+        step(app) == "ready"
+    }
+
     /// The dashboard's own address, and the machine's way to the two containers. Both are gone after a restart of the machine.
     async fn be_reachable(&self, app: &App) -> bool {
         let c = &app.cfg;
-        if !matches!(app.docker.find("clash").await, Ok(Some(_))) {
-            return false;
-        }
         let web = if c.web_ip == c.machine_ip { "" } else { &c.web_ip };
         let env = [("WEB", web), ("CARD", &c.card), ("CLASH", &c.clash_ip), ("PIHOLE", &c.pihole_ip)].map(|(k, v)| format!("{k}={v}"));
         app.docker.on_host(REACHABLE, &env).await.inspect_err(|e| eprintln!("[dashboard] addresses: {e}")).is_ok()
@@ -276,12 +302,21 @@ pub fn ready(app: &App) -> bool {
     fs::read_to_string(marker(app)).is_ok_and(|t| t == READY)
 }
 
-pub fn started(app: &App) -> bool {
-    marker(app).exists()
+/// How far the installation is: `new`, `download`, `started` or `ready`.
+pub fn step(app: &App) -> String {
+    fs::read_to_string(marker(app)).ok().filter(|s| !s.is_empty()).unwrap_or("new".into())
+}
+
+pub async fn downloaded(app: &App, name: &str) -> bool {
+    matches!(app.docker.image_id(image(name)).await, Ok(Some(_)))
+}
+
+pub fn download(app: &App) {
+    mark(app, DOWNLOAD);
 }
 
 pub fn start(app: &App) {
-    mark(app, "started");
+    mark(app, STARTED);
 }
 
 /// Where a folder of this container is on the machine.
@@ -300,7 +335,10 @@ async fn spec(app: &App, name: &str) -> Result<Value, String> {
         let config = outside(&app.docker, &c.clash_dir).await?;
         json!({
             "Entrypoint": ["sh", "-c", START_CLASH],
-            "Env": [zone, format!("GATEWAY_IP={}", c.lan_gateway), format!("CLASH_IP={ip}"), format!("PIHOLE_IP={}", c.pihole_ip)],
+            "Env": [
+                zone, format!("GATEWAY_IP={}", c.lan_gateway), format!("CLASH_IP={ip}"), format!("PIHOLE_IP={}", c.pihole_ip),
+                format!("DASHBOARD_IP={}", c.machine_ip), format!("PRIVATE_PORTS={} {SPEED_PORT}", c.clash_port)
+            ],
             "Healthcheck": {
                 "Test": ["CMD-SHELL", format!(
                     "wget -q --spider --header=\"Authorization: Bearer $(cat /root/.config/mihomo/secret)\" http://{ip}:{}/version", c.clash_port

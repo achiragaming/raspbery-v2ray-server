@@ -1,7 +1,7 @@
 //! Turns YAML base profiles + dashboard state + Pi-hole's local names into a Clash config.
 use crate::Config;
 use crate::lines::Ready;
-use crate::state::{ALL_LINES, DEFAULT, Group, MAIN_LINE, Rule, SPEED_TEST, STRATEGIES, State, VPN, node_name};
+use crate::state::{ALL_LINES, DEFAULT, Group, MAIN_LINE, Rule, SPEED_TEST, STRATEGIES, Sharing, State, VPN, node_name};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -88,23 +88,38 @@ fn proxies_and_groups(s: &State, lines: &Ready) -> (Vec<Value>, Vec<Value>) {
 fn over_lines(s: &State, lines: &Ready) -> (Vec<Value>, Vec<Value>) {
     let (mut proxies, mut groups) = (vec![], vec![]);
     let direct = json!({"name": "DIRECT", "type": "direct", "udp": true});
+    let mode = s.line_use.mode;
+    let shared = matches!(mode, Sharing::Balance | Sharing::Sticky);
+    let mut all = vec![(MAIN_LINE, None)];
+    all.extend(lines.iter().map(|(line, card)| (line.as_str(), Some(card))));
+    all.sort_by_key(|(line, _)| *line != s.line_use.first);
     for way in s.nodes.iter().chain([&direct]) {
         let name = node_name(way);
         let mut members = vec![];
-        for (line, card) in [(MAIN_LINE, None)].into_iter().chain(lines.iter().map(|(line, card)| (line.as_str(), Some(card)))) {
+        for (line, card) in &all {
             let mut copy = way.clone();
             copy["name"] = json!(format!("{name}/{line}"));
             if let Some(card) = card {
                 copy["interface-name"] = json!(card);
             }
-            members.push(copy["name"].as_str().unwrap_or("").to_string());
+            // A line that is listed twice gets twice as many connections.
+            let times = if shared { s.line_use.share(line) } else { 1 };
+            members.extend(vec![node_name(&copy).to_string(); times]);
             proxies.push(copy);
         }
         // Sites see the same address over every line behind a node, but not when going direct.
-        let strategy = if name == "DIRECT" { "consistent-hashing" } else { "round-robin" };
-        let kind = if s.lines_backup { "fallback" } else { "load-balance" };
+        let strategy = match mode {
+            Sharing::Sticky => "sticky-sessions",
+            _ if name == "DIRECT" => "consistent-hashing",
+            _ => "round-robin",
+        };
+        let kind = match mode {
+            Sharing::Fastest => "url-test",
+            Sharing::Backup => "fallback",
+            _ => "load-balance",
+        };
         let name = if name == "DIRECT" { direct_over_lines() } else { name.into() };
-        groups.push(group(&Group { name, kind: kind.into(), members, strategy: strategy.into(), ..Group::default() }, s));
+        groups.push(group(&Group { name, kind: kind.into(), members, strategy: strategy.into(), tolerance: 50, ..Group::default() }, s));
     }
     (proxies, groups)
 }
@@ -161,6 +176,8 @@ fn system(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -> Value {
     json!({
         "mixed-port": 7890, "socks-port": 7891, "redir-port": 7892, "tproxy-port": 7893,
         "allow-lan": true, "bind-address": "*", "mode": "rule", "log-level": "info", "ipv6": false,
+        // One round trip, like a ping, without the time it takes to connect first.
+        "unified-delay": true,
         "geo-auto-update": true, "geo-update-interval": 168,
         "external-controller": format!("{}:{}", cfg.clash_ip, cfg.clash_port),
         "listeners": [{"name": "speed-test", "type": "http", "listen": cfg.clash_ip, "port": SPEED_PORT, "proxy": SPEED_TEST}],
@@ -206,6 +223,58 @@ pub fn system_rules(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -
     rules
 }
 
+/// Encrypted DNS that phones and browsers use on their own, past Pi-hole.
+const DNS_ELSEWHERE: [&str; 18] = [
+    "dns.google",
+    "cloudflare-dns.com",
+    "one.one.one.one",
+    "dns.quad9.net",
+    "doh.opendns.com",
+    "dns.nextdns.io",
+    "dns.adguard.com",
+    "dns.adguard-dns.com",
+    "doh.cleanbrowsing.org",
+    "dns.controld.com",
+    "freedns.controld.com",
+    "dns.mullvad.net",
+    "doh.mullvad.net",
+    "dns0.eu",
+    "doh.dns.sb",
+    "dns.alidns.com",
+    "doh.pub",
+    "use-application-dns.net",
+];
+/// Telnet and Windows file sharing.
+const HOME_PORTS: [&str; 3] = ["23", "135-139", "445"];
+
+fn protection(s: &State, cfg: &Config) -> Vec<String> {
+    let mut rules = vec![];
+    let home = format!("(SRC-IP-CIDR,{})", cfg.lan_subnet);
+    if s.protect.named_only {
+        let own = [&cfg.pihole_ip, &cfg.clash_ip, &cfg.machine_ip, &cfg.web_ip].into_iter().filter(|ip| is_ip(ip));
+        let named = s.devices.iter().filter(|(_, d)| !d.name.is_empty()).map(|(ip, _)| ip);
+        let ips: BTreeSet<_> = own.chain(named).map(|ip| format!("(SRC-IP-CIDR,{ip}/32)")).collect();
+        let known = ips.into_iter().collect::<Vec<_>>().join(",");
+        rules.push(format!("AND,({home},(NOT,((OR,({known}))))),REJECT"));
+    }
+    if s.protect.dns {
+        rules.push(format!("AND,({home},(DST-PORT,853)),REJECT"));
+        rules.extend(DNS_ELSEWHERE.iter().map(|host| format!("AND,({home},(DOMAIN-SUFFIX,{host})),REJECT")));
+        rules.extend(
+            s.clash
+                .dns
+                .iter()
+                .map(|d| dns_host(d))
+                .filter(|h| is_ip(h))
+                .map(|ip| format!("AND,({home},(IP-CIDR,{ip}/32,no-resolve)),REJECT")),
+        );
+    }
+    if s.protect.ports {
+        rules.extend(HOME_PORTS.iter().map(|port| format!("DST-PORT,{port},REJECT")));
+    }
+    rules
+}
+
 pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: &Config, lines: &Ready) -> Value {
     let mut c: Map<String, Value> = profile.as_object().cloned().unwrap_or_default();
 
@@ -229,6 +298,8 @@ pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: 
 
     // First match wins: the system, blocked devices, your rules, the other devices, everything else.
     let mut rules: Vec<String> = system_rules(s, hosts, cfg).into_iter().map(|(_, rule)| rule).collect();
+    // After the first rule, so the home network itself always works.
+    rules.splice(1..1, protection(s, cfg));
     let devices = |blocked: bool| {
         let chosen = s.devices.iter().filter(move |(_, d)| d.target != DEFAULT && (d.target == "REJECT") == blocked);
         chosen.map(|(ip, d)| format!("SRC-IP-CIDR,{ip}/32,{}", d.target))
@@ -245,7 +316,7 @@ pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{Clock, Device, Line, RuleSet, Saved, Schedule};
+    use crate::state::{Clock, Device, Line, LineUse, RuleSet, Saved, Schedule};
 
     fn cfg() -> Config {
         Config::for_tests()
@@ -285,6 +356,25 @@ mod tests {
                 "MATCH,VPN"
             ])
         );
+    }
+
+    #[test]
+    fn protection_comes_first_but_never_cuts_off_the_home_network() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.devices.insert("192.168.8.150".into(), Device { name: "pc".into(), ..Device::default() });
+        s.devices.insert("192.168.8.151".into(), Device::default());
+        s.protect = crate::state::Protect { named_only: true, dns: true, ports: true };
+        let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
+        let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        assert_eq!(rules[0], "IP-CIDR,192.168.8.0/24,DIRECT,no-resolve");
+        assert_eq!(
+            rules[1],
+            "AND,((SRC-IP-CIDR,192.168.8.0/24),(NOT,((OR,((SRC-IP-CIDR,192.168.8.150/32),(SRC-IP-CIDR,192.168.8.202/32),(SRC-IP-CIDR,192.168.8.206/32),(SRC-IP-CIDR,192.168.8.3/32)))))),REJECT"
+        );
+        assert_eq!(rules[2], "AND,((SRC-IP-CIDR,192.168.8.0/24),(DST-PORT,853)),REJECT");
+        assert!(rules.contains(&"DST-PORT,445,REJECT") && rules.last() == Some(&"MATCH,VPN"));
+        assert!(rules.iter().all(|r| r.matches('(').count() == r.matches(')').count()));
     }
 
     fn named(name: &str, kind: &str, members: &[&str]) -> Group {
@@ -406,8 +496,19 @@ mod tests {
         assert_eq!((&groups[2]["name"], &groups[2]["proxies"]), (&json!("DIRECT/All"), &json!(["DIRECT/Main", "DIRECT/Second"])));
         let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert!(rules.contains(&"DST-PORT,123,DIRECT/All") && rules[0].ends_with("DIRECT,no-resolve"));
-        s.lines_backup = true;
-        assert_eq!(build(&p, &s, &BTreeMap::new(), &c, &ready)["proxy-groups"][0]["type"], "fallback");
+        s.line_use.shares.insert("Second".into(), 2);
+        let first = |s: &State| build(&p, s, &BTreeMap::new(), &c, &ready)["proxy-groups"][0].clone();
+        assert_eq!(first(&s)["proxies"], json!(["B/Main", "B/Second", "B/Second"]));
+        s.line_use.mode = Sharing::Sticky;
+        assert_eq!(first(&s)["strategy"], "sticky-sessions");
+        s.line_use.mode = Sharing::Fastest;
+        assert_eq!((&first(&s)["type"], &first(&s)["proxies"]), (&json!("url-test"), &json!(["B/Main", "B/Second"])));
+        s.line_use = LineUse { mode: Sharing::Backup, first: "Second".into(), ..LineUse::default() };
+        assert_eq!((&first(&s)["type"], &first(&s)["proxies"]), (&json!("fallback"), &json!(["B/Second", "B/Main"])));
+        s.validate(&c).unwrap();
+        s.line_use.first = "Gone".into();
+        assert!(s.validate(&c).is_err());
+        s.line_use.first.clear();
         for bad in ["192.168.8.250/24", "10.0.1.250/24", "10.0.0.1/24", "nope", "192.168.0.250/16"] {
             s.lines[0] = line("Second", bad);
             assert!(s.validate(&c).is_err(), "{bad}");

@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon, PinIcon } from "@/components/icons"
 import { Fragment, useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -18,6 +17,7 @@ import {
   type Proxies,
   type Routing,
 } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
 import { GROUP_KINDS } from "@/lib/rules"
 import { cn } from "@/lib/utils"

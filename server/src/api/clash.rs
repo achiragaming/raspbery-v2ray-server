@@ -62,6 +62,13 @@ pub async fn speed(app: &App, name: &str) -> Res {
 pub async fn connections(app: &App) -> Res {
     let all = app.clash.get(&["connections"]).await?;
     let state = app.state();
+    // What Clash asks for itself comes from nowhere.
+    let own = |ip: &str| match ip {
+        "" => Some("Clash"),
+        _ if ip == app.cfg.clash_ip => Some("Clash"),
+        _ if ip == app.cfg.pihole_ip => Some("Pi-hole"),
+        _ => None,
+    };
     let list: Vec<Value> = all["connections"]
         .as_array()
         .into_iter()
@@ -73,7 +80,7 @@ pub async fn connections(app: &App) -> Res {
             let path: Vec<&str> = c["chains"].as_array().into_iter().flatten().rev().filter_map(Value::as_str).collect();
             json!({
                 "id": c["id"], "host": host, "port": m["destinationPort"], "ip": m["destinationIP"], "network": m["network"],
-                "source": source, "device": state.devices.get(source).map(|d| &d.name).filter(|n| !n.is_empty()),
+                "source": source, "device": own(source).or(state.devices.get(source).map(|d| d.name.as_str()).filter(|n| !n.is_empty())),
                 "rule": c["rule"], "value": c["rulePayload"], "path": path,
                 "down": c["download"], "up": c["upload"], "start": c["start"]
             })

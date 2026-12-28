@@ -10,6 +10,7 @@ use crate::{
     monitor::Monitor,
     pihole::{BAD_PASSWORD, Pihole},
     state::{self, Clock, State, write_atomic},
+    tunnel::Tunnel,
 };
 use gateway_runtime::{
     sleep,
@@ -40,6 +41,7 @@ pub struct App {
     pub engine: Engine,
     pub monitor: Monitor,
     pub lines: Lines,
+    pub tunnel: Tunnel,
     state: RefCell<Rc<State>>,
     hosts: RefCell<Rc<Hosts>>,
     /// Where Clash sends each device right now.
@@ -83,6 +85,7 @@ impl App {
             engine: Engine::default(),
             monitor: Monitor::new(cfg.data_dir.clone()),
             lines: Lines::default(),
+            tunnel: Tunnel::new(cfg.data_dir.join("tunnel")),
             routes: RefCell::new(st.at(Clock::now()).device_routes()),
             state: RefCell::new(Rc::new(st)),
             hosts: RefCell::new(Rc::new(hosts)),

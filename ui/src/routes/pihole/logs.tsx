@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useCallback, useState } from "react"
 import { LogView, type LogFilter } from "@/components/log-view"
 import { OptionSelect } from "@/components/option-select"
 import { queries, type Device } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { dnsLines, plainLines, type Entry } from "@/lib/logs"
 
 const NONE: Device[] = []
@@ -28,10 +28,11 @@ function PiholeLogs() {
   const dns = file === "dnsmasq"
   const query = useQuery(queries.piholeLog(file))
   const devices = useQuery(queries.devices).data?.devices ?? NONE
+  const system = useQuery(queries.system).data
   const lines = useCallback(
     (d: { log: Entry[] }) =>
-      dns ? dnsLines(d.log, devices) : plainLines(d.log),
-    [dns, devices]
+      dns ? dnsLines(d.log, devices, system) : plainLines(d.log),
+    [dns, devices, system]
   )
   return (
     <LogView
@@ -54,6 +55,10 @@ function PiholeLogs() {
 }
 
 export const Route = createFileRoute("/pihole/logs")({
-  loader: load([queries.pihole("logs/dnsmasq"), queries.devices]),
+  loader: load([
+    queries.pihole("logs/dnsmasq"),
+    queries.devices,
+    queries.system,
+  ]),
   component: PiholeLogs,
 })

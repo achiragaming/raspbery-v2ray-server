@@ -26,7 +26,15 @@ pub struct Auth {
     sessions: RefCell<HashMap<String, u64>>,
     /// One password check at a time, so guessing is slow and can't eat the CPU.
     gate: Mutex<()>,
+    /// The same for guesses from the internet, so they never keep anyone at home waiting.
+    outside: Mutex<()>,
+    /// Wrong passwords by internet address, and when the last one was.
+    guesses: RefCell<HashMap<String, (u32, u64)>>,
 }
+
+/// Wrong passwords an address on the internet may try before it has to wait.
+const GUESSES: u32 = 5;
+const WAIT_SECS: u64 = 15 * 60;
 
 pub fn random_token(bytes: usize) -> String {
     let mut b = vec![0u8; bytes];
@@ -34,7 +42,7 @@ pub fn random_token(bytes: usize) -> String {
     b.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn digest(token: &str) -> String {
+pub fn digest(token: &str) -> String {
     Blake2s256::digest(token.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -75,7 +83,15 @@ impl Auth {
         // Without a code, whoever opened the page first on the LAN could claim it.
         let code = hash.is_none().then(|| random_token(4).to_uppercase());
         let sessions = fs::read(file.with_extension("sessions")).ok().and_then(|s| serde_json::from_slice(&s).ok()).unwrap_or_default();
-        Ok(Auth { file, hash: RefCell::new(hash), code: RefCell::new(code), sessions: RefCell::new(sessions), gate: Mutex::default() })
+        Ok(Auth {
+            file,
+            hash: RefCell::new(hash),
+            code: RefCell::new(code),
+            sessions: RefCell::new(sessions),
+            gate: Mutex::default(),
+            outside: Mutex::default(),
+            guesses: RefCell::default(),
+        })
     }
 
     pub fn setup_code(&self) -> Option<String> {
@@ -162,6 +178,28 @@ impl Auth {
         Err("Wrong password".into())
     }
 
+    /// The password again, before something that matters.
+    pub async fn confirm(&self, password: &str) -> Result<(), String> {
+        let _g = self.gate.lock().await;
+        self.check(password).await
+    }
+
+    /// From an address on the internet. Says as well whether that address has to wait from now on.
+    pub async fn login_from(&self, address: &str, password: &str) -> (Result<String, String>, bool) {
+        let _g = self.outside.lock().await;
+        self.guesses.borrow_mut().retain(|_, (_, last)| *last + WAIT_SECS > now());
+        let before = self.guesses.borrow().get(address).map_or(0, |(n, _)| *n);
+        if before >= GUESSES {
+            return (Err("Too many wrong passwords. Try again in 15 minutes".into()), false);
+        }
+        if let Err(e) = self.check(password).await {
+            self.guesses.borrow_mut().insert(address.into(), (before + 1, now()));
+            return (Err(e), before + 1 == GUESSES);
+        }
+        self.guesses.borrow_mut().remove(address);
+        (Ok(self.open_session()), false)
+    }
+
     pub async fn login(&self, password: &str) -> Result<String, String> {
         let _g = self.gate.lock().await;
         self.check(password).await?;
@@ -208,6 +246,12 @@ mod tests {
         assert!(a.renew(&t) && a.sessions.borrow()[&digest(&t)] > now() + 9);
         let b = Auth::new(f.clone()).unwrap();
         assert!(b.valid(&t) && !b.needs_setup() && b.login("longenough").await.is_ok() && b.login("nope").await.is_err());
+        for i in 1..=GUESSES {
+            let (result, waits) = b.login_from("1.2.3.4", "nope").await;
+            assert!(result.is_err() && waits == (i == GUESSES));
+        }
+        assert!(b.login_from("1.2.3.4", "longenough").await.0.is_err() && b.login_from("5.6.7.8", "longenough").await.0.is_ok());
+        assert!(b.login("longenough").await.is_ok());
         let t2 = a.change("longenough", "another-one").await.unwrap();
         assert!(!a.valid(&t) && a.valid(&t2));
         assert!(a.change("wrong", "").await.is_err() && !a.is_open());

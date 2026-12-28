@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { text, TextField } from "@/components/form"
 import { Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { api, client, queries, useAction, type Me } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { toast } from "sonner"
 
 function Login() {

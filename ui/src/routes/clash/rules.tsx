@@ -1,6 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { GripVerticalIcon, LockIcon } from "@/components/icons"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
@@ -12,6 +11,7 @@ import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type Routing, type Rule } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
 import { KINDS } from "@/lib/rules"
 import { cn } from "@/lib/utils"
@@ -305,7 +305,7 @@ function RuleTable({
             </td>
             <td className={cell} colSpan={3}>
               <Link
-                to="/common"
+                to="/clash/devices"
                 className="text-foreground underline-offset-4 hover:underline"
               >
                 Devices

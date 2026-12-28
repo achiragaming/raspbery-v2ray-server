@@ -1,6 +1,5 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { ArrowUpRightIcon } from "@/components/icons"
 import { useMemo, useState, type ReactNode } from "react"
 import {
@@ -31,6 +30,7 @@ import { MiniBars, TwoWay } from "@/components/shapes"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { queries, useAction, type Overview as Data } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import {
   ago,
   bytes,
@@ -233,7 +233,11 @@ function DevicesToday() {
       count: d.down + d.up,
     }))
   return (
-    <Panel title="Devices today" flush actions={more("/common", "All devices")}>
+    <Panel
+      title="Devices today"
+      flush
+      actions={more("/clash/devices", "All devices")}
+    >
       {rows.length ? (
         <Ranking
           rows={rows}

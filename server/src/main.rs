@@ -1,3 +1,4 @@
+mod about;
 mod api;
 mod app;
 mod auth;
@@ -13,6 +14,7 @@ mod newline;
 mod pihole;
 mod state;
 mod status;
+mod tunnel;
 mod usage;
 
 use std::{
@@ -24,7 +26,7 @@ use std::{
 };
 
 use gateway_http::server::{Options, serve};
-use gateway_runtime::{Runtime, net::TcpListener, race, signal::Shutdown, spawn};
+use gateway_runtime::{Runtime, net::TcpListener, race, signal::Shutdown, sleep, spawn};
 
 /// Where the three parts are found on the home network.
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -199,9 +201,18 @@ fn run() -> Result<(), String> {
             spawn(async move { a.engine.run(&a).await });
             let a = app.clone();
             spawn(async move { a.sync_forever().await });
+            let a = app.clone();
+            spawn(async move { a.tunnel.run(&a).await });
 
             let a = app.clone();
             spawn(async move { a.monitor.run(&a).await });
+            let a = app.clone();
+            spawn(async move {
+                loop {
+                    a.monitor.about.refresh(&a).await;
+                    sleep(Duration::from_secs(300)).await;
+                }
+            });
 
             let a = app.clone();
             let server = serve(listener, SERVER, move |request| api::handle(a.clone(), request));

@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { OptionSelect, targetOptions } from "@/components/option-select"
 import { Blank, Load, Panel } from "@/components/panel"
 import { Input } from "@/components/ui/input"
 import { queries, useAction, type Routing } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
 
 /** Names on the left, their GeoSite category on the right. */

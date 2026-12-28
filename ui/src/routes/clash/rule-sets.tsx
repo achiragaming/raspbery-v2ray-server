@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
@@ -9,6 +8,7 @@ import { Blank, Load, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { queries, useAction, type RuleSet } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { ago, count } from "@/lib/format"
 
 const BEHAVIORS = [

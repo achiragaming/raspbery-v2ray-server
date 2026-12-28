@@ -1,17 +1,17 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { ChevronDownIcon, ChevronRightIcon, LockIcon } from "@/components/icons"
 import { Fragment } from "react"
 import { Dot, Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { queries, type System } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
 
 function Path({ s }: { s: System }) {
   const o = useQuery(queries.overview).data
   const steps = [
-    { name: "Devices", detail: s.subnet, ok: null, to: "/common" },
+    { name: "Devices", detail: s.subnet, ok: null, to: "/clash/devices" },
     {
       name: "Pi-hole",
       detail: s.pihole_ip,

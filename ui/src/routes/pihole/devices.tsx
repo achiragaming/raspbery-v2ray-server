@@ -1,12 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon } from "@/components/icons"
 import { useMemo, useState } from "react"
 import { Sparkline } from "@/components/charts"
 import { Blank, Load, Panel } from "@/components/panel"
 import { Input } from "@/components/ui/input"
+import { heldBy, nameOf } from "@/components/device-about"
+import { PauseMenu } from "@/components/pause-menu"
 import { queries } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { count } from "@/lib/format"
 
 type Clients = { clients: { ip: string; count: number }[] }
@@ -38,7 +40,8 @@ function PiholeDevices() {
     return (devices.data?.devices ?? [])
       .map((d) => ({
         ...d,
-        label: d.name || d.vendor || d.ip,
+        label: nameOf(d),
+        held: heldBy(d),
         total: total.get(d.ip) ?? 0,
         stopped: stopped.get(d.ip) ?? 0,
         shape: (perHour?.history ?? []).map((h) => h.data[d.ip] ?? 0),
@@ -70,10 +73,10 @@ function PiholeDevices() {
           found.length ? (
             <ul className="divide-y border-t">
               {found.map((r) => (
-                <li key={r.ip}>
+                <li key={r.ip} className="flex items-center pr-6">
                   <button
                     type="button"
-                    className="group flex h-16 w-full items-center gap-4 px-6 text-left text-sm transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60"
+                    className="group flex h-16 min-w-0 flex-1 items-center gap-4 px-6 text-left text-sm transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60"
                     onClick={() =>
                       void navigate({
                         to: "/pihole/devices/$ip",
@@ -84,7 +87,7 @@ function PiholeDevices() {
                     <span className="grid min-w-0 flex-1">
                       <span className="truncate font-medium">{r.label}</span>
                       <span className="truncate text-[13px] text-muted-foreground tabular-nums">
-                        {r.ip}
+                        {r.held[0] ?? r.ip}
                       </span>
                     </span>
                     <span className="max-sm:hidden">
@@ -114,6 +117,7 @@ function PiholeDevices() {
                       aria-hidden
                     />
                   </button>
+                  <PauseMenu device={r} by="pihole" small />
                 </li>
               ))}
             </ul>

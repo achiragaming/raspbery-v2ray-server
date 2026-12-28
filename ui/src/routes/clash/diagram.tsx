@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { ConfigDiagram } from "@/components/config-diagram"
 import { Load, Panel } from "@/components/panel"
 import { queries } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 function Diagram() {
   const query = useQuery(queries.configs)
@@ -29,6 +29,7 @@ export const Route = createFileRoute("/clash/diagram")({
     queries.system,
     queries.lines,
     queries.live,
+    queries.tunnel,
     queries.overview,
   ]),
   component: Diagram,

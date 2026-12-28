@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
@@ -11,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type Device, type Schedule } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]

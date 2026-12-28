@@ -13,9 +13,13 @@ startStream(client)
 const prepare = async () => {
   const me = await client.ensureQueryData(queries.me).catch(() => null)
   if (!me?.signed_in || !me.installed) return
-  const [routes] = getRouter().getMatchedRoutes(location.pathname)
+  const [routes, params] = getRouter().getMatchedRoutes(location.pathname)
   await Promise.all(
-    routes.map((r) => (r.options.loader as (() => unknown) | undefined)?.())
+    routes.map((r) =>
+      (
+        r.options.loader as ((to: { params: unknown }) => unknown) | undefined
+      )?.({ params })
+    )
   )
 }
 

@@ -14,7 +14,11 @@ mod routing;
 mod session;
 mod settings;
 mod stream;
+mod tunnel;
 mod usage;
+
+pub use device_dns::resume_due;
+pub use devices::hold;
 
 use crate::app::App;
 use gateway_http::{
@@ -118,10 +122,10 @@ fn guard(app: &App, request: &Request, path: &[&str]) -> Result<(), Fail> {
 async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<String>) -> Res {
     match (r.method.as_str(), path) {
         ("GET", ["me"]) => session::me(app, r, cookie),
-        ("POST", ["setup"]) => session::setup(app, body(r)?, cookie).await,
-        ("POST", ["login"]) => session::login(app, body(r)?, cookie).await,
+        ("POST", ["setup"]) => session::setup(app, r, body(r)?, cookie).await,
+        ("POST", ["login"]) => session::login(app, r, body(r)?, cookie).await,
         ("POST", ["logout"]) => session::logout(app, r, cookie),
-        ("POST", ["password"]) => session::password(app, body(r)?, cookie).await,
+        ("POST", ["password"]) => session::password(app, r, body(r)?, cookie).await,
 
         ("GET", ["install"]) => install::show(app).await,
         ("POST", ["install", "download"]) => install::download(app),
@@ -146,10 +150,13 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
         ("GET", ["devices"]) => devices::devices(app).await,
         ("PUT", ["devices", ip]) => devices::set_device(app, ip, body(r)?).await,
 
+        ("POST", ["devices", ip, "dns-pause"]) => device_dns::pause(app, ip, body::<devices::Pause>(r)?.minutes).await,
         ("POST", ["devices", ip, "pause"]) => devices::pause(app, ip, body(r)?).await,
         ("GET", ["devices", ip, "queries"]) => device_queries::show(app, ip, r).await,
         ("GET", ["devices", ip, "dns"]) => device_dns::show(app, ip).await,
         ("PUT", ["devices", ip, "dns"]) => device_dns::set(app, ip, r).await,
+        ("PUT", ["protect"]) => devices::protect(app, body(r)?).await,
+        ("PUT", ["ask-first"]) => devices::ask_first(app, body(r)?).await,
         ("PUT", ["schedules"]) => devices::set_schedules(app, body(r)?).await,
 
         ("GET", ["traffic"]) => clash::traffic(app),
@@ -183,6 +190,9 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
 
         ("GET", ["addresses"]) => addresses::show(app),
         ("PUT", ["addresses"]) => addresses::change(app, body(r)?).await,
+
+        ("GET", ["tunnel"]) => app.tunnel.show(app).await.map_err(Into::into),
+        ("PUT", ["tunnel"]) => tunnel::set(app, body(r)?).await,
 
         ("GET", ["settings"]) => settings::settings(app).await,
         ("PUT", ["settings"]) => settings::set_settings(app, body(r)?).await,

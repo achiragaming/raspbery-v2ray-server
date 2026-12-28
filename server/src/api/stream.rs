@@ -1,8 +1,11 @@
 //! One stream of server-sent events per open page, for everything on it that changes by itself.
 //! A topic has the same name as the request that answers it once. `set` replaces what the page has, `add` extends it.
-use super::{clash, lines, overview, session, usage};
+use super::{answer, session};
 use crate::app::App;
-use gateway_http::server::{Request, Response};
+use gateway_http::{
+    server::{Request, Response},
+    url::Url,
+};
 use gateway_runtime::{join_all, race, sleep, sync::Queue};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc, time::Duration};
@@ -15,19 +18,28 @@ struct Topic {
     app: Rc<App>,
     queue: Rc<Queue<Vec<u8>>>,
     name: String,
+    every: Duration,
+    /// The browser that asks, for its cookie.
+    from: Rc<Request>,
 }
 
 pub fn open(app: &Rc<App>, request: Request) -> Response {
     let queue = Rc::new(Queue::new(WAITING));
-    let names = request.url.param("topics").unwrap_or_default();
-    let topics: Vec<Topic> =
-        names.split(',').take(16).map(|name| Topic { app: app.clone(), queue: queue.clone(), name: name.into() }).collect();
+    let request = Rc::new(request);
+    // Each with the seconds between two looks.
+    let wanted: Vec<(String, u64)> = serde_json::from_str(&request.url.param("topics").unwrap_or_default()).unwrap_or_default();
+    let topic = |(name, seconds): (String, u64)| {
+        let every = Duration::from_secs(seconds.clamp(1, 3600));
+        Topic { app: app.clone(), queue: queue.clone(), name, every, from: request.clone() }
+    };
+    let topics: Vec<Topic> = wanted.into_iter().take(24).map(topic).collect();
     let (app, beat) = (app.clone(), queue.clone());
     let producer = async move {
         let signed_in = async {
             while session::signed_in(&app, &request) {
-                let _ = beat.push(b":\n\n".to_vec());
-                sleep(Duration::from_secs(15)).await;
+                // The page starts over when these stop, since a connection can die without anyone noticing.
+                let _ = beat.push(b"data: {\"topic\":\"beat\"}\n\n".to_vec());
+                sleep(Duration::from_secs(4)).await;
             }
         };
         race(signed_in, join_all(topics.iter().map(Topic::run))).await;
@@ -52,33 +64,27 @@ impl Topic {
             ["traffic"] => self.traffic().await,
             ["containers", name, "logs"] => self.container_log(name).await,
             ["pihole", "logs", file] if ["dnsmasq", "ftl", "webserver"].contains(file) => self.pihole_log(file).await,
-            ["live" | "connections"] => self.repeat(1).await,
-            ["overview"] => self.repeat(2).await,
-            ["proxies"] => self.repeat(3).await,
-            ["lines"] => self.repeat(5).await,
-            _ => std::future::pending().await,
+            _ => self.repeat().await,
         }
     }
 
-    /// Ask again and again, and send the answer when it is a different one.
-    async fn repeat(&self, seconds: u64) {
-        let app = &self.app;
-        let mut last = Value::Null;
+    /// Ask again and again like a page would, and send the answer when it is a different one.
+    async fn repeat(&self) {
+        let Ok(url) = Url::parse(&format!("http://server/api/{}", self.name)) else {
+            return std::future::pending().await;
+        };
+        let path = url.path().trim_start_matches("/api/").to_string();
+        let request = Request { method: "GET".into(), url, headers: self.from.headers.clone(), body: vec![] };
+        let mut last = Vec::new();
         loop {
-            let answer = match self.name.as_str() {
-                "live" => usage::live(app),
-                "connections" => clash::connections(app).await,
-                "overview" => overview::overview(app).await,
-                "proxies" => clash::proxies(app).await,
-                _ => lines::lines(app).await,
-            };
-            if let Ok(value) = answer
-                && value != last
-            {
-                self.send("set", &value);
-                last = value;
+            let answer = answer(&self.app, &request, &path).await;
+            if answer.status == 200 && answer.body != last {
+                if let Ok(value) = serde_json::from_slice(&answer.body) {
+                    self.send("set", &value);
+                }
+                last = answer.body;
             }
-            sleep(Duration::from_secs(seconds)).await;
+            sleep(self.every).await;
         }
     }
 

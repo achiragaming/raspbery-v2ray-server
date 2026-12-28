@@ -2,7 +2,7 @@ use super::{Res, done};
 use crate::{
     app::App,
     lines,
-    state::{Line, MAIN_LINE, node_name},
+    state::{Line, LineUse, MAIN_LINE, Sharing, node_name},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,10 +22,15 @@ pub async fn lines(app: &App) -> Res {
             .filter_map(|p| p["history"].as_array()?.last()?["delay"].as_u64())
             .filter(|d| *d > 0)
             .min();
-        json!({"name": name, "delay": delay, "error": errors.get(name)})
+        // Only these ways of sharing settle on one line. Clash says which.
+        let picks = matches!(state.line_use.mode, Sharing::Fastest | Sharing::Backup) && !alone;
+        let used =
+            picks.then(|| state.nodes.iter().map(node_name).any(|n| proxies["proxies"][n]["now"].as_str() == Some(&format!("{n}/{name}"))));
+        json!({"name": name, "delay": delay, "error": errors.get(name), "used": used, "share": state.line_use.share(name)})
     };
     let mut rows = vec![row(MAIN_LINE)];
     rows[0]["router"] = json!(app.cfg.lan_gateway);
+    rows[0]["address"] = json!(app.cfg.clash_ip);
     for l in &state.lines {
         let mut r = row(&l.name);
         r["card"] = json!(l.card);
@@ -36,19 +41,27 @@ pub async fn lines(app: &App) -> Res {
         }
         rows.push(r);
     }
-    Ok(json!({"backup": state.lines_backup, "lines": rows}))
+    let first = Some(state.line_use.first.as_str()).filter(|f| !f.is_empty()).unwrap_or(MAIN_LINE);
+    Ok(json!({"mode": state.line_use.mode, "first": first, "lines": rows}))
 }
 
 #[derive(Deserialize)]
 pub struct Wanted {
-    backup: bool,
+    #[serde(flatten)]
+    line_use: LineUse,
     lines: Vec<Line>,
 }
 
 pub async fn set(app: &App, wanted: Wanted) -> Res {
     app.update(|s| {
         s.lines = wanted.lines;
-        s.lines_backup = wanted.backup;
+        s.line_use = wanted.line_use;
+        // What was set for a line goes with it.
+        let known = |name: &str| name == MAIN_LINE || s.lines.iter().any(|l| l.name == name);
+        s.line_use.shares.retain(|name, _| known(name));
+        if !known(&s.line_use.first) {
+            s.line_use.first.clear();
+        }
         Ok(())
     })
     .await?;

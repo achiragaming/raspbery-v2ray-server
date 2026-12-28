@@ -101,6 +101,7 @@ export type Container = {
   }
   error?: string
 }
+export type User = { ip: string; doing: string; down: number; up: number }
 export type Overview = {
   internet: {
     slow: boolean
@@ -108,14 +109,13 @@ export type Overview = {
     /** Milliseconds, now and at a quiet moment. */
     ms: number | null
     usual: number | null
-    down: number
-    up: number
+    since: number | null
+    top: User[]
     culprit: {
       ip: string
-      name?: string | null
-      service: string
+      /** Goes after "is", such as "backing up to iCloud". */
+      doing: string
       upload: boolean
-      rate: number
       share: number
     } | null
   }
@@ -147,14 +147,40 @@ export type Routing = {
   targets: string[]
   kinds: string[]
 }
+export type Protect = { named_only: boolean; dns: boolean; ports: boolean }
+export type DeviceKind =
+  | "phone"
+  | "computer"
+  | "tv"
+  | "console"
+  | "home"
+  | "server"
+  | "unknown"
+export type About = {
+  kind: DeviceKind
+  /** Such as "Android phone". */
+  what: string
+  apps: string[]
+  first: number
+  last: number
+  lookups: number
+  /** The hardware address is made up, so it doesn't tell the maker. */
+  private: boolean
+}
 export type Device = {
+  about?: About
+  /** You gave it this name. Devices also have one they call themselves. */
+  named?: boolean
   ip: string
   name?: string | null
   mac?: string
   vendor?: string
   seen?: number
   target?: string
+  /** By Clash: no internet. */
   paused_until?: number
+  /** By Pi-hole: no DNS. */
+  dns_paused_until?: number
   schedule?: { name: string; target: string }
   connections?: number
   down?: number
@@ -189,10 +215,31 @@ export type InternetLine = {
   router: string
   delay: number | null
   error: string | null
+  share: number
+  /** Whether Clash picked it. Null when all lines are used at once. */
+  used: boolean | null
   card?: string
   address?: string
 }
-export type Lines = { backup: boolean; lines: InternetLine[] }
+export type Tunnel = {
+  on: boolean
+  /** On a domain of their own, instead of a random address. */
+  own: boolean
+  connected: boolean
+  address: string | null
+  problem: string | null
+  /** What Cloudflare has to send visitors to. */
+  target: string
+  /** Whether the dashboard has one. */
+  password: boolean
+}
+export type LineMode = "balance" | "sticky" | "fastest" | "backup"
+export type Lines = {
+  mode: LineMode
+  /** The line that does everything in the backup mode. */
+  first: string
+  lines: InternetLine[]
+}
 export type Card = {
   name: string
   cable: boolean
@@ -389,6 +436,7 @@ const get = <T>(path: string, refetchInterval?: number) =>
     queryKey: [path],
     queryFn: () => api<T>(`/${path}`),
     refetchInterval: refetchInterval && every(refetchInterval),
+    meta: { every: refetchInterval },
     placeholderData: keepPreviousData,
   })
 
@@ -408,6 +456,7 @@ export const queries = {
     staleTime: Infinity,
   }),
   addresses: get<Addresses>("addresses"),
+  tunnel: get<Tunnel>("tunnel", 3000),
   install: get<Installation>("install", 1000),
   overview: get<Overview>("overview", 2000),
   routing: get<Routing>("routing"),
@@ -424,10 +473,12 @@ export const queries = {
     devices: Device[]
     targets: string[]
     schedules: Schedule[]
+    ask_first: boolean
+    protect: Protect
     error: string | null
-  }>("devices", 10000),
+  }>("devices", 5000),
   usage: (days: number, filter: UsageFilter = {}) =>
-    get<Usage>(`usage?${params({ days, ...filter })}`, 30000),
+    get<Usage>(`usage?${params({ days, ...filter })}`, 10000),
   live: get<Live>("live", 2000),
   traffic: get<Seconds>("traffic", 2000),
   lines: get<Lines>("lines", 5000),

@@ -21,7 +21,11 @@ export function recent(samples: [number, number, number][] = []) {
 
 export const count = (n?: number | null) => (n ?? 0).toLocaleString("en")
 
+/** Samples have no time. Theirs must look the same whenever and wherever it is shown. */
+const timeless = (seconds: number) => !seconds
+
 export function ago(seconds: number) {
+  if (timeless(seconds)) return "5m ago"
   const s = Math.max(0, Date.now() / 1000 - seconds)
   if (s < 60) return "now"
   if (s < 3600) return `${Math.floor(s / 60)}m ago`
@@ -32,23 +36,42 @@ export function ago(seconds: number) {
 export const isPast = (seconds: number) => seconds * 1000 < Date.now()
 
 export const when = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleString([], {
-    month: "short",
-    day: "numeric",
+  timeless(seconds)
+    ? "Jan 01, 00:00 AM"
+    : new Date(seconds * 1000).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+
+export const hour = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
   })
+
+export const day = (seconds: number) =>
+  timeless(seconds)
+    ? "Jan 01, 2026"
+    : new Date(seconds * 1000).toLocaleDateString([], {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
 
 /** Clash writes a route as `VPN[N1]`. */
 export const routeName = (path: string) =>
   path.replace(/\]$/, "").split("[").map(targetName).join(" → ")
 
 export const clock = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  })
+  timeless(seconds)
+    ? "00:00:00 AM"
+    : new Date(seconds * 1000).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
 
 const NAMES: Record<string, string> = {
   DEFAULT: "Default",

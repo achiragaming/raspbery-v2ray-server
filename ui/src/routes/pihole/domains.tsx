@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { DataTable, type Column } from "@/components/data-table"
@@ -17,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type DomainRule } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 const TYPES = [
   { value: "deny", label: "Block" },

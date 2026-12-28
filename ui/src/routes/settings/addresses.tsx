@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { useConfirm } from "@/components/confirm"
 import { text, TextField } from "@/components/form"
 import { Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { api, queries, type Addresses } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 

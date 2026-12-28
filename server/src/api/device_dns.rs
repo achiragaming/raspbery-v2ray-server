@@ -1,6 +1,6 @@
 //! DNS filtering for one device, kept in Pi-hole as a group that only this device is in.
 use super::{Res, done};
-use crate::app::App;
+use crate::{app::App, clash::now};
 use gateway_http::server::Request;
 use gateway_runtime::join;
 use serde::{Deserialize, Serialize};
@@ -141,6 +141,71 @@ impl Pihole<'_> {
     }
 }
 
+/// The group of all devices whose DNS is paused. Nothing gets an answer in it.
+const PAUSED: &str = "paused";
+
+/// Only DNS stops. What a device already knows, or asks elsewhere, keeps working.
+pub async fn pause(app: &App, ip: &str, minutes: u64) -> Res {
+    if minutes > 7 * 24 * 60 {
+        return Err("Pause for a week at most".into());
+    }
+    super::devices::keep(app, ip).await?;
+    {
+        let _one_at_a_time = app.change.lock().await;
+        switch(app, ip, minutes > 0).await?;
+    }
+    let until = if minutes == 0 { 0 } else { now() + minutes * 60 };
+    done(
+        app.update(|s| {
+            if let Some(d) = s.devices.get_mut(ip) {
+                d.dns_paused_until = until;
+            }
+            Ok(())
+        })
+        .await?,
+    )
+}
+
+async fn switch(app: &App, ip: &str, paused: bool) -> Result<(), String> {
+    let everyone = Pihole { app, group: PAUSED.into() };
+    let id = match everyone.id().await? {
+        Some(id) => id,
+        None if !paused => return Ok(()),
+        None => {
+            everyone.write("POST", &["groups"], &[], Some(json!({"name": PAUSED, "comment": null, "enabled": true}))).await?;
+            everyone.id().await?.ok_or("Pi-hole didn't create the group")?
+        }
+    };
+    let own = Pihole { app, group: format!("device-{ip}") }.id().await?;
+    // Alone in its group, because an allowed domain in another one would still get through.
+    let members: BTreeSet<i64> = if paused {
+        everyone.set_domains(id, &[("deny", EVERYTHING.into())]).await?;
+        [id].into()
+    } else {
+        [0].into_iter().chain(own).collect()
+    };
+    let all = everyone.get("clients").await?;
+    let old = rows(&all, "clients").find(|c| c["client"] == ip);
+    let comment = old.map_or(Value::Null, |c| c["comment"].clone());
+    let body = json!({"client": ip, "comment": comment, "groups": members});
+    match old {
+        Some(_) if !paused && comment.is_null() && members == [0].into() => everyone.write("DELETE", &["clients", ip], &[], None).await,
+        Some(_) => everyone.write("PUT", &["clients", ip], &[], Some(body)).await,
+        None => everyone.write("POST", &["clients"], &[], Some(body)).await,
+    }
+}
+
+/// End the pauses whose time is up.
+pub async fn resume_due(app: &App) {
+    let state = app.state();
+    let due = state.devices.iter().filter(|(_, d)| d.dns_paused_until > 0 && d.dns_paused_until <= now());
+    for (ip, _) in due {
+        if let Err(super::Fail(_, e)) = pause(app, ip, 0).await {
+            eprintln!("[dashboard] DNS of {ip}: {e}");
+        }
+    }
+}
+
 pub async fn show(app: &App, ip: &str) -> Res {
     let pihole = Pihole { app, group: format!("device-{ip}") };
     let (id, (lists, domains)) = join(pihole.id(), join(pihole.get("lists"), pihole.get("domains"))).await;
@@ -165,6 +230,9 @@ pub async fn show(app: &App, ip: &str) -> Res {
 
 pub async fn set(app: &App, ip: &str, request: &Request) -> Res {
     let wanted: Wanted = super::body(request)?;
+    if app.state().devices.get(ip).is_some_and(|d| d.dns_paused_until > now()) {
+        return Err("Its DNS is paused. Resume it first".into());
+    }
     let mut domains: Vec<Entry> = vec![];
     for (kind, list) in [("deny", &wanted.blocked), ("allow", &wanted.allowed)] {
         for domain in list {

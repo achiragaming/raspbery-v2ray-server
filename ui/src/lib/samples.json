@@ -1,0 +1,2398 @@
+{
+  "overview": {
+    "internet": {
+      "slow": false,
+      "silent": false,
+      "ms": 100,
+      "usual": 100,
+      "since": null,
+      "top": [
+        {
+          "ip": "10.0.0.10",
+          "doing": "downloading from there",
+          "down": 900000.0,
+          "up": 0
+        },
+        {
+          "ip": "10.0.0.11",
+          "doing": "downloading from there",
+          "down": 600000.0,
+          "up": 0
+        },
+        {
+          "ip": "10.0.0.12",
+          "doing": "downloading from there",
+          "down": 300000.0,
+          "up": 0
+        }
+      ],
+      "culprit": null
+    },
+    "clash": { "up": true, "version": "v1.19.36" },
+    "active": "Singapore",
+    "default": "VPN",
+    "nodes": [
+      {
+        "name": "Tokyo",
+        "alive": true,
+        "history": [327, 358, 388, 305, 311, 350, 346, 641, 413, 351]
+      },
+      {
+        "name": "Singapore",
+        "alive": true,
+        "history": [333, 351, 388, 312, 331, 308, 362, 516, 413, 342]
+      }
+    ],
+    "connections": 8,
+    "down_total": 626622090,
+    "up_total": 190341224,
+    "pihole": {
+      "up": true,
+      "queries": {
+        "total": 18010,
+        "blocked": 1718,
+        "percent_blocked": 9.54,
+        "unique_domains": 93,
+        "forwarded": 101,
+        "cached": 16189,
+        "frequency": 0,
+        "types": {
+          "A": 17953,
+          "AAAA": 26,
+          "ANY": 0,
+          "SRV": 0,
+          "SOA": 0,
+          "PTR": 31,
+          "TXT": 0,
+          "NAPTR": 0,
+          "MX": 0,
+          "DS": 0,
+          "RRSIG": 0,
+          "DNSKEY": 0,
+          "NS": 0,
+          "SVCB": 0,
+          "HTTPS": 0,
+          "OTHER": 0
+        },
+        "status": {
+          "UNKNOWN": 0,
+          "GRAVITY": 1712,
+          "FORWARDED": 101,
+          "CACHE": 15470,
+          "REGEX": 5,
+          "DENYLIST": 1,
+          "EXTERNAL_BLOCKED_IP": 0,
+          "EXTERNAL_BLOCKED_NULL": 0,
+          "EXTERNAL_BLOCKED_NXRA": 0,
+          "GRAVITY_CNAME": 0,
+          "REGEX_CNAME": 0,
+          "DENYLIST_CNAME": 0,
+          "RETRIED": 0,
+          "RETRIED_DNSSEC": 0,
+          "IN_PROGRESS": 2,
+          "DBBUSY": 0,
+          "SPECIAL_DOMAIN": 0,
+          "CACHE_STALE": 719,
+          "EXTERNAL_BLOCKED_EDE15": 0
+        },
+        "replies": {
+          "UNKNOWN": 0,
+          "NODATA": 1931,
+          "NXDOMAIN": 6458,
+          "CNAME": 4183,
+          "IP": 5421,
+          "DOMAIN": 8,
+          "RRNAME": 8,
+          "SERVFAIL": 1,
+          "REFUSED": 0,
+          "NOTIMP": 0,
+          "OTHER": 0,
+          "DNSSEC": 0,
+          "NONE": 0,
+          "BLOB": 0
+        }
+      },
+      "blocking": { "blocking": "enabled", "timer": null }
+    },
+    "containers": [
+      {
+        "name": "clash",
+        "state": "running",
+        "health": "healthy",
+        "started": "",
+        "restarts": 0,
+        "version": "v1.19.36"
+      },
+      {
+        "name": "pihole",
+        "state": "running",
+        "health": "healthy",
+        "started": "",
+        "restarts": 0,
+        "version": "2026.12.0"
+      }
+    ],
+    "card": "eth0",
+    "sync_error": null,
+    "events": [
+      {
+        "time": 0,
+        "ok": null,
+        "text": "New device: 06:de:88:80:d4:4a (10.0.0.152)"
+      },
+      {
+        "time": 0,
+        "ok": null,
+        "text": "New device: ae:ae:03:74:b3:d8 (10.0.0.10)"
+      },
+      {
+        "time": 0,
+        "ok": null,
+        "text": "New device: e2:87:42:87:ef:0c (10.0.0.151)"
+      },
+      {
+        "time": 0,
+        "ok": null,
+        "text": "Internet was slow for 14 minutes: Nora's phone was uploading to Google backup"
+      },
+      { "time": 0, "ok": true, "text": "Tokyo is back up" },
+      { "time": 0, "ok": false, "text": "Tokyo is down" }
+    ],
+    "problems": { "hour": 0, "recent": [] }
+  },
+  "traffic": [
+    [1798423207298, 2405309, 1040000],
+    [1798423208298, 2463875, 1040000],
+    [1798423209298, 2441597, 1014000],
+    [1798423210298, 2260895, 1040000],
+    [1798423211298, 2472085, 1014000],
+    [1798423212298, 2507768, 1040000],
+    [1798423213298, 2470422, 1040000],
+    [1798423214299, 2509051, 1040000],
+    [1798423215298, 2595520, 1014000],
+    [1798423216298, 2631331, 1040000],
+    [1798423217298, 2407797, 1014000],
+    [1798423218296, 2823441, 1040000],
+    [1798423219296, 2972979, 1040000],
+    [1798423220296, 3094744, 1040000],
+    [1798423221295, 3270641, 1014000],
+    [1798423222295, 3487341, 1040000],
+    [1798423223295, 3689169, 1014000],
+    [1798423224296, 3721275, 1040000],
+    [1798423225295, 3738488, 1040000],
+    [1798423226295, 4127779, 1040000],
+    [1798423227296, 4229287, 1014000],
+    [1798423228296, 4292847, 1040000],
+    [1798423229296, 4287813, 1014000],
+    [1798423230295, 4283459, 1040000],
+    [1798423231295, 3796860, 1040000],
+    [1798423232295, 4127458, 1040000],
+    [1798423233295, 3991099, 1040000],
+    [1798423234295, 3889557, 1040000],
+    [1798423235296, 3748208, 988000],
+    [1798423236295, 3580475, 1040000],
+    [1798423237295, 3454647, 1040000],
+    [1798423238296, 3010022, 1040000],
+    [1798423239296, 3282779, 1040000],
+    [1798423240296, 3169385, 1040000],
+    [1798423241296, 3187963, 1040000],
+    [1798423242296, 3137335, 1040000],
+    [1798423243296, 3111863, 988000],
+    [1798423244296, 3066202, 1040000],
+    [1798423245296, 3079400, 1040000],
+    [1798423246295, 2722284, 1040000],
+    [1798423247295, 2955604, 1040000],
+    [1798423248293, 2915486, 1040000],
+    [1798423249292, 2806788, 1040000]
+  ],
+  "routing": {
+    "nodes": [
+      {
+        "name": "Tokyo",
+        "type": "socks5",
+        "server": "10.0.0.30",
+        "port": 1081
+      },
+      {
+        "name": "Singapore",
+        "type": "socks5",
+        "server": "10.0.0.30",
+        "port": 1080
+      }
+    ],
+    "groups": [
+      {
+        "name": "VPN",
+        "kind": "fallback",
+        "members": ["Singapore", "Tokyo"],
+        "url": "",
+        "strategy": "",
+        "tolerance": 0
+      }
+    ],
+    "default": "VPN",
+    "rules": [
+      {
+        "kind": "GEOSITE",
+        "value": "netflix",
+        "from": "",
+        "target": "DIRECT",
+        "enabled": true,
+        "note": ""
+      },
+      {
+        "kind": "DOMAIN-SUFFIX",
+        "value": "bank.example",
+        "from": "",
+        "target": "DIRECT",
+        "enabled": true,
+        "note": ""
+      },
+      {
+        "kind": "DOMAIN-SUFFIX",
+        "value": "tracker.example",
+        "from": "",
+        "target": "REJECT",
+        "enabled": true,
+        "note": ""
+      },
+      {
+        "kind": "DST-PORT",
+        "value": "123",
+        "from": "",
+        "target": "DIRECT",
+        "enabled": true,
+        "note": ""
+      }
+    ],
+    "rule_sets": [],
+    "targets": ["VPN", "Tokyo", "Singapore", "DIRECT", "REJECT"],
+    "kinds": [
+      "DOMAIN-SUFFIX",
+      "DOMAIN",
+      "DOMAIN-KEYWORD",
+      "DOMAIN-WILDCARD",
+      "DOMAIN-REGEX",
+      "RULE-SET",
+      "GEOSITE",
+      "GEOIP"
+    ]
+  },
+  "configs": [
+    {
+      "name": "Home",
+      "active": true,
+      "nodes": ["Tokyo", "Singapore"],
+      "groups": [
+        {
+          "name": "VPN",
+          "kind": "fallback",
+          "members": ["Singapore", "Tokyo"],
+          "url": "",
+          "strategy": "",
+          "tolerance": 0
+        }
+      ],
+      "rules": [
+        {
+          "kind": "GEOSITE",
+          "value": "netflix",
+          "from": "",
+          "target": "DIRECT",
+          "enabled": true,
+          "note": ""
+        },
+        {
+          "kind": "DOMAIN-SUFFIX",
+          "value": "bank.example",
+          "from": "",
+          "target": "DIRECT",
+          "enabled": true,
+          "note": ""
+        },
+        {
+          "kind": "DOMAIN-SUFFIX",
+          "value": "tracker.example",
+          "from": "",
+          "target": "REJECT",
+          "enabled": true,
+          "note": ""
+        },
+        {
+          "kind": "DST-PORT",
+          "value": "123",
+          "from": "",
+          "target": "DIRECT",
+          "enabled": true,
+          "note": ""
+        }
+      ],
+      "default": "VPN",
+      "devices": []
+    }
+  ],
+  "config-file": {
+    "yaml": "mixed-port: 7890\nsocks-port: 7891\nredir-port: 7892\ntproxy-port: 7893\nallow-lan: true\nbind-address: '*'\nmode: rule\nlog-level: info\nipv6: false\nfind-process-mode: strict\ntcp-concurrent: true\nprofile:\n  store-selected: true\n  store-fake-ip: true\ngeodata-mode: false\nproxy-groups:\n- name: VPN\n  type: fallback\n  proxies:\n  - Singapore\n  - Tokyo\n  url: https://cp.cloudflare.com/generate_204"
+  },
+  "proxies": {
+    "VPN": { "alive": true, "delay": null, "now": "Singapore", "pinned": null },
+    "Tokyo": { "alive": true, "delay": 351, "now": null, "pinned": null },
+    "Singapore": { "alive": true, "delay": 342, "now": null, "pinned": null },
+    "DIRECT": { "alive": true, "delay": null, "now": null, "pinned": null },
+    "REJECT": { "alive": true, "delay": null, "now": null, "pinned": null }
+  },
+  "rule-sets": {},
+  "connections": {
+    "connections": [
+      {
+        "id": "0",
+        "host": "backup.googleapis.com",
+        "port": "80",
+        "ip": "",
+        "network": "tcp",
+        "source": "10.0.0.152",
+        "device": "Nora's phone",
+        "rule": "Match",
+        "value": "",
+        "path": ["VPN", "Singapore"],
+        "down": 0,
+        "up": 69368019,
+        "start": ""
+      },
+      {
+        "id": "1",
+        "host": "8.8.8.8",
+        "port": "443",
+        "ip": "8.8.8.8",
+        "network": "tcp",
+        "source": "",
+        "device": null,
+        "rule": "IPCIDR",
+        "value": "8.8.8.8/32",
+        "path": ["VPN", "Singapore"],
+        "down": 49025,
+        "up": 17018,
+        "start": ""
+      },
+      {
+        "id": "2",
+        "host": "8.8.8.8",
+        "port": "443",
+        "ip": "8.8.8.8",
+        "network": "tcp",
+        "source": "",
+        "device": null,
+        "rule": "IPCIDR",
+        "value": "8.8.8.8/32",
+        "path": ["VPN", "Singapore"],
+        "down": 136328,
+        "up": 45337,
+        "start": ""
+      },
+      {
+        "id": "3",
+        "host": "r3---sn-a.googlevideo.com",
+        "port": "80",
+        "ip": "",
+        "network": "tcp",
+        "source": "10.0.0.10",
+        "device": "Living room TV",
+        "rule": "Match",
+        "value": "",
+        "path": ["VPN", "Singapore"],
+        "down": 138821681,
+        "up": 18,
+        "start": ""
+      },
+      {
+        "id": "4",
+        "host": "cache1.steamcontent.com",
+        "port": "80",
+        "ip": "",
+        "network": "tcp",
+        "source": "10.0.0.151",
+        "device": "Laptop",
+        "rule": "Match",
+        "value": "",
+        "path": ["VPN", "Singapore"],
+        "down": 266632316,
+        "up": 18,
+        "start": ""
+      },
+      {
+        "id": "5",
+        "host": "backup.googleapis.com",
+        "port": "80",
+        "ip": "",
+        "network": "tcp",
+        "source": "10.0.0.152",
+        "device": "Nora's phone",
+        "rule": "Match",
+        "value": "",
+        "path": ["VPN", "Singapore"],
+        "down": 0,
+        "up": 33696019,
+        "start": ""
+      },
+      {
+        "id": "6",
+        "host": "1.1.1.1",
+        "port": "443",
+        "ip": "1.1.1.1",
+        "network": "tcp",
+        "source": "",
+        "device": null,
+        "rule": "IPCIDR",
+        "value": "1.1.1.1/32",
+        "path": ["VPN", "Singapore"],
+        "down": 106110,
+        "up": 34063,
+        "start": ""
+      },
+      {
+        "id": "7",
+        "host": "1.1.1.1",
+        "port": "443",
+        "ip": "1.1.1.1",
+        "network": "tcp",
+        "source": "",
+        "device": null,
+        "rule": "IPCIDR",
+        "value": "1.1.1.1/32",
+        "path": ["VPN", "Singapore"],
+        "down": 38337,
+        "up": 12218,
+        "start": ""
+      }
+    ],
+    "down_total": 627429747,
+    "up_total": 190601224,
+    "memory": 0
+  },
+  "devices": {
+    "devices": [
+      {
+        "ip": "10.0.0.10",
+        "name": "Living room TV",
+        "mac": "ae:ae:03:74:b3:d8",
+        "vendor": "",
+        "seen": 0,
+        "target": "DEFAULT",
+        "connections": 1,
+        "down": 138821681,
+        "up": 18,
+        "about": {
+          "kind": "phone",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      },
+      {
+        "ip": "10.0.0.11",
+        "name": "Laptop",
+        "mac": "e2:87:42:87:ef:0c",
+        "vendor": "",
+        "seen": 0,
+        "target": "DEFAULT",
+        "connections": 1,
+        "down": 266632316,
+        "up": 18,
+        "about": {
+          "kind": "computer",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      },
+      {
+        "ip": "10.0.0.12",
+        "name": "Nora's phone",
+        "mac": "06:de:88:80:d4:4a",
+        "vendor": "",
+        "seen": 0,
+        "target": "DEFAULT",
+        "connections": 2,
+        "down": 0,
+        "up": 103064038,
+        "about": {
+          "kind": "tv",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      },
+      {
+        "ip": "10.0.0.13",
+        "mac": "",
+        "target": "DEFAULT",
+        "name": "Game console",
+        "about": {
+          "kind": "phone",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      },
+      {
+        "ip": "10.0.0.14",
+        "name": "Living room TV",
+        "mac": "ae:ae:03:74:b3:d8",
+        "vendor": "",
+        "seen": 0,
+        "target": "DEFAULT",
+        "connections": 1,
+        "down": 138821681,
+        "up": 18,
+        "about": {
+          "kind": "phone",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      },
+      {
+        "ip": "10.0.0.15",
+        "name": "Laptop",
+        "mac": "e2:87:42:87:ef:0c",
+        "vendor": "",
+        "seen": 0,
+        "target": "DEFAULT",
+        "connections": 1,
+        "down": 266632316,
+        "up": 18,
+        "about": {
+          "kind": "computer",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      },
+      {
+        "ip": "10.0.0.16",
+        "name": "Nora's phone",
+        "mac": "06:de:88:80:d4:4a",
+        "vendor": "",
+        "seen": 0,
+        "target": "DEFAULT",
+        "connections": 2,
+        "down": 0,
+        "up": 103064038,
+        "about": {
+          "kind": "tv",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      },
+      {
+        "ip": "10.0.0.17",
+        "mac": "",
+        "target": "DEFAULT",
+        "name": "Game console",
+        "about": {
+          "kind": "phone",
+          "what": "Android phone",
+          "apps": ["YouTube", "WhatsApp"],
+          "first": 0,
+          "last": 0,
+          "lookups": 9,
+          "private": false
+        }
+      }
+    ],
+    "targets": ["VPN", "Tokyo", "Singapore", "DIRECT", "REJECT"],
+    "schedules": [],
+    "error": null,
+    "ask_first": false,
+    "protect": { "named_only": false, "dns": false, "ports": false }
+  },
+  "usage": {
+    "points": [
+      { "t": 1798416000, "down": 38263625, "up": 4865984 },
+      { "t": 1798419600, "down": 46461810, "up": 4601603 },
+      { "t": 1798423200, "down": 138509030, "up": 44564234 },
+      { "t": 1798426800, "down": 0, "up": 0 },
+      { "t": 1798430400, "down": 0, "up": 0 },
+      { "t": 1798434000, "down": 0, "up": 0 },
+      { "t": 1798437600, "down": 0, "up": 0 },
+      { "t": 1798441200, "down": 0, "up": 0 },
+      { "t": 1798444800, "down": 0, "up": 0 },
+      { "t": 1798448400, "down": 0, "up": 0 },
+      { "t": 1798452000, "down": 0, "up": 0 },
+      { "t": 1798455600, "down": 0, "up": 0 },
+      { "t": 1798459200, "down": 0, "up": 0 },
+      { "t": 1798462800, "down": 0, "up": 0 },
+      { "t": 1798466400, "down": 0, "up": 0 },
+      { "t": 1798470000, "down": 0, "up": 0 },
+      { "t": 1798473600, "down": 0, "up": 0 },
+      { "t": 1798477200, "down": 0, "up": 0 },
+      { "t": 1798480800, "down": 0, "up": 0 },
+      { "t": 1798484400, "down": 0, "up": 0 },
+      { "t": 1798488000, "down": 0, "up": 0 },
+      { "t": 1798491600, "down": 0, "up": 0 },
+      { "t": 1798495200, "down": 0, "up": 0 },
+      { "t": 1798498800, "down": 0, "up": 0 }
+    ],
+    "total": [223234465, 54031821],
+    "devices": [
+      {
+        "name": "Laptop",
+        "down": 112088969,
+        "up": 1652799,
+        "ip": "10.0.0.151"
+      },
+      {
+        "name": "Living room TV",
+        "down": 83590194,
+        "up": 3932246,
+        "ip": "10.0.0.10"
+      },
+      {
+        "name": "Nora's phone",
+        "down": 15200236,
+        "up": 47238151,
+        "ip": "10.0.0.152"
+      },
+      {
+        "name": "Game console",
+        "down": 12354832,
+        "up": 1208391,
+        "ip": "10.0.0.153"
+      },
+      { "name": "", "down": 234, "up": 234, "ip": "" }
+    ],
+    "nodes": [
+      { "name": "Singapore", "down": 206289378, "up": 52138303 },
+      { "name": "Tokyo", "down": 10167052, "up": 1136110 },
+      { "name": "DIRECT", "down": 6778034, "up": 757406 }
+    ],
+    "lines": [
+      { "name": "Main", "down": 206289377, "up": 52138302 },
+      { "name": "Second", "down": 16945087, "up": 1893517 }
+    ],
+    "sites": [
+      { "name": "steamcontent.com", "down": 93374503, "up": 0 },
+      { "name": "googlevideo.com", "down": 45134293, "up": 0 },
+      { "name": "googleapis.com", "down": 0, "up": 44564000 },
+      { "name": "youtube.com", "down": 14664017, "up": 1638619 },
+      { "name": "netflix.com", "down": 13034680, "up": 1456549 },
+      { "name": "icloud.com", "down": 11405345, "up": 1274481 },
+      { "name": "tiktok.com", "down": 9776010, "up": 1092411 },
+      { "name": "steampowered.com", "down": 8146674, "up": 910342 },
+      { "name": "instagram.com", "down": 6517339, "up": 728274 },
+      { "name": "docker.io", "down": 4888003, "up": 546204 },
+      { "name": "github.com", "down": 4888003, "up": 546204 },
+      { "name": "apple.com", "down": 3258669, "up": 364136 },
+      { "name": "spotify.com", "down": 3258669, "up": 364136 },
+      { "name": "whatsapp.net", "down": 3258669, "up": 364136 },
+      { "name": "cloudflare.com", "down": 1629333, "up": 182067 },
+      { "name": "1.1.1.1", "down": 117, "up": 117 },
+      { "name": "8.8.8.8", "down": 117, "up": 117 }
+    ],
+    "plan_used": 190730801209,
+    "plan_since": 0,
+    "plan": { "gb": 600, "day": 1 },
+    "history_days": 30
+  },
+  "live": {
+    "nodes": {
+      "Singapore": [
+        [1798423230425, 3848237, 1040078],
+        [1798423231426, 4197820, 1040000],
+        [1798423232428, 4114089, 1040000],
+        [1798423233429, 3976914, 1014000],
+        [1798423234430, 3850328, 1014000],
+        [1798423235431, 3722713, 1040000],
+        [1798423236432, 3548426, 1040000],
+        [1798423237450, 3433345, 1066000],
+        [1798423238450, 3327054, 1014078],
+        [1798423239451, 2949106, 1040000],
+        [1798423240453, 3144997, 1040000],
+        [1798423241454, 3174014, 1040000],
+        [1798423242456, 3158146, 1040000],
+        [1798423243456, 3090138, 1040000],
+        [1798423244457, 3056050, 1040000],
+        [1798423245458, 3063198, 1040000],
+        [1798423246459, 3029826, 1040000],
+        [1798423247460, 2927759, 1040000],
+        [1798423248458, 2627340, 988000],
+        [1798423249459, 2762056, 1040000]
+      ]
+    },
+    "lines": {
+      "Main": [
+        [1798423230425, 3848237, 1040078],
+        [1798423231426, 4197820, 1040000],
+        [1798423232428, 4114089, 1040000],
+        [1798423233429, 3976914, 1014000],
+        [1798423234430, 3850328, 1014000],
+        [1798423235431, 3722713, 1040000],
+        [1798423236432, 3548426, 1040000],
+        [1798423237450, 3433345, 1066000],
+        [1798423238450, 3327054, 1014078],
+        [1798423239451, 2949106, 1040000],
+        [1798423240453, 3144997, 1040000],
+        [1798423241454, 3174014, 1040000],
+        [1798423242456, 3158146, 1040000],
+        [1798423243456, 3090138, 1040000],
+        [1798423244457, 3056050, 1040000],
+        [1798423245458, 3063198, 1040000],
+        [1798423246459, 3029826, 1040000],
+        [1798423247460, 2927759, 1040000],
+        [1798423248458, 2627340, 988000],
+        [1798423249459, 2762056, 1040000]
+      ]
+    }
+  },
+  "lines": {
+    "mode": "balance",
+    "first": "Main",
+    "lines": [
+      {
+        "name": "Main",
+        "delay": 342,
+        "error": null,
+        "share": 1,
+        "used": null,
+        "router": "10.0.0.1",
+        "address": "10.0.0.6"
+      }
+    ]
+  },
+  "cards": [],
+  "devices/*/dns": {
+    "mode": "normal",
+    "blocked": [],
+    "allowed": [],
+    "lists": []
+  },
+  "devices/*/queries": {
+    "total": 6063,
+    "blocked": 565,
+    "last": 0,
+    "unique": 22,
+    "points": [
+      { "timestamp": 1798338600, "total": 0, "blocked": 0 },
+      { "timestamp": 1798340400, "total": 0, "blocked": 0 },
+      { "timestamp": 1798342200, "total": 0, "blocked": 0 },
+      { "timestamp": 1798344000, "total": 0, "blocked": 0 },
+      { "timestamp": 1798345800, "total": 0, "blocked": 0 },
+      { "timestamp": 1798347600, "total": 0, "blocked": 0 },
+      { "timestamp": 1798349400, "total": 0, "blocked": 0 },
+      { "timestamp": 1798351200, "total": 0, "blocked": 0 },
+      { "timestamp": 1798353000, "total": 0, "blocked": 0 },
+      { "timestamp": 1798354800, "total": 0, "blocked": 0 },
+      { "timestamp": 1798356600, "total": 0, "blocked": 0 },
+      { "timestamp": 1798358400, "total": 0, "blocked": 0 },
+      { "timestamp": 1798360200, "total": 0, "blocked": 0 },
+      { "timestamp": 1798362000, "total": 0, "blocked": 0 },
+      { "timestamp": 1798363800, "total": 0, "blocked": 0 },
+      { "timestamp": 1798365600, "total": 0, "blocked": 0 },
+      { "timestamp": 1798367400, "total": 0, "blocked": 0 },
+      { "timestamp": 1798369200, "total": 0, "blocked": 0 },
+      { "timestamp": 1798371000, "total": 0, "blocked": 0 },
+      { "timestamp": 1798372800, "total": 0, "blocked": 0 },
+      { "timestamp": 1798374600, "total": 0, "blocked": 0 },
+      { "timestamp": 1798376400, "total": 0, "blocked": 0 },
+      { "timestamp": 1798378200, "total": 0, "blocked": 0 },
+      { "timestamp": 1798380000, "total": 0, "blocked": 0 }
+    ],
+    "sites": [
+      { "name": "tiktok.com", "count": 654, "blocked": 79, "last": 0 },
+      { "name": "discord.com", "count": 381, "blocked": 0, "last": 0 },
+      { "name": "doubleclick.net", "count": 349, "blocked": 169, "last": 0 },
+      { "name": "instagram.com", "count": 349, "blocked": 0, "last": 0 },
+      { "name": "nflxvideo.net", "count": 340, "blocked": 0, "last": 0 },
+      { "name": "github.com", "count": 337, "blocked": 2, "last": 0 },
+      { "name": "whatsapp.net", "count": 336, "blocked": 0, "last": 0 },
+      { "name": "weather.com", "count": 324, "blocked": 0, "last": 0 },
+      { "name": "wikipedia.org", "count": 322, "blocked": 0, "last": 0 },
+      { "name": "spotify.com", "count": 318, "blocked": 0, "last": 0 },
+      {
+        "name": "googlesyndication.com",
+        "count": 317,
+        "blocked": 68,
+        "last": 0
+      },
+      { "name": "apple.com", "count": 309, "blocked": 0, "last": 0 },
+      {
+        "name": "google-analytics.com",
+        "count": 309,
+        "blocked": 162,
+        "last": 0
+      },
+      { "name": "facebook.com", "count": 309, "blocked": 0, "last": 0 },
+      { "name": "icloud.com", "count": 309, "blocked": 0, "last": 0 },
+      { "name": "app-measurement.com", "count": 303, "blocked": 83, "last": 0 },
+      { "name": "netflix.com", "count": 246, "blocked": 0, "last": 0 },
+      { "name": "googlevideo.com", "count": 143, "blocked": 0, "last": 0 },
+      { "name": "youtube.com", "count": 72, "blocked": 0, "last": 0 },
+      { "name": "example.com", "count": 18, "blocked": 0, "last": 0 },
+      { "name": "cloudflare.com", "count": 16, "blocked": 0, "last": 0 },
+      { "name": "example.org", "count": 2, "blocked": 2, "last": 0 }
+    ],
+    "partial": false
+  },
+  "system": {
+    "router": "10.0.0.1",
+    "subnet": "10.0.0.0/24",
+    "pihole_ip": "10.0.0.2",
+    "clash_ip": "10.0.0.6",
+    "dhcp": true,
+    "dns": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+    "config": "Home",
+    "default": "VPN",
+    "rules": [
+      { "what": "Local network", "value": "10.0.0.0/24", "target": "DIRECT" },
+      { "what": "VPN server", "value": "10.0.0.30/32", "target": "DIRECT" },
+      { "what": "DNS server", "value": "1.1.1.1/32", "target": "VPN" },
+      { "what": "DNS server", "value": "8.8.8.8/32", "target": "VPN" }
+    ]
+  },
+  "tunnel": {
+    "on": false,
+    "own": false,
+    "connected": false,
+    "address": null,
+    "problem": null,
+    "target": "10.0.0.3:8088",
+    "password": true
+  },
+  "addresses": {
+    "now": { "web": "", "pihole": "10.0.0.2", "clash": "10.0.0.6" },
+    "machine": "",
+    "subnet": "10.0.0.0/24",
+    "router": "10.0.0.1",
+    "card": "eth0"
+  },
+  "settings": {
+    "clash": {
+      "dns": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+      "health_url": "https://cp.cloudflare.com/generate_204",
+      "health_interval": 15,
+      "health_timeout": 3000
+    },
+    "pihole": {
+      "dhcp_active": true,
+      "dhcp_start": "10.0.0.150",
+      "dhcp_end": "10.0.0.200",
+      "dhcp_lease": "24h",
+      "dhcp_domain": "lan"
+    },
+    "subnet": "10.0.0.0/24",
+    "clash_ip": "10.0.0.6",
+    "pihole_ip": "10.0.0.2",
+    "wanted": {
+      "dns": {
+        "upstreams": ["10.0.0.6"],
+        "listeningMode": "ALL",
+        "dnssec": false,
+        "bogusPriv": true,
+        "domainNeeded": true
+      },
+      "dhcp": {
+        "active": true,
+        "start": "",
+        "end": "10.0.0.200",
+        "router": "10.0.0.6",
+        "leaseTime": "24h",
+        "hosts": []
+      }
+    },
+    "drift": {},
+    "drift_error": null
+  },
+  "backups": [
+    1798423100538, 1798423099690, 1798422663466, 1798422661906, 1798422661097,
+    1798422610601, 1798422513221, 1798422513133
+  ],
+  "lists-update": { "state": "" },
+  "containers/clash/logs": {
+    "text": "2026-01-01T00:00:00.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.0:5000 --> abc.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:01.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.1:5001 --> abcd.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:02.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.2:5002 --> abcde.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:03.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.3:5003 --> abcdef.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:04.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.4:5004 --> abcdefg.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:05.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.5:5005 --> abcdefgh.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:06.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.6:5006 --> abcdefghi.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:07.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.7:5007 --> abc.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:08.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.8:5008 --> abcd.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:09.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.9:5009 --> abcde.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:10.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.10:5010 --> abcdef.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:11.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.11:5011 --> abcdefg.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:12.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.12:5012 --> abcdefgh.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:13.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.13:5013 --> abcdefghi.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:14.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.14:5014 --> abc.example.com:443 match Match using VPN[Node]\"\n2026-01-01T00:00:15.000000000Z time=\"x\" level=info msg=\"[TCP] 10.0.0.15:5015 --> abcd.example.com:443 match Match using VPN[Node]\""
+  },
+  "pihole/logs/dnsmasq": {
+    "log": [
+      {
+        "timestamp": 0,
+        "message": "query[A] sample.com from 10.0.0.0",
+        "prio": null
+      },
+      {
+        "timestamp": 0,
+        "message": "query[A] samplesample.com from 10.0.0.1",
+        "prio": null
+      },
+      {
+        "timestamp": 0,
+        "message": "query[A] samplesamplesample.com from 10.0.0.2",
+        "prio": null
+      },
+      {
+        "timestamp": 0,
+        "message": "query[A] sample.com from 10.0.0.3",
+        "prio": null
+      },
+      {
+        "timestamp": 0,
+        "message": "query[A] samplesample.com from 10.0.0.4",
+        "prio": null
+      },
+      {
+        "timestamp": 0,
+        "message": "query[A] samplesamplesample.com from 10.0.0.5",
+        "prio": null
+      },
+      {
+        "timestamp": 0,
+        "message": "query[A] sample.com from 10.0.0.6",
+        "prio": null
+      },
+      {
+        "timestamp": 0,
+        "message": "query[A] samplesample.com from 10.0.0.7",
+        "prio": null
+      }
+    ]
+  },
+  "pihole/history": {
+    "history": [
+      {
+        "timestamp": 1798337100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798337700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798338300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798338900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798339500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798340100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798340700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798341300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798341900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798342500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798343100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798343700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798344300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798344900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798345500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798346100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798346700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798347300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798347900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798348500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798349100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798349700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798350300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798350900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798351500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798352100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798352700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798353300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798353900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798354500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798355100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798355700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798356300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798356900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798357500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798358100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798358700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798359300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798359900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798360500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798361100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798361700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798362300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798362900,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798363500,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798364100,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798364700,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      },
+      {
+        "timestamp": 1798365300,
+        "total": 0,
+        "cached": 0,
+        "blocked": 0,
+        "forwarded": 0
+      }
+    ]
+  },
+  "pihole/groups": {
+    "groups": [
+      {
+        "name": "Default",
+        "comment": "The default group",
+        "enabled": true,
+        "id": 0,
+        "date_added": 0,
+        "date_modified": 0
+      }
+    ]
+  },
+  "pihole/lists": {
+    "lists": [
+      {
+        "address": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+        "comment": "Added during install",
+        "groups": [0],
+        "enabled": true,
+        "id": 1,
+        "date_added": 0,
+        "date_modified": 0,
+        "type": "block",
+        "date_updated": 0,
+        "number": 86049,
+        "invalid_domains": 1,
+        "abp_entries": 0,
+        "status": 2
+      }
+    ]
+  },
+  "pihole/dhcp/leases": {
+    "leases": [
+      {
+        "ip": "10.0.0.50",
+        "name": "device-name",
+        "hwaddr": "00:11:22:33:44:55",
+        "expires": 0
+      },
+      {
+        "ip": "10.0.0.51",
+        "name": "device-name",
+        "hwaddr": "00:11:22:33:44:55",
+        "expires": 0
+      },
+      {
+        "ip": "10.0.0.52",
+        "name": "device-name",
+        "hwaddr": "00:11:22:33:44:55",
+        "expires": 0
+      },
+      {
+        "ip": "10.0.0.53",
+        "name": "device-name",
+        "hwaddr": "00:11:22:33:44:55",
+        "expires": 0
+      },
+      {
+        "ip": "10.0.0.54",
+        "name": "device-name",
+        "hwaddr": "00:11:22:33:44:55",
+        "expires": 0
+      },
+      {
+        "ip": "10.0.0.55",
+        "name": "device-name",
+        "hwaddr": "00:11:22:33:44:55",
+        "expires": 0
+      }
+    ]
+  },
+  "pihole/domains": {
+    "domains": [
+      {
+        "id": 0,
+        "domain": "some.example.com",
+        "type": "deny",
+        "kind": "exact",
+        "comment": null,
+        "groups": [0],
+        "enabled": true
+      },
+      {
+        "id": 1,
+        "domain": "some.example.com",
+        "type": "deny",
+        "kind": "exact",
+        "comment": null,
+        "groups": [0],
+        "enabled": true
+      },
+      {
+        "id": 2,
+        "domain": "some.example.com",
+        "type": "deny",
+        "kind": "exact",
+        "comment": null,
+        "groups": [0],
+        "enabled": true
+      },
+      {
+        "id": 3,
+        "domain": "some.example.com",
+        "type": "deny",
+        "kind": "exact",
+        "comment": null,
+        "groups": [0],
+        "enabled": true
+      },
+      {
+        "id": 4,
+        "domain": "some.example.com",
+        "type": "deny",
+        "kind": "exact",
+        "comment": null,
+        "groups": [0],
+        "enabled": true
+      },
+      {
+        "id": 5,
+        "domain": "some.example.com",
+        "type": "deny",
+        "kind": "exact",
+        "comment": null,
+        "groups": [0],
+        "enabled": true
+      }
+    ]
+  },
+  "pihole/config": {
+    "config": {
+      "dns": {
+        "upstreams": {
+          "allowed": "Array of IP addresses and/or hostnames, optionally with a port (#...)",
+          "type": "string array",
+          "value": ["10.0.0.6"],
+          "default": [],
+          "modified": true,
+          "flags": {
+            "restart_dnsmasq": true,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        },
+        "CNAMEdeepInspect": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": true,
+          "default": true,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        },
+        "blockESNI": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": true,
+          "default": true,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        },
+        "EDNS0ECS": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": true,
+          "default": true,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        },
+        "ignoreLocalhost": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": false,
+          "default": false,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        },
+        "showDNSSEC": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": true,
+          "default": true,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        },
+        "analyzeOnlyAandAAAA": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": false,
+          "default": false,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        },
+        "piholePTR": {
+          "allowed": [
+            { "item": "NONE" },
+            { "item": "HOSTNAME" },
+            { "item": "HOSTNAMEFQDN" },
+            { "item": "PI.HOLE" }
+          ],
+          "type": "enum (string)",
+          "value": "PI.HOLE",
+          "default": "PI.HOLE",
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": true,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      },
+      "dhcp": {
+        "active": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": true,
+          "default": false,
+          "modified": true,
+          "flags": {
+            "restart_dnsmasq": true,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      },
+      "ntp": {
+        "ipv4": {
+          "active": {
+            "allowed": "true or false",
+            "type": "boolean",
+            "value": true,
+            "default": true,
+            "modified": false,
+            "flags": {
+              "restart_dnsmasq": true,
+              "session_reset": false,
+              "env_var": false
+            },
+            "description": "What it is for"
+          },
+          "address": {
+            "allowed": "A valid IPv4 address, or empty string (\"\"). For wildcard (0.0.0.0)",
+            "type": "IPv4 address",
+            "value": "",
+            "default": "",
+            "modified": false,
+            "flags": {
+              "restart_dnsmasq": true,
+              "session_reset": false,
+              "env_var": false
+            },
+            "description": "What it is for"
+          }
+        }
+      },
+      "resolver": {
+        "resolveIPv4": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": true,
+          "default": true,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      },
+      "database": {
+        "DBimport": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": true,
+          "default": true,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      },
+      "webserver": {
+        "domain": {
+          "allowed": "A valid domain",
+          "type": "string",
+          "value": "pi.hole",
+          "default": "pi.hole",
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": true,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      },
+      "files": {
+        "database": {
+          "allowed": "Any FTL database",
+          "type": "string",
+          "value": "/etc/pihole/pihole-FTL.db",
+          "default": "/etc/pihole/pihole-FTL.db",
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": true,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      },
+      "misc": {
+        "privacylevel": {
+          "allowed": [
+            { "item": 0 },
+            { "item": 1 },
+            { "item": 2 },
+            { "item": 3 }
+          ],
+          "type": "enum (unsigned integer)",
+          "value": 0,
+          "default": 0,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      },
+      "debug": {
+        "database": {
+          "allowed": "true or false",
+          "type": "boolean",
+          "value": false,
+          "default": false,
+          "modified": false,
+          "flags": {
+            "restart_dnsmasq": false,
+            "session_reset": false,
+            "env_var": false
+          },
+          "description": "What it is for"
+        }
+      }
+    }
+  },
+  "pihole/clients": {
+    "clients": [
+      {
+        "id": 0,
+        "client": "10.0.0.50",
+        "name": "device-name",
+        "comment": null,
+        "groups": [0]
+      },
+      {
+        "id": 1,
+        "client": "10.0.0.51",
+        "name": "device-name",
+        "comment": null,
+        "groups": [0]
+      },
+      {
+        "id": 2,
+        "client": "10.0.0.52",
+        "name": "device-name",
+        "comment": null,
+        "groups": [0]
+      },
+      {
+        "id": 3,
+        "client": "10.0.0.53",
+        "name": "device-name",
+        "comment": null,
+        "groups": [0]
+      }
+    ]
+  },
+  "pihole/info/version": {
+    "version": {
+      "core": {
+        "local": { "version": "v6.7", "branch": "master", "hash": "f961c0b3" },
+        "remote": { "version": "v6.7", "hash": "f961c0b3" }
+      },
+      "web": {
+        "local": { "version": "null", "branch": "null", "hash": "null" },
+        "remote": { "version": null, "hash": null }
+      },
+      "ftl": {
+        "local": {
+          "hash": "c7990ff1",
+          "branch": "master",
+          "version": "v6.9.1",
+          "date": "2026-12-20 15:16:40 +0000"
+        },
+        "remote": { "version": "v6.9.1", "hash": "c7990ff1" }
+      },
+      "docker": { "local": "2026.12.0", "remote": "2026.12.0" }
+    }
+  },
+  "pihole/info/system": {
+    "system": {
+      "uptime": 75594,
+      "memory": {
+        "ram": {
+          "total": 16081880,
+          "free": 8765356,
+          "used": 2615928,
+          "available": 12804508,
+          "%used": 16.27
+        },
+        "swap": {
+          "total": 4194304,
+          "free": 4092280,
+          "used": 102024,
+          "%used": 2.43
+        }
+      },
+      "procs": 994,
+      "cpu": {
+        "nprocs": 24,
+        "%cpu": 13.74,
+        "load": { "raw": [2.02, 2.6, 2.45], "percent": [8.42, 10.83, 10.21] }
+      },
+      "ftl": { "%mem": 0.11, "%cpu": 0.01 }
+    }
+  },
+  "pihole/info/database": {
+    "size": 90112,
+    "type": "Regular file",
+    "mode": "rw-r-----",
+    "atime": 1798422185,
+    "mtime": 1798422185,
+    "ctime": 1798422185,
+    "owner": {
+      "user": { "uid": 1000, "name": "pihole", "info": "" },
+      "group": { "gid": 1000, "name": "pihole" }
+    },
+    "queries": 18010,
+    "earliest_timestamp": 1798336800,
+    "queries_disk": 16524,
+    "earliest_timestamp_disk": 1798421974.49,
+    "sqlite_version": "3.54.1"
+  },
+  "pihole/info/messages": { "messages": [] },
+  "pihole/config/dns": {
+    "config": {
+      "dns": {
+        "upstreams": ["10.0.0.6"],
+        "CNAMEdeepInspect": true,
+        "blockESNI": true,
+        "EDNS0ECS": true,
+        "ignoreLocalhost": false,
+        "showDNSSEC": true,
+        "analyzeOnlyAandAAAA": false,
+        "piholePTR": "PI.HOLE",
+        "replyWhenBusy": "ALLOW",
+        "blockTTL": 2,
+        "hosts": [],
+        "domainNeeded": true,
+        "expandHosts": false,
+        "bogusPriv": true,
+        "dnssec": false,
+        "interface": "",
+        "hostRecord": "",
+        "listeningMode": "ALL",
+        "queryLogging": true,
+        "cnameRecords": [],
+        "port": 53,
+        "localise": true,
+        "revServers": [],
+        "domain": { "name": "lan", "local": true },
+        "cache": {
+          "size": 10000,
+          "optimizer": 3600,
+          "upstreamBlockedTTL": 86400,
+          "rrtype": "ANY"
+        },
+        "blocking": { "active": true, "mode": "NULL", "edns": "TEXT" },
+        "specialDomains": {
+          "mozillaCanary": true,
+          "iCloudPrivateRelay": true,
+          "designatedResolver": true
+        },
+        "reply": {
+          "host": { "force4": false, "IPv4": "", "force6": false, "IPv6": "" },
+          "blocking": {
+            "force4": false,
+            "IPv4": "",
+            "force6": false,
+            "IPv6": ""
+          }
+        },
+        "rateLimit": { "count": 900, "interval": 60 }
+      }
+    }
+  },
+  "pihole/queries/suggestions": {
+    "suggestions": {
+      "domain": [
+        "www.spotify.com",
+        "api.discord.com",
+        "instagram.com",
+        "www.ads.tiktok.com",
+        "cdn.discord.com",
+        "cdn.weather.com",
+        "www.nflxvideo.net",
+        "discord.com"
+      ],
+      "client_ip": [
+        "10.0.0.10",
+        "10.0.0.151",
+        "10.0.0.152",
+        "127.0.0.1",
+        "10.0.0.2"
+      ],
+      "client_name": ["localhost", "pi.hole"],
+      "upstream": ["blocklist", "cache", "10.0.0.6#53", "permitted"],
+      "type": ["A", "AAAA", "ANY", "SRV", "SOA", "PTR", "TXT", "NAPTR"],
+      "status": [
+        "UNKNOWN",
+        "GRAVITY",
+        "FORWARDED",
+        "CACHE",
+        "REGEX",
+        "DENYLIST",
+        "EXTERNAL_BLOCKED_IP",
+        "EXTERNAL_BLOCKED_NULL"
+      ],
+      "reply": [
+        "UNKNOWN",
+        "NODATA",
+        "NXDOMAIN",
+        "CNAME",
+        "IP",
+        "DOMAIN",
+        "RRNAME",
+        "SERVFAIL"
+      ],
+      "dnssec": [
+        "UNKNOWN",
+        "SECURE",
+        "INSECURE",
+        "BOGUS",
+        "ABANDONED",
+        "TRUNCATED"
+      ]
+    }
+  },
+  "pihole/queries": {
+    "queries": [
+      {
+        "id": 18009,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE",
+        "dnssec": "UNKNOWN",
+        "domain": "www.graph.facebook.com",
+        "upstream": null,
+        "reply": { "type": "NXDOMAIN", "time": 0 },
+        "client": { "ip": "10.0.0.10", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      },
+      {
+        "id": 18008,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE",
+        "dnssec": "UNKNOWN",
+        "domain": "wikipedia.org",
+        "upstream": null,
+        "reply": { "type": "IP", "time": 0 },
+        "client": { "ip": "10.0.0.10", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      },
+      {
+        "id": 18007,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE",
+        "dnssec": "UNKNOWN",
+        "domain": "cdn.whatsapp.net",
+        "upstream": null,
+        "reply": { "type": "NODATA", "time": 0 },
+        "client": { "ip": "10.0.0.151", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      },
+      {
+        "id": 18006,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE",
+        "dnssec": "UNKNOWN",
+        "domain": "api.netflix.com",
+        "upstream": null,
+        "reply": { "type": "CNAME", "time": 0 },
+        "client": { "ip": "10.0.0.151", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      },
+      {
+        "id": 18005,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE",
+        "dnssec": "UNKNOWN",
+        "domain": "cdn.github.com",
+        "upstream": null,
+        "reply": { "type": "NODATA", "time": 0 },
+        "client": { "ip": "10.0.0.151", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      },
+      {
+        "id": 18004,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE_STALE",
+        "dnssec": "UNKNOWN",
+        "domain": "api.weather.com",
+        "upstream": null,
+        "reply": { "type": "CNAME", "time": 0 },
+        "client": { "ip": "10.0.0.10", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      },
+      {
+        "id": 18003,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE",
+        "dnssec": "UNKNOWN",
+        "domain": "cdn.weather.com",
+        "upstream": null,
+        "reply": { "type": "NXDOMAIN", "time": 0 },
+        "client": { "ip": "10.0.0.151", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      },
+      {
+        "id": 18002,
+        "time": 0,
+        "type": "A",
+        "status": "CACHE",
+        "dnssec": "UNKNOWN",
+        "domain": "www.wikipedia.org",
+        "upstream": null,
+        "reply": { "type": "CNAME", "time": 0 },
+        "client": { "ip": "10.0.0.10", "name": null },
+        "list_id": null,
+        "ede": { "code": -1, "text": null },
+        "cname": null
+      }
+    ],
+    "cursor": 18009,
+    "recordsTotal": 18010,
+    "recordsFiltered": 18010,
+    "draw": 0,
+    "earliest_timestamp": 1798336800,
+    "earliest_timestamp_disk": 1798421974.49
+  },
+  "pihole/history/clients": {
+    "history": [
+      {
+        "timestamp": 1798409700,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798410300,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798410900,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798411500,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798412100,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798412700,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798413300,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798413900,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798414500,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798415100,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798415700,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798416300,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798416900,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798417500,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798418100,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798418700,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798419300,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798419900,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798420500,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798421100,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 0,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798421700,
+        "data": {
+          "10.0.0.10": 0,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 3,
+          "10.0.0.2": 1,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798422300,
+        "data": {
+          "10.0.0.10": 52,
+          "10.0.0.151": 0,
+          "10.0.0.152": 0,
+          "127.0.0.1": 20,
+          "10.0.0.2": 7,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798422900,
+        "data": {
+          "10.0.0.10": 6001,
+          "10.0.0.151": 5955,
+          "10.0.0.152": 5943,
+          "127.0.0.1": 2,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      },
+      {
+        "timestamp": 1798423500,
+        "data": {
+          "10.0.0.10": 10,
+          "10.0.0.151": 10,
+          "10.0.0.152": 0,
+          "127.0.0.1": 6,
+          "10.0.0.2": 0,
+          "others": 0
+        }
+      }
+    ],
+    "clients": {
+      "10.0.0.10": { "name": null, "total": 6063 },
+      "10.0.0.151": { "name": null, "total": 5965 },
+      "10.0.0.152": { "name": null, "total": 5943 },
+      "127.0.0.1": { "name": "localhost", "total": 31 },
+      "10.0.0.2": { "name": "pi.hole", "total": 8 }
+    }
+  },
+  "pihole/stats/top_clients": {
+    "clients": [
+      { "name": "", "ip": "10.0.0.10", "count": 6063 },
+      { "name": "", "ip": "10.0.0.151", "count": 5965 },
+      { "name": "", "ip": "10.0.0.152", "count": 5943 },
+      { "name": "localhost", "ip": "127.0.0.1", "count": 31 },
+      { "name": "pi.hole", "ip": "10.0.0.2", "count": 8 }
+    ],
+    "total_queries": 18010,
+    "blocked_queries": 1718
+  },
+  "pihole/stats/top_domains": {
+    "domains": [
+      { "domain": "www.spotify.com", "count": 275 },
+      { "domain": "api.discord.com", "count": 272 },
+      { "domain": "www.ads.tiktok.com", "count": 271 },
+      { "domain": "instagram.com", "count": 271 },
+      { "domain": "cdn.weather.com", "count": 269 },
+      { "domain": "cdn.discord.com", "count": 269 },
+      { "domain": "www.nflxvideo.net", "count": 266 },
+      { "domain": "discord.com", "count": 265 }
+    ],
+    "total_queries": 18010,
+    "blocked_queries": 1718
+  },
+  "pihole/stats/summary": {
+    "queries": {
+      "total": 18010,
+      "blocked": 1718,
+      "percent_blocked": 9.54,
+      "unique_domains": 93,
+      "forwarded": 101,
+      "cached": 16189,
+      "frequency": 0,
+      "types": {
+        "A": 17953,
+        "AAAA": 26,
+        "ANY": 0,
+        "SRV": 0,
+        "SOA": 0,
+        "PTR": 31,
+        "TXT": 0,
+        "NAPTR": 0,
+        "MX": 0,
+        "DS": 0,
+        "RRSIG": 0,
+        "DNSKEY": 0,
+        "NS": 0,
+        "SVCB": 0,
+        "HTTPS": 0,
+        "OTHER": 0
+      },
+      "status": {
+        "UNKNOWN": 0,
+        "GRAVITY": 1712,
+        "FORWARDED": 101,
+        "CACHE": 15470,
+        "REGEX": 5,
+        "DENYLIST": 1,
+        "EXTERNAL_BLOCKED_IP": 0,
+        "EXTERNAL_BLOCKED_NULL": 0,
+        "EXTERNAL_BLOCKED_NXRA": 0,
+        "GRAVITY_CNAME": 0,
+        "REGEX_CNAME": 0,
+        "DENYLIST_CNAME": 0,
+        "RETRIED": 0,
+        "RETRIED_DNSSEC": 0,
+        "IN_PROGRESS": 2,
+        "DBBUSY": 0,
+        "SPECIAL_DOMAIN": 0,
+        "CACHE_STALE": 719,
+        "EXTERNAL_BLOCKED_EDE15": 0
+      },
+      "replies": {
+        "UNKNOWN": 0,
+        "NODATA": 1931,
+        "NXDOMAIN": 6458,
+        "CNAME": 4183,
+        "IP": 5421,
+        "DOMAIN": 8,
+        "RRNAME": 8,
+        "SERVFAIL": 1,
+        "REFUSED": 0,
+        "NOTIMP": 0,
+        "OTHER": 0,
+        "DNSSEC": 0,
+        "NONE": 0,
+        "BLOB": 0
+      }
+    },
+    "clients": { "active": 5, "total": 5 },
+    "gravity": { "domains_being_blocked": 86049, "last_update": 0 }
+  },
+  "pihole/dns/blocking": { "blocking": "enabled", "timer": null },
+  "me": { "setup": false, "signed_in": true, "open": false, "installed": true }
+}

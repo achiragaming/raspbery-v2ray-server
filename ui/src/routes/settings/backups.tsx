@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useRef } from "react"
 import { useConfirm } from "@/components/confirm"
 import { Blank, Load, Panel } from "@/components/panel"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { queries, useAction } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 function Backups() {
   const query = useQuery(queries.backups)

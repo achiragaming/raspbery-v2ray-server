@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { AreaField, text, TextField } from "@/components/form"
 import { Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { queries, useAction, type Settings } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 function Form({ settings }: { settings: Settings }) {
   const run = useAction()

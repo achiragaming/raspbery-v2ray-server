@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { DataTable, type Column } from "@/components/data-table"
@@ -16,6 +15,7 @@ import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type DnsList } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { ago, count } from "@/lib/format"
 
 const TYPES = [

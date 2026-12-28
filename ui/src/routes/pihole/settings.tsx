@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { OptionSelect } from "@/components/option-select"
 import { Blank, Load, Panel } from "@/components/panel"
@@ -9,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { queries, useAction, type Setting } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 type Tree = { [key: string]: Tree | Setting }
 type Entry = { path: string; setting: Setting }

@@ -1,4 +1,4 @@
-//! Talks to Docker's socket. Only the two containers below can ever be touched, plus one short-lived helper.
+//! Talks to Docker's socket. Only the containers below can ever be touched, plus one short-lived helper.
 use crate::{engine::CLASH_IMAGE, http, newline};
 use gateway_http::{
     client::{Client, Server},
@@ -15,6 +15,7 @@ const HELPER_PATH: &str = "/containers/gateway-helper";
 /// Together with the unnamed volume that Clash's image asks for.
 const HELPER: &str = "/containers/gateway-helper?force=1&v=1";
 pub const CONTAINERS: [&str; 2] = ["clash", "pihole"];
+pub const TUNNEL: &str = "gateway-tunnel";
 
 pub struct Docker {
     http: Client,
@@ -22,7 +23,7 @@ pub struct Docker {
 }
 
 fn allowed(name: &str) -> Result<(), String> {
-    if CONTAINERS.contains(&name) { Ok(()) } else { Err("That container isn't managed here".into()) }
+    if name == TUNNEL || CONTAINERS.contains(&name) { Ok(()) } else { Err("That container isn't managed here".into()) }
 }
 
 /// Docker prefixes each log chunk with an 8-byte header unless the container has a TTY.

@@ -60,22 +60,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gateway-http"
-version = "0.0.0"
-dependencies = [
- "gateway-runtime",
- "httparse",
-]
-
-[[package]]
-name = "gateway-runtime"
-version = "0.0.0"
-dependencies = [
- "io-uring",
- "libc",
-]
-
-[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -195,6 +179,22 @@ dependencies = [
  "serde_yaml_ng",
  "sha2 0.10.9",
  "url",
+]
+
+[[package]]
+name = "gateway-http"
+version = "0.0.0"
+dependencies = [
+ "gateway-runtime",
+ "httparse",
+]
+
+[[package]]
+name = "gateway-runtime"
+version = "0.0.0"
+dependencies = [
+ "io-uring",
+ "libc",
 ]
 
 [[package]]

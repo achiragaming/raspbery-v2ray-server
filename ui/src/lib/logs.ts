@@ -1,4 +1,4 @@
-import type { Device } from "@/lib/api"
+import type { Device, System } from "@/lib/api"
 import { routeName } from "@/lib/format"
 
 export type Tone = "plain" | "warning" | "error"
@@ -30,13 +30,22 @@ function numbered(lines: Omit<Line, "id">[]): Line[] {
   })
 }
 
-const names = (devices: Device[]) => {
+/** `own` are the addresses of Pi-hole and Clash themselves. */
+const names = (devices: Device[], own: [string | undefined, string][]) => {
   const all = new Map(devices.map((d) => [d.ip, d.name || d.ip]))
+  own.forEach(([ip, name]) => ip && all.set(ip, name))
   return (ip: string) => all.get(ip) ?? ip
 }
 
-export function clashLines(text: string, devices: Device[]): Line[] {
-  const name = names(devices)
+export function clashLines(
+  text: string,
+  devices: Device[],
+  pihole?: string
+): Line[] {
+  const name = names(devices, [
+    [pihole, "Pi-hole"],
+    ["mihomo", "Clash"],
+  ])
   const lines = text.split("\n").flatMap((raw): Omit<Line, "id">[] => {
     const [, stamp, rest] = /^(\S+Z) (.*)$/.exec(raw.trimEnd()) ?? []
     if (!rest) return []
@@ -52,7 +61,7 @@ export function clashLines(text: string, devices: Device[]): Line[] {
           ? "warning"
           : "plain"
     const [, protocol, source, host, , route] =
-      /^\[(TCP|UDP)\] ([\d.]+):\d+\S* --> (\S+) (match .+ )?using (.+)$/.exec(
+      /^\[(TCP|UDP)\] (mihomo|[\d.]+(?=:))\S* --> (\S+) (match .+ )?using (.+)$/.exec(
         message
       ) ?? []
     if (host)
@@ -90,8 +99,16 @@ const VERBS: [RegExp, string][] = [
   ],
 ]
 
-export function dnsLines(log: Entry[], devices: Device[]): Line[] {
-  const name = names(devices)
+export function dnsLines(
+  log: Entry[],
+  devices: Device[],
+  system?: System
+): Line[] {
+  const name = names(devices, [
+    ["127.0.0.1", "Pi-hole"],
+    [system?.pihole_ip, "Pi-hole"],
+    [system?.clash_ip, "Clash"],
+  ])
   return numbered(
     log.map(({ timestamp: time, message }) => {
       for (const [pattern, tag] of VERBS) {
@@ -118,6 +135,29 @@ export function dnsLines(log: Entry[], devices: Device[]): Line[] {
     })
   )
 }
+
+/** cloudflared writes its own time after Docker's, then how bad it is. */
+export const tunnelLines = (text: string): Line[] =>
+  numbered(
+    text.split("\n").flatMap((raw) => {
+      const [, stamp, level, message] =
+        /^(\S+Z) (?:\S+Z (\w{3}) )?(.+)$/.exec(raw.trimEnd()) ?? []
+      if (!message || /^[\s|+-]*$/.test(message)) return []
+      const tone: Tone =
+        level === "ERR" || level === "FTL"
+          ? "error"
+          : level === "WRN"
+            ? "warning"
+            : "plain"
+      return {
+        time: Date.parse(stamp) / 1000,
+        tone,
+        tag:
+          tone === "error" ? "Error" : tone === "warning" ? "Warning" : "Info",
+        text: message.replace(/^\|\s*|\s*\|$/g, ""),
+      }
+    })
+  )
 
 export const plainLines = (log: Entry[]): Line[] =>
   numbered(

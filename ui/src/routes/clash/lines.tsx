@@ -1,27 +1,38 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useMutation, useQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { useMutation } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { Choices } from "@/components/choices"
 import { MiniArea } from "@/components/charts"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
-import { EthernetIcon, PlusIcon, SearchIcon } from "@/components/icons"
+import {
+  EthernetIcon,
+  MinusIcon,
+  PinIcon,
+  PlusIcon,
+  SearchIcon,
+  ShareIcon,
+  ShieldIcon,
+  ZapIcon,
+  type Icon,
+} from "@/components/icons"
 import { OptionSelect } from "@/components/option-select"
 import { Load, Panel, surface } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
-import { Segments } from "@/components/segments"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   api,
   queries,
   useAction,
   type Card,
   type InternetLine,
+  type LineMode,
   type Lines,
 } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { mbps, recent } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -41,6 +52,126 @@ const extra = (all: Lines) =>
   all.lines
     .filter((l) => l.card)
     .map(({ name, card, address, router }) => ({ name, card, address, router }))
+
+/** What is saved now, to change a part of it. */
+const saved = (all: Lines) => ({
+  mode: all.mode,
+  first: all.first,
+  shares: Object.fromEntries(all.lines.map((l) => [l.name, l.share])),
+  lines: extra(all),
+})
+
+const isShared = (mode: LineMode) => mode === "balance" || mode === "sticky"
+
+const percent = (all: Lines, line: InternetLine) =>
+  Math.round(
+    (100 * line.share) / all.lines.reduce((sum, l) => sum + l.share, 0)
+  )
+
+const MODES: { value: LineMode; icon: Icon; title: string; text: string }[] = [
+  {
+    value: "balance",
+    icon: ShareIcon,
+    title: "Share the load",
+    text: "Connections are spread over all lines. Best for many devices or downloads.",
+  },
+  {
+    value: "sticky",
+    icon: PinIcon,
+    title: "Share, one line per site",
+    text: "Also spread, but a device stays on one line for each site. Best for games and calls.",
+  },
+  {
+    value: "fastest",
+    icon: ZapIcon,
+    title: "Fastest line",
+    text: "Everything uses the line with the lowest ping.",
+  },
+  {
+    value: "backup",
+    icon: ShieldIcon,
+    title: "Backup",
+    text: "One line does everything. The others take over when it fails.",
+  },
+]
+
+function LineUse({
+  all,
+  busy,
+  save,
+}: {
+  all: Lines
+  busy: boolean
+  save: (change: object, done: string) => void
+}) {
+  const share = (line: InternetLine, by: number) =>
+    save(
+      { shares: { ...saved(all).shares, [line.name]: line.share + by } },
+      "Shares saved"
+    )
+  return (
+    <Panel
+      title="How the lines are used"
+      detail={
+        all.lines.length === 1 && (
+          <Badge variant="secondary">Starts with a second line</Badge>
+        )
+      }
+    >
+      <Choices
+        label="How the lines are used"
+        value={all.mode}
+        options={MODES}
+        disabled={busy}
+        onChange={(mode) =>
+          save({ mode }, `${MODES.find((m) => m.value === mode)!.title} is on`)
+        }
+      />
+      {all.lines.length > 1 && all.mode === "backup" && (
+        <div className="flex min-h-8 items-center justify-between gap-4 pt-5">
+          <span className="text-sm">Line to use first</span>
+          <OptionSelect
+            label="Line to use first"
+            className="w-40"
+            value={all.first}
+            onChange={(first) => save({ first }, `${first} is used first`)}
+            options={all.lines.map((l) => ({ value: l.name, label: l.name }))}
+          />
+        </div>
+      )}
+      {all.lines.length > 1 && isShared(all.mode) && (
+        <ul className="grid gap-3 pt-5">
+          {all.lines.map((l) => (
+            <li key={l.name} className="flex items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1 truncate">{l.name}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {percent(all, l)}% of connections
+              </span>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label={`Fewer on ${l.name}`}
+                disabled={busy || l.share <= 1}
+                onClick={() => share(l, -1)}
+              >
+                <MinusIcon />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label={`More on ${l.name}`}
+                disabled={busy || l.share >= 10}
+                onClick={() => share(l, 1)}
+              >
+                <PlusIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
 
 function LineDialog({
   all,
@@ -69,6 +200,11 @@ function LineDialog({
     onSuccess: setFound,
     onError: (e) => toast.error(e.message),
   })
+  const { mutate: find } = detect
+  const plugged = !line && free.some((c) => c.name === card && c.cable)
+  useEffect(() => {
+    if (plugged) find()
+  }, [plugged, card, find])
   return (
     <FormDialog
       title={line ? `Edit ${line.name}` : "Add internet line"}
@@ -82,12 +218,14 @@ function LineDialog({
           address: found.address.trim(),
           router: found.router.trim(),
         }
-        const lines = extra(all)
+        const { mode, first, shares, lines } = saved(all)
         return {
           path: "/lines",
           method: "PUT",
           body: {
-            backup: all.backup,
+            mode,
+            first: first === line?.name ? next.name : first,
+            shares: { ...shares, [next.name]: line?.share ?? 1 },
             lines: line
               ? lines.map((l) => (l.name === line.name ? next : l))
               : [...lines, next],
@@ -98,7 +236,7 @@ function LineDialog({
     >
       <Labelled label="Network card">
         {cards.isPending ? (
-          <Skeleton className="h-9 w-full rounded-full" />
+          <div className="h-8 w-full animate-pulse rounded-full bg-muted" />
         ) : free.length || line ? (
           <OptionSelect
             label="Network card"
@@ -134,7 +272,7 @@ function LineDialog({
           onChange={(e) => setFound({ ...found, router: e.target.value })}
         />
         <TextField
-          label="Address for Clash"
+          label="Clash's address there"
           name="address"
           required
           placeholder="192.168.1.250/24"
@@ -152,7 +290,9 @@ function LineDialog({
         {detect.isPending ? "Looking for the router" : "Find router"}
       </Button>
       <p className="text-[13px] text-muted-foreground">
-        Each router needs its own address range, such as 192.168.1.x next to{" "}
+        Clash needs a free address on every router it uses. On the main one it
+        has {all.lines[0].address}. The routers can&apos;t share an address
+        range, so this one can&apos;t be{" "}
         {all.lines[0].router.replace(/\d+$/, "x")}.
       </p>
     </FormDialog>
@@ -167,7 +307,7 @@ function LineCard({
   onRemove,
 }: {
   line: InternetLine
-  role: string
+  role?: string
   samples: [number, number, number][]
   onEdit?: () => void
   onRemove?: () => void
@@ -188,10 +328,16 @@ function LineCard({
         <div className="grid min-w-0 flex-1 gap-0.5">
           <span className="flex items-center gap-2">
             <h2 className="truncate font-medium">{line.name}</h2>
-            <Badge variant="secondary">{role}</Badge>
+            {role && <Badge variant="secondary">{role}</Badge>}
           </span>
           <span className="truncate text-[13px] text-muted-foreground tabular-nums">
-            {[line.card, line.router].filter(Boolean).join(", ")}
+            {[
+              line.card,
+              `Router ${line.router}`,
+              line.address && `Clash ${line.address.split("/")[0]}`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </span>
         </div>
         {onEdit && onRemove && (
@@ -208,7 +354,7 @@ function LineCard({
         {[
           ["Download", `${mbps(down).toFixed(1)} Mbps`],
           ["Upload", `${mbps(up).toFixed(1)} Mbps`],
-          ["Latency", line.delay ? `${line.delay} ms` : "–"],
+          ["Ping", line.delay ? `${line.delay} ms` : "–"],
         ].map(([name, value]) => (
           <div key={name} className="grid gap-1">
             <dt className="text-[13px] text-muted-foreground">{name}</dt>
@@ -240,7 +386,7 @@ function LinesPage() {
     mutate({
       path: "/lines",
       method: "PUT",
-      body: { backup: all.backup, lines: extra(all), ...change },
+      body: { ...saved(all), ...change },
       done,
     })
   return (
@@ -251,20 +397,6 @@ function LinesPage() {
             <h2 className="mr-auto text-lg font-semibold tracking-tight">
               Internet lines
             </h2>
-            {all.lines.length > 1 && (
-              <Segments
-                label="Use"
-                value={all.backup ? "backup" : "balance"}
-                onChange={(v) =>
-                  !isPending &&
-                  save(all, { backup: v === "backup" }, "Lines saved")
-                }
-                options={[
-                  ["balance", "Use all at once"],
-                  ["backup", "Others as backup"],
-                ]}
-              />
-            )}
             <Button onClick={() => setEditing("new")}>
               <PlusIcon />
               Add line
@@ -275,7 +407,15 @@ function LinesPage() {
               <LineCard
                 key={l.name}
                 line={i ? l : { ...l, card: main?.name }}
-                role={i === 0 ? "Main" : all.backup ? "Backup" : "Shared"}
+                role={
+                  all.lines.length === 1
+                    ? undefined
+                    : isShared(all.mode)
+                      ? `${percent(all, l)}%`
+                      : l.used
+                        ? "In use"
+                        : "Standby"
+                }
                 samples={live?.lines[l.name] ?? []}
                 onEdit={i ? () => setEditing(l) : undefined}
                 onRemove={
@@ -312,15 +452,11 @@ function LinesPage() {
               </button>
             )}
           </div>
-          {all.lines.length > 1 && (
-            <Panel title="How it is shared">
-              <p className="text-sm text-muted-foreground">
-                {all.backup
-                  ? "Everything uses the main line. The next one takes over when it fails."
-                  : "Every new connection takes the next line. One download uses one line, so several at once go faster, a single one does not."}
-              </p>
-            </Panel>
-          )}
+          <LineUse
+            all={all}
+            busy={isPending}
+            save={(change, done) => save(all, change, done)}
+          />
           {editing && (
             <LineDialog
               all={all}
@@ -334,7 +470,7 @@ function LinesPage() {
   )
 }
 
-export const Route = createFileRoute("/common/lines")({
+export const Route = createFileRoute("/clash/lines")({
   loader: load([queries.lines, queries.live]),
   component: LinesPage,
 })

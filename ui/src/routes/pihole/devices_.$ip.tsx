@@ -1,7 +1,7 @@
+import { DeviceAbout } from "@/components/device-about"
 import { Link, createFileRoute } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
 import { ArrowLeftIcon } from "@/components/icons"
-import { useState } from "react"
+import { useContext, useState } from "react"
 import { LookupChart, Ranking } from "@/components/charts"
 import { AreaField, Labelled, text } from "@/components/form"
 import { Blank, ChartPanel, Load, Panel } from "@/components/panel"
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { queries, useAction, type DeviceDns, type DnsMode } from "@/lib/api"
+import { load } from "@/lib/load"
+import { Sampling, useQuery } from "@/lib/query"
 import { ago, count } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -253,7 +255,10 @@ function Sites({
 function PiholeDevice() {
   const { ip } = Route.useParams()
   const [days, setDays] = useState(1)
-  const device = useQuery(queries.devices).data?.devices.find(
+  const devices = useQuery(queries.devices).data?.devices ?? []
+  const sampling = useContext(Sampling)
+  const device = sampling ? devices[0] : devices.find((d) => d.ip === ip)
+  const today = useQuery(queries.usage(1)).data?.devices.find(
     (d) => d.ip === ip
   )
   const query = useQuery(queries.deviceQueries(ip, days))
@@ -271,16 +276,9 @@ function PiholeDevice() {
         >
           <ArrowLeftIcon />
         </Button>
-        <div className="grid min-w-0 flex-1">
-          <h2 className="truncate text-lg leading-6 font-semibold tracking-tight">
-            {device?.name || device?.vendor || ip}
-          </h2>
-          <span className="truncate text-[13px] text-muted-foreground tabular-nums">
-            {[ip, device?.mac, device?.seen && `seen ${ago(device.seen)}`]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </div>
+        <span className="flex-1 text-sm text-muted-foreground">
+          All devices
+        </span>
         <Segments
           label="Period"
           value={days}
@@ -292,6 +290,16 @@ function PiholeDevice() {
           ]}
         />
       </div>
+      {device && (
+        <DeviceAbout
+          device={device}
+          by="pihole"
+          today={today && today.down + today.up}
+          others={devices.filter(
+            (d) => d.ip !== ip && !!d.name && d.name === device.name
+          )}
+        />
+      )}
       <ChartPanel
         figures={[
           { label: "Queries", color: "var(--chart-1)", value: count(d?.total) },
@@ -322,5 +330,12 @@ function PiholeDevice() {
 }
 
 export const Route = createFileRoute("/pihole/devices_/$ip")({
+  loader: ({ params: { ip } }) =>
+    load([
+      queries.devices,
+      queries.usage(1),
+      queries.deviceQueries(ip, 1),
+      queries.deviceDns(ip),
+    ])(),
   component: PiholeDevice,
 })

@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { DataTable, type Column } from "@/components/data-table"
 import { OptionSelect } from "@/components/option-select"
@@ -9,6 +8,7 @@ import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { params, queries, useAction, type Lookup } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { clock, count, isBlocked } from "@/lib/format"
 
 const PAGE = 50

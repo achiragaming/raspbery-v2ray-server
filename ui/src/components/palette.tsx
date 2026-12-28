@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { SearchIcon } from "@/components/icons"
 import { useEffect, useRef, useState } from "react"
@@ -6,15 +5,17 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { POWER, usePower } from "@/lib/power"
 import { queries, useAction } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const PAGES = [
   ["/", "Overview"],
-  ["/common", "Devices"],
+  ["/clash/devices", "Devices"],
+  ["/clash/protection", "Protection"],
+  ["/common", "All devices"],
   ["/common/schedules", "Schedules"],
   ["/common/lookup", "Site lookup"],
-  ["/common/lines", "Internet lines"],
   ["/common/system", "System config"],
   ["/clash", "Traffic"],
   ["/clash/diagram", "Config diagram"],
@@ -25,11 +26,14 @@ const PAGES = [
   ["/clash/rule-sets", "Rule sets"],
   ["/clash/configs", "Configs"],
   ["/clash/connections", "Connections"],
+  ["/clash/internal", "Internal network"],
   ["/clash/logs", "Clash logs"],
+  ["/clash/lines", "Internet lines"],
   ["/clash/settings", "Clash settings"],
   ["/pihole", "DNS activity"],
   ["/pihole/devices", "DNS by device"],
   ["/pihole/queries", "Query log"],
+  ["/pihole/internal", "Internal network of Pi-hole"],
   ["/pihole/logs", "Pi-hole logs"],
   ["/pihole/domains", "Blocked and allowed domains"],
   ["/pihole/lists", "Block lists"],
@@ -40,6 +44,7 @@ const PAGES = [
   ["/pihole/settings", "Pi-hole settings"],
   ["/settings", "Passwords"],
   ["/settings/containers", "Containers"],
+  ["/settings/remote", "Remote access"],
   ["/settings/backups", "Backups"],
 ] as const
 

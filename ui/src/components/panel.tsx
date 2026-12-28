@@ -1,7 +1,6 @@
-import type { UseQueryResult } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { Key } from "@/components/charts"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeletal } from "@/components/skeletal"
 import { cn } from "@/lib/utils"
 
 export const surface =
@@ -19,7 +18,9 @@ export function Page({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight" data-known>
+          {title}
+        </h1>
         {actions && (
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         )}
@@ -111,18 +112,13 @@ export function Load<T>({
   query,
   children,
 }: {
-  query: UseQueryResult<T>
+  query: { data: T | undefined; error: Error | null; sample?: unknown }
   children: (data: T) => ReactNode
 }) {
   if (query.data !== undefined) return children(query.data)
   if (query.error) return <Blank>{query.error.message}</Blank>
-  return (
-    <div className="grid gap-3 p-6">
-      <Skeleton className="h-4 w-2/5" />
-      <Skeleton className="h-4 w-3/5" />
-      <Skeleton className="h-4 w-1/2" />
-    </div>
-  )
+  if (query.sample === undefined) return null
+  return <Skeletal>{children(query.sample as T)}</Skeletal>
 }
 
 export type Figure = {

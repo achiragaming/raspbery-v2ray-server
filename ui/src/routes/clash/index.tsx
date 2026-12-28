@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
 import {
   DayBars,
@@ -18,6 +17,7 @@ import { Donut, Gauge, Heatmap, Split } from "@/components/shapes"
 import { Button } from "@/components/ui/button"
 import { RowMenu } from "@/components/row-menu"
 import { queries, type Usage } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { bytes, targetName } from "@/lib/format"
 import { useSiteRule } from "@/lib/site-rule"
 

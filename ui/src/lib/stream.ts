@@ -7,10 +7,7 @@ type Log = { text?: string; log?: unknown[] }
 
 const KEEP = 1000
 const LOG = /^(containers|pihole)\/.*logs/
-const STREAMED =
-  /^(overview|traffic|live|connections|proxies|lines|containers\/\w+\/logs|pihole\/logs\/\w+)$/
-
-/** What the stream delivers right now. The rest is asked for again and again. */
+/** What the stream delivers right now. Only without a stream, such as behind a proxy that holds it back, are pages asked for again. */
 const flowing = new Set<string>()
 
 export const every = (time: number) => (query: { queryKey: string[] }) =>
@@ -32,8 +29,11 @@ export function startStream(client: QueryClient) {
   let open = ""
   let lost = false
   let timer = 0
+  let heard = 0
 
   const receive = ({ topic, set, add }: Message) => {
+    heard = Date.now()
+    if (topic === "beat") return
     flowing.add(topic)
     const queryKey = [topic]
     if (topic === "traffic" && add) {
@@ -67,16 +67,20 @@ export function startStream(client: QueryClient) {
       ? []
       : cache
           .getAll()
-          .filter((q) => q.isActive())
-          .map((q) => String(q.queryKey[0]))
-          .filter((key) => STREAMED.test(key))
+          .filter((q) => q.isActive() && q.meta?.every)
+          .map((q): [string, number] => [
+            String(q.queryKey[0]),
+            Number(q.meta!.every) / 1000,
+          ])
           .sort()
-    const wanted = topics.join(",")
+    const wanted = topics.length ? JSON.stringify(topics) : ""
     if (wanted === open) return
     stop()
-    flowing.forEach((key) => topics.includes(key) || flowing.delete(key))
+    const keys = new Set(topics.map(([key]) => key))
+    flowing.forEach((key) => keys.has(key) || flowing.delete(key))
     if (!wanted) return
     open = wanted
+    heard = Date.now()
     source = new EventSource(`/api/stream?topics=${encodeURIComponent(wanted)}`)
     source.onopen = () => {
       if (lost) void reloadIfOld()
@@ -99,6 +103,15 @@ export function startStream(client: QueryClient) {
   const plan = () => {
     timer ||= window.setTimeout(update, 30)
   }
+  // A connection can die without an error, such as when a laptop changes from cable to Wi-Fi.
+  window.setInterval(() => {
+    if (!source || Date.now() - heard < 10_000) return
+    const keys = [...flowing]
+    flowing.clear()
+    stop()
+    keys.forEach((key) => void client.invalidateQueries({ queryKey: [key] }))
+    plan()
+  }, 2000)
   cache.subscribe((event) => {
     if (event.type.startsWith("observer")) plan()
   })

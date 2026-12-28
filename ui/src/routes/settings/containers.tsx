@@ -1,6 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useConfirm } from "@/components/confirm"
 import {
   DownloadIcon,
@@ -13,6 +12,7 @@ import {
 import { Dot, Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { queries, useAction } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { ago } from "@/lib/format"
 import { usePower } from "@/lib/power"
 

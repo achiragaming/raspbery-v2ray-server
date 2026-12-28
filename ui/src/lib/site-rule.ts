@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { queries, useAction } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { targetName } from "@/lib/format"
 
 const isAddress = (host: string) => /^\d+(\.\d+){3}$/.test(host)

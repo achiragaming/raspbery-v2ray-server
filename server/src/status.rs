@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap, VecDeque},
+    net::IpAddr,
 };
 
 /// Rates are averages over about this many seconds, so that a short burst is no news.
@@ -15,53 +16,83 @@ const ENOUGH: usize = 10;
 /// In bytes a second. Less can't fill a line.
 const BUSY: f64 = 60_000.0;
 
-/// Services by the end of a host name. The first match counts.
-const SERVICES: [(&str, &str); 40] = [
-    ("backup.googleapis.com", "Google backup"),
-    ("photos.googleapis.com", "Google Photos"),
-    ("photosdata-pa.googleapis.com", "Google Photos"),
-    ("photoslibrary.googleapis.com", "Google Photos"),
-    ("drive.google.com", "Google Drive"),
-    ("play.googleapis.com", "Play Store"),
-    ("gvt1.com", "Google updates"),
-    ("googlevideo.com", "YouTube"),
-    ("youtube.com", "YouTube"),
-    ("icloud-content.com", "iCloud"),
-    ("icloud.com", "iCloud"),
-    ("mzstatic.com", "App Store"),
-    ("cdn-apple.com", "Apple updates"),
-    ("windowsupdate.com", "Windows Update"),
-    ("delivery.mp.microsoft.com", "Windows Update"),
-    ("onedrive.live.com", "OneDrive"),
-    ("1drv.com", "OneDrive"),
-    ("sharepoint.com", "OneDrive"),
-    ("dropbox.com", "Dropbox"),
-    ("dropboxusercontent.com", "Dropbox"),
-    ("nflxvideo.net", "Netflix"),
-    ("tiktokcdn.com", "TikTok"),
-    ("tiktokv.com", "TikTok"),
-    ("fbcdn.net", "Facebook and Instagram"),
-    ("cdninstagram.com", "Instagram"),
-    ("whatsapp.net", "WhatsApp"),
-    ("telegram.org", "Telegram"),
-    ("steamcontent.com", "Steam"),
-    ("steamserver.net", "Steam"),
-    ("epicgames.com", "Epic Games"),
-    ("xboxlive.com", "Xbox"),
-    ("playstation.net", "PlayStation"),
-    ("ttvnw.net", "Twitch"),
-    ("spotify.com", "Spotify"),
-    ("scdn.co", "Spotify"),
-    ("discord.media", "Discord"),
-    ("zoom.us", "Zoom"),
-    ("docker.io", "Docker"),
-    ("github.com", "GitHub"),
-    ("githubusercontent.com", "GitHub"),
+/// What someone does there, and the name that goes with it. The first match by the end of the host name counts.
+const SERVICES: [(&str, Kind, &str); 41] = [
+    ("backup.googleapis.com", Kind::Backup, "Google"),
+    ("photos.googleapis.com", Kind::Backup, "Google Photos"),
+    ("photosdata-pa.googleapis.com", Kind::Backup, "Google Photos"),
+    ("photoslibrary.googleapis.com", Kind::Backup, "Google Photos"),
+    ("icloud-content.com", Kind::Backup, "iCloud"),
+    ("icloud.com", Kind::Backup, "iCloud"),
+    ("onedrive.live.com", Kind::Backup, "OneDrive"),
+    ("1drv.com", Kind::Backup, "OneDrive"),
+    ("sharepoint.com", Kind::Backup, "OneDrive"),
+    ("dropbox.com", Kind::Backup, "Dropbox"),
+    ("dropboxusercontent.com", Kind::Backup, "Dropbox"),
+    ("googlevideo.com", Kind::Watch, "YouTube"),
+    ("youtube.com", Kind::Watch, "YouTube"),
+    ("nflxvideo.net", Kind::Watch, "Netflix"),
+    ("aiv-cdn.net", Kind::Watch, "Prime Video"),
+    ("dssott.com", Kind::Watch, "Disney+"),
+    ("ttvnw.net", Kind::Watch, "Twitch"),
+    ("tiktokcdn.com", Kind::Watch, "TikTok"),
+    ("tiktokv.com", Kind::Watch, "TikTok"),
+    ("windowsupdate.com", Kind::Update, "Windows"),
+    ("delivery.mp.microsoft.com", Kind::Update, "Windows"),
+    ("cdn-apple.com", Kind::Update, "Apple"),
+    ("gvt1.com", Kind::Update, "Google"),
+    ("zoom.us", Kind::Call, "Zoom"),
+    ("teams.microsoft.com", Kind::Call, "Teams"),
+    ("discord.media", Kind::Call, "Discord"),
+    ("drive.google.com", Kind::Other, "Google Drive"),
+    ("play.googleapis.com", Kind::Other, "the Play Store"),
+    ("mzstatic.com", Kind::Other, "the App Store"),
+    ("fbcdn.net", Kind::Other, "Facebook"),
+    ("cdninstagram.com", Kind::Other, "Instagram"),
+    ("whatsapp.net", Kind::Other, "WhatsApp"),
+    ("telegram.org", Kind::Other, "Telegram"),
+    ("steamcontent.com", Kind::Other, "Steam"),
+    ("steamserver.net", Kind::Other, "Steam"),
+    ("epicgames.com", Kind::Other, "Epic Games"),
+    ("xboxlive.com", Kind::Other, "Xbox"),
+    ("playstation.net", Kind::Other, "PlayStation"),
+    ("spotify.com", Kind::Other, "Spotify"),
+    ("docker.io", Kind::Other, "Docker"),
+    ("github.com", Kind::Other, "GitHub"),
 ];
 
-pub fn service(host: &str) -> String {
-    let known = SERVICES.iter().find(|(end, _)| host == *end || host.strip_suffix(end).is_some_and(|start| start.ends_with('.')));
-    known.map_or_else(|| site(host), |(_, name)| (*name).into())
+#[derive(Clone, Copy)]
+enum Kind {
+    Backup,
+    Watch,
+    Update,
+    Call,
+    Other,
+}
+
+/// What a device does there, such as "backing up to iCloud". Goes after "is" and "was".
+pub fn doing(host: &str, upload: bool) -> String {
+    let known = SERVICES.iter().find(|(end, ..)| host == *end || host.strip_suffix(end).is_some_and(|start| start.ends_with('.')));
+    match known {
+        Some((_, Kind::Backup, name)) if upload => format!("backing up to {name}"),
+        Some((_, Kind::Watch, name)) if !upload => format!("watching {name}"),
+        Some((_, Kind::Update, name)) if !upload => format!("downloading {name} updates"),
+        Some((_, Kind::Call, name)) => format!("in a {name} call"),
+        Some((.., name)) if upload => format!("uploading to {name}"),
+        Some((.., name)) => format!("downloading from {name}"),
+        // A bare address says nothing to anyone.
+        None if host.is_empty() || host.parse::<IpAddr>().is_ok() => if upload { "uploading" } else { "downloading" }.into(),
+        None if upload => format!("uploading to {}", site(host)),
+        None => format!("downloading from {}", site(host)),
+    }
+}
+
+/// Servers of one service have many names. This is one name for all of them.
+fn key(host: &str) -> String {
+    SERVICES
+        .iter()
+        .find(|(end, ..)| host == *end || host.strip_suffix(end).is_some_and(|start| start.ends_with('.')))
+        .map_or_else(|| site(host), |s| s.0.into())
 }
 
 /// Bytes a second, down and up.
@@ -86,7 +117,7 @@ pub struct Status(RefCell<Watch>);
 #[derive(Debug, PartialEq, Clone)]
 pub struct Culprit {
     pub ip: String,
-    pub service: String,
+    pub doing: String,
     pub upload: bool,
     pub rate: f64,
     /// Of everything that goes that way, from 0 to 1.
@@ -112,7 +143,7 @@ impl Status {
             let now = [c["download"].as_u64().unwrap_or(0), c["upload"].as_u64().unwrap_or(0)];
             let host = [&m["host"], &m["sniffHost"], &m["destinationIP"]].into_iter().find_map(|h| h.as_str().filter(|h| !h.is_empty()));
             if let (Some(before), Some(ip)) = (w.seen.get(id), m["sourceIP"].as_str().filter(|ip| !ip.is_empty())) {
-                let rate = moved.entry((ip.into(), service(host.unwrap_or("")))).or_default();
+                let rate = moved.entry((ip.into(), key(host.unwrap_or("")))).or_default();
                 for way in 0..2 {
                     rate[way] += now[way].saturating_sub(before[way]) as f64;
                 }
@@ -155,17 +186,12 @@ impl Status {
         let w = self.0.borrow();
         let of = |way: usize| {
             let total: f64 = w.rates.values().map(|r| r[way]).sum();
-            let ((ip, service), rate) = w.rates.iter().max_by(|a, b| a.1[way].total_cmp(&b.1[way]))?;
+            let ((ip, host), rate) = w.rates.iter().max_by(|a, b| a.1[way].total_cmp(&b.1[way]))?;
             let (rate, share) = (rate[way], rate[way] / total.max(1.0));
-            (rate > BUSY && share >= 0.4).then(|| Culprit { ip: ip.clone(), service: service.clone(), upload: way == 1, rate, share })
+            (rate > BUSY && share >= 0.4).then(|| Culprit { ip: ip.clone(), doing: doing(host, way == 1), upload: way == 1, rate, share })
         };
         // A full upload hurts everybody more than a full download, because even answers have to wait for it.
         of(1).or_else(|| of(0))
-    }
-
-    /// Down and up, of everything.
-    pub fn rates(&self) -> Rate {
-        self.0.borrow().rates.values().fold([0.0; 2], |a, r| [a[0] + r[0], a[1] + r[1]])
     }
 
     /// The middle one of the last response times, and what is usual at a quiet moment.
@@ -184,8 +210,29 @@ impl Status {
         w.now.len() >= 2 && w.now.iter().rev().take(2).all(Option::is_none)
     }
 
+    /// It takes more to become slow than to stay slow, so that it doesn't go back and forth.
     pub fn slow(&self) -> bool {
-        matches!(self.times(), (Some(now), Some(usual)) if now > usual * 5 / 2 && now > usual + 200)
+        let (factor, more) = if self.0.borrow().slow.is_some() { (3, 100) } else { (5, 200) };
+        matches!(self.times(), (Some(now), Some(usual)) if now * 2 > usual * factor && now > usual + more)
+    }
+
+    /// The devices that use the most right now, each with what it mostly does.
+    fn top(&self) -> Vec<Value> {
+        let w = self.0.borrow();
+        let mut devices: BTreeMap<&str, (Rate, f64, String)> = BTreeMap::new();
+        for ((ip, host), [down, up]) in &w.rates {
+            let (sum, most, what) = devices.entry(ip).or_default();
+            sum[0] += down;
+            sum[1] += up;
+            if down + up > *most {
+                *most = down + up;
+                *what = doing(host, up > down);
+            }
+        }
+        let mut list: Vec<_> = devices.into_iter().filter(|(_, (r, ..))| r[0] + r[1] > 2000.0).collect();
+        list.sort_by(|a, b| (b.1.0[0] + b.1.0[1]).total_cmp(&(a.1.0[0] + a.1.0[1])));
+        list.truncate(3);
+        list.into_iter().map(|(ip, ([down, up], _, what))| json!({"ip": ip, "doing": what, "down": down, "up": up})).collect()
     }
 
     /// Remember when it got slow. Gives what to write down once it is over, unless it was short.
@@ -200,16 +247,16 @@ impl Status {
         }
         let (since, why) = w.slow.take()?;
         let minutes = (time - since) / 60;
-        (minutes >= 2).then(|| format!("Internet was slow for {minutes} minutes{}", if why.is_empty() { why } else { format!(": {why}") }))
+        let reason = if why.is_empty() { why } else { format!(" while {why}") };
+        (minutes >= 2).then(|| format!("Internet was slow for {minutes} minutes{reason}"))
     }
 
     pub fn describe(&self) -> Value {
         let (now, usual) = self.times();
-        let [down, up] = self.rates();
-        let c = self.culprit();
+        let since = self.0.borrow().slow.as_ref().map(|(since, _)| *since);
         json!({
-            "slow": self.slow(), "silent": self.silent(), "ms": now, "usual": usual, "down": down, "up": up,
-            "culprit": c.map(|c| json!({"ip": c.ip, "service": c.service, "upload": c.upload, "rate": c.rate, "share": c.share}))
+            "slow": self.slow(), "silent": self.silent(), "ms": now, "usual": usual, "since": since, "top": self.top(),
+            "culprit": self.culprit().map(|c| json!({"ip": c.ip, "doing": c.doing, "upload": c.upload, "share": c.share}))
         })
     }
 }
@@ -226,11 +273,13 @@ mod tests {
     }
 
     #[test]
-    fn names_people_know() {
-        assert_eq!(service("backup.googleapis.com"), "Google backup");
-        assert_eq!(service("r5---sn-x.googlevideo.com"), "YouTube");
-        assert_eq!(service("notyoutube.com"), "notyoutube.com");
-        assert_eq!(service("a.b.example.com"), "example.com");
+    fn says_it_like_people_do() {
+        assert_eq!(doing("backup.googleapis.com", true), "backing up to Google");
+        assert_eq!(doing("r5---sn-x.googlevideo.com", false), "watching YouTube");
+        assert_eq!(doing("dl.delivery.mp.microsoft.com", false), "downloading Windows updates");
+        assert_eq!(doing("notyoutube.com", false), "downloading from notyoutube.com");
+        assert_eq!(doing("a.b.example.com", true), "uploading to example.com");
+        assert_eq!(doing("104.29.141.141", true), "uploading");
     }
 
     #[test]
@@ -247,11 +296,12 @@ mod tests {
             s.answered(Some(900));
         }
         let c = s.culprit().unwrap();
-        assert_eq!((c.ip.as_str(), c.service.as_str(), c.upload), ("10.0.0.2", "Google backup", true));
+        assert_eq!((c.ip.as_str(), c.doing.as_str(), c.upload), ("10.0.0.2", "backing up to Google", true));
         assert!(s.slow() && c.share > 0.9 && (400_000.0..=500_000.0).contains(&c.rate), "{c:?}");
         assert_eq!(s.times(), (Some(900), Some(100)));
         assert_eq!(s.follow(true, "why".into(), 1000), None);
-        assert_eq!(s.follow(false, String::new(), 1300).unwrap(), "Internet was slow for 5 minutes: why");
+        assert_eq!(s.follow(false, String::new(), 1300).unwrap(), "Internet was slow for 5 minutes while why");
+        assert_eq!(s.describe()["top"][0]["doing"], "backing up to Google");
         s.answered(None);
         s.answered(None);
         assert!(s.silent());

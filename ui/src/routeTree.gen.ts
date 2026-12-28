@@ -17,16 +17,19 @@ import { Route as SettingsRouteRouteImport } from './routes/settings/route'
 import { Route as ClashIndexRouteImport } from './routes/clash/index'
 import { Route as ClashConfigsRouteImport } from './routes/clash/configs'
 import { Route as ClashConnectionsRouteImport } from './routes/clash/connections'
+import { Route as ClashDevicesRouteImport } from './routes/clash/devices'
 import { Route as ClashDiagramRouteImport } from './routes/clash/diagram'
 import { Route as ClashGroupsRouteImport } from './routes/clash/groups'
+import { Route as ClashInternalRouteImport } from './routes/clash/internal'
+import { Route as ClashLinesRouteImport } from './routes/clash/lines'
 import { Route as ClashLogsRouteImport } from './routes/clash/logs'
 import { Route as ClashNodesRouteImport } from './routes/clash/nodes'
+import { Route as ClashProtectionRouteImport } from './routes/clash/protection'
 import { Route as ClashRuleSetsRouteImport } from './routes/clash/rule-sets'
 import { Route as ClashRulesRouteImport } from './routes/clash/rules'
 import { Route as ClashServicesRouteImport } from './routes/clash/services'
 import { Route as ClashSettingsRouteImport } from './routes/clash/settings'
 import { Route as CommonIndexRouteImport } from './routes/common/index'
-import { Route as CommonLinesRouteImport } from './routes/common/lines'
 import { Route as CommonLookupRouteImport } from './routes/common/lookup'
 import { Route as CommonSchedulesRouteImport } from './routes/common/schedules'
 import { Route as CommonSystemRouteImport } from './routes/common/system'
@@ -35,6 +38,7 @@ import { Route as PiholeClientsRouteImport } from './routes/pihole/clients'
 import { Route as PiholeDevicesRouteImport } from './routes/pihole/devices'
 import { Route as PiholeDhcpRouteImport } from './routes/pihole/dhcp'
 import { Route as PiholeDomainsRouteImport } from './routes/pihole/domains'
+import { Route as PiholeInternalRouteImport } from './routes/pihole/internal'
 import { Route as PiholeListsRouteImport } from './routes/pihole/lists'
 import { Route as PiholeLogsRouteImport } from './routes/pihole/logs'
 import { Route as PiholeQueriesRouteImport } from './routes/pihole/queries'
@@ -45,6 +49,8 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAddressesRouteImport } from './routes/settings/addresses'
 import { Route as SettingsBackupsRouteImport } from './routes/settings/backups'
 import { Route as SettingsContainersRouteImport } from './routes/settings/containers'
+import { Route as SettingsRemoteRouteImport } from './routes/settings/remote'
+import { Route as ClashDevicesIpRouteImport } from './routes/clash/devices_.$ip'
 import { Route as PiholeDevicesIpRouteImport } from './routes/pihole/devices_.$ip'
 
 const IndexRoute = IndexRouteImport.update({
@@ -87,6 +93,11 @@ const ClashConnectionsRoute = ClashConnectionsRouteImport.update({
   path: '/connections',
   getParentRoute: () => ClashRouteRoute,
 } as any)
+const ClashDevicesRoute = ClashDevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
+  getParentRoute: () => ClashRouteRoute,
+} as any)
 const ClashDiagramRoute = ClashDiagramRouteImport.update({
   id: '/diagram',
   path: '/diagram',
@@ -97,6 +108,16 @@ const ClashGroupsRoute = ClashGroupsRouteImport.update({
   path: '/groups',
   getParentRoute: () => ClashRouteRoute,
 } as any)
+const ClashInternalRoute = ClashInternalRouteImport.update({
+  id: '/internal',
+  path: '/internal',
+  getParentRoute: () => ClashRouteRoute,
+} as any)
+const ClashLinesRoute = ClashLinesRouteImport.update({
+  id: '/lines',
+  path: '/lines',
+  getParentRoute: () => ClashRouteRoute,
+} as any)
 const ClashLogsRoute = ClashLogsRouteImport.update({
   id: '/logs',
   path: '/logs',
@@ -105,6 +126,11 @@ const ClashLogsRoute = ClashLogsRouteImport.update({
 const ClashNodesRoute = ClashNodesRouteImport.update({
   id: '/nodes',
   path: '/nodes',
+  getParentRoute: () => ClashRouteRoute,
+} as any)
+const ClashProtectionRoute = ClashProtectionRouteImport.update({
+  id: '/protection',
+  path: '/protection',
   getParentRoute: () => ClashRouteRoute,
 } as any)
 const ClashRuleSetsRoute = ClashRuleSetsRouteImport.update({
@@ -130,11 +156,6 @@ const ClashSettingsRoute = ClashSettingsRouteImport.update({
 const CommonIndexRoute = CommonIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => CommonRouteRoute,
-} as any)
-const CommonLinesRoute = CommonLinesRouteImport.update({
-  id: '/lines',
-  path: '/lines',
   getParentRoute: () => CommonRouteRoute,
 } as any)
 const CommonLookupRoute = CommonLookupRouteImport.update({
@@ -175,6 +196,11 @@ const PiholeDhcpRoute = PiholeDhcpRouteImport.update({
 const PiholeDomainsRoute = PiholeDomainsRouteImport.update({
   id: '/domains',
   path: '/domains',
+  getParentRoute: () => PiholeRouteRoute,
+} as any)
+const PiholeInternalRoute = PiholeInternalRouteImport.update({
+  id: '/internal',
+  path: '/internal',
   getParentRoute: () => PiholeRouteRoute,
 } as any)
 const PiholeListsRoute = PiholeListsRouteImport.update({
@@ -227,6 +253,16 @@ const SettingsContainersRoute = SettingsContainersRouteImport.update({
   path: '/containers',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsRemoteRoute = SettingsRemoteRouteImport.update({
+  id: '/remote',
+  path: '/remote',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
+const ClashDevicesIpRoute = ClashDevicesIpRouteImport.update({
+  id: '/devices_/$ip',
+  path: '/devices/$ip',
+  getParentRoute: () => ClashRouteRoute,
+} as any)
 const PiholeDevicesIpRoute = PiholeDevicesIpRouteImport.update({
   id: '/devices_/$ip',
   path: '/devices/$ip',
@@ -241,15 +277,18 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteRouteWithChildren
   '/clash/configs': typeof ClashConfigsRoute
   '/clash/connections': typeof ClashConnectionsRoute
+  '/clash/devices': typeof ClashDevicesRoute
   '/clash/diagram': typeof ClashDiagramRoute
   '/clash/groups': typeof ClashGroupsRoute
+  '/clash/internal': typeof ClashInternalRoute
+  '/clash/lines': typeof ClashLinesRoute
   '/clash/logs': typeof ClashLogsRoute
   '/clash/nodes': typeof ClashNodesRoute
+  '/clash/protection': typeof ClashProtectionRoute
   '/clash/rule-sets': typeof ClashRuleSetsRoute
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
-  '/common/lines': typeof CommonLinesRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
@@ -257,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/pihole/devices': typeof PiholeDevicesRoute
   '/pihole/dhcp': typeof PiholeDhcpRoute
   '/pihole/domains': typeof PiholeDomainsRoute
+  '/pihole/internal': typeof PiholeInternalRoute
   '/pihole/lists': typeof PiholeListsRoute
   '/pihole/logs': typeof PiholeLogsRoute
   '/pihole/queries': typeof PiholeQueriesRoute
@@ -266,25 +306,30 @@ export interface FileRoutesByFullPath {
   '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
+  '/settings/remote': typeof SettingsRemoteRoute
   '/clash/': typeof ClashIndexRoute
   '/common/': typeof CommonIndexRoute
   '/pihole/': typeof PiholeIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/clash/devices/$ip': typeof ClashDevicesIpRoute
   '/pihole/devices/$ip': typeof PiholeDevicesIpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clash/configs': typeof ClashConfigsRoute
   '/clash/connections': typeof ClashConnectionsRoute
+  '/clash/devices': typeof ClashDevicesRoute
   '/clash/diagram': typeof ClashDiagramRoute
   '/clash/groups': typeof ClashGroupsRoute
+  '/clash/internal': typeof ClashInternalRoute
+  '/clash/lines': typeof ClashLinesRoute
   '/clash/logs': typeof ClashLogsRoute
   '/clash/nodes': typeof ClashNodesRoute
+  '/clash/protection': typeof ClashProtectionRoute
   '/clash/rule-sets': typeof ClashRuleSetsRoute
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
-  '/common/lines': typeof CommonLinesRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
@@ -292,6 +337,7 @@ export interface FileRoutesByTo {
   '/pihole/devices': typeof PiholeDevicesRoute
   '/pihole/dhcp': typeof PiholeDhcpRoute
   '/pihole/domains': typeof PiholeDomainsRoute
+  '/pihole/internal': typeof PiholeInternalRoute
   '/pihole/lists': typeof PiholeListsRoute
   '/pihole/logs': typeof PiholeLogsRoute
   '/pihole/queries': typeof PiholeQueriesRoute
@@ -301,10 +347,12 @@ export interface FileRoutesByTo {
   '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
+  '/settings/remote': typeof SettingsRemoteRoute
   '/clash': typeof ClashIndexRoute
   '/common': typeof CommonIndexRoute
   '/pihole': typeof PiholeIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/clash/devices/$ip': typeof ClashDevicesIpRoute
   '/pihole/devices/$ip': typeof PiholeDevicesIpRoute
 }
 export interface FileRoutesById {
@@ -316,15 +364,18 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteRouteWithChildren
   '/clash/configs': typeof ClashConfigsRoute
   '/clash/connections': typeof ClashConnectionsRoute
+  '/clash/devices': typeof ClashDevicesRoute
   '/clash/diagram': typeof ClashDiagramRoute
   '/clash/groups': typeof ClashGroupsRoute
+  '/clash/internal': typeof ClashInternalRoute
+  '/clash/lines': typeof ClashLinesRoute
   '/clash/logs': typeof ClashLogsRoute
   '/clash/nodes': typeof ClashNodesRoute
+  '/clash/protection': typeof ClashProtectionRoute
   '/clash/rule-sets': typeof ClashRuleSetsRoute
   '/clash/rules': typeof ClashRulesRoute
   '/clash/services': typeof ClashServicesRoute
   '/clash/settings': typeof ClashSettingsRoute
-  '/common/lines': typeof CommonLinesRoute
   '/common/lookup': typeof CommonLookupRoute
   '/common/schedules': typeof CommonSchedulesRoute
   '/common/system': typeof CommonSystemRoute
@@ -332,6 +383,7 @@ export interface FileRoutesById {
   '/pihole/devices': typeof PiholeDevicesRoute
   '/pihole/dhcp': typeof PiholeDhcpRoute
   '/pihole/domains': typeof PiholeDomainsRoute
+  '/pihole/internal': typeof PiholeInternalRoute
   '/pihole/lists': typeof PiholeListsRoute
   '/pihole/logs': typeof PiholeLogsRoute
   '/pihole/queries': typeof PiholeQueriesRoute
@@ -341,10 +393,12 @@ export interface FileRoutesById {
   '/settings/addresses': typeof SettingsAddressesRoute
   '/settings/backups': typeof SettingsBackupsRoute
   '/settings/containers': typeof SettingsContainersRoute
+  '/settings/remote': typeof SettingsRemoteRoute
   '/clash/': typeof ClashIndexRoute
   '/common/': typeof CommonIndexRoute
   '/pihole/': typeof PiholeIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/clash/devices_/$ip': typeof ClashDevicesIpRoute
   '/pihole/devices_/$ip': typeof PiholeDevicesIpRoute
 }
 export interface FileRouteTypes {
@@ -357,15 +411,18 @@ export interface FileRouteTypes {
     | '/settings'
     | '/clash/configs'
     | '/clash/connections'
+    | '/clash/devices'
     | '/clash/diagram'
     | '/clash/groups'
+    | '/clash/internal'
+    | '/clash/lines'
     | '/clash/logs'
     | '/clash/nodes'
+    | '/clash/protection'
     | '/clash/rule-sets'
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
-    | '/common/lines'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
@@ -373,6 +430,7 @@ export interface FileRouteTypes {
     | '/pihole/devices'
     | '/pihole/dhcp'
     | '/pihole/domains'
+    | '/pihole/internal'
     | '/pihole/lists'
     | '/pihole/logs'
     | '/pihole/queries'
@@ -382,25 +440,30 @@ export interface FileRouteTypes {
     | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
+    | '/settings/remote'
     | '/clash/'
     | '/common/'
     | '/pihole/'
     | '/settings/'
+    | '/clash/devices/$ip'
     | '/pihole/devices/$ip'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/clash/configs'
     | '/clash/connections'
+    | '/clash/devices'
     | '/clash/diagram'
     | '/clash/groups'
+    | '/clash/internal'
+    | '/clash/lines'
     | '/clash/logs'
     | '/clash/nodes'
+    | '/clash/protection'
     | '/clash/rule-sets'
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
-    | '/common/lines'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
@@ -408,6 +471,7 @@ export interface FileRouteTypes {
     | '/pihole/devices'
     | '/pihole/dhcp'
     | '/pihole/domains'
+    | '/pihole/internal'
     | '/pihole/lists'
     | '/pihole/logs'
     | '/pihole/queries'
@@ -417,10 +481,12 @@ export interface FileRouteTypes {
     | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
+    | '/settings/remote'
     | '/clash'
     | '/common'
     | '/pihole'
     | '/settings'
+    | '/clash/devices/$ip'
     | '/pihole/devices/$ip'
   id:
     | '__root__'
@@ -431,15 +497,18 @@ export interface FileRouteTypes {
     | '/settings'
     | '/clash/configs'
     | '/clash/connections'
+    | '/clash/devices'
     | '/clash/diagram'
     | '/clash/groups'
+    | '/clash/internal'
+    | '/clash/lines'
     | '/clash/logs'
     | '/clash/nodes'
+    | '/clash/protection'
     | '/clash/rule-sets'
     | '/clash/rules'
     | '/clash/services'
     | '/clash/settings'
-    | '/common/lines'
     | '/common/lookup'
     | '/common/schedules'
     | '/common/system'
@@ -447,6 +516,7 @@ export interface FileRouteTypes {
     | '/pihole/devices'
     | '/pihole/dhcp'
     | '/pihole/domains'
+    | '/pihole/internal'
     | '/pihole/lists'
     | '/pihole/logs'
     | '/pihole/queries'
@@ -456,10 +526,12 @@ export interface FileRouteTypes {
     | '/settings/addresses'
     | '/settings/backups'
     | '/settings/containers'
+    | '/settings/remote'
     | '/clash/'
     | '/common/'
     | '/pihole/'
     | '/settings/'
+    | '/clash/devices_/$ip'
     | '/pihole/devices_/$ip'
   fileRoutesById: FileRoutesById
 }
@@ -529,6 +601,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClashConnectionsRouteImport
       parentRoute: typeof ClashRouteRoute
     }
+    '/clash/devices': {
+      id: '/clash/devices'
+      path: '/devices'
+      fullPath: '/clash/devices'
+      preLoaderRoute: typeof ClashDevicesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
     '/clash/diagram': {
       id: '/clash/diagram'
       path: '/diagram'
@@ -543,6 +622,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClashGroupsRouteImport
       parentRoute: typeof ClashRouteRoute
     }
+    '/clash/internal': {
+      id: '/clash/internal'
+      path: '/internal'
+      fullPath: '/clash/internal'
+      preLoaderRoute: typeof ClashInternalRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/lines': {
+      id: '/clash/lines'
+      path: '/lines'
+      fullPath: '/clash/lines'
+      preLoaderRoute: typeof ClashLinesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
     '/clash/logs': {
       id: '/clash/logs'
       path: '/logs'
@@ -555,6 +648,13 @@ declare module '@tanstack/react-router' {
       path: '/nodes'
       fullPath: '/clash/nodes'
       preLoaderRoute: typeof ClashNodesRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
+    '/clash/protection': {
+      id: '/clash/protection'
+      path: '/protection'
+      fullPath: '/clash/protection'
+      preLoaderRoute: typeof ClashProtectionRouteImport
       parentRoute: typeof ClashRouteRoute
     }
     '/clash/rule-sets': {
@@ -590,13 +690,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/common/'
       preLoaderRoute: typeof CommonIndexRouteImport
-      parentRoute: typeof CommonRouteRoute
-    }
-    '/common/lines': {
-      id: '/common/lines'
-      path: '/lines'
-      fullPath: '/common/lines'
-      preLoaderRoute: typeof CommonLinesRouteImport
       parentRoute: typeof CommonRouteRoute
     }
     '/common/lookup': {
@@ -653,6 +746,13 @@ declare module '@tanstack/react-router' {
       path: '/domains'
       fullPath: '/pihole/domains'
       preLoaderRoute: typeof PiholeDomainsRouteImport
+      parentRoute: typeof PiholeRouteRoute
+    }
+    '/pihole/internal': {
+      id: '/pihole/internal'
+      path: '/internal'
+      fullPath: '/pihole/internal'
+      preLoaderRoute: typeof PiholeInternalRouteImport
       parentRoute: typeof PiholeRouteRoute
     }
     '/pihole/lists': {
@@ -725,6 +825,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsContainersRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/remote': {
+      id: '/settings/remote'
+      path: '/remote'
+      fullPath: '/settings/remote'
+      preLoaderRoute: typeof SettingsRemoteRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/clash/devices_/$ip': {
+      id: '/clash/devices_/$ip'
+      path: '/devices/$ip'
+      fullPath: '/clash/devices/$ip'
+      preLoaderRoute: typeof ClashDevicesIpRouteImport
+      parentRoute: typeof ClashRouteRoute
+    }
     '/pihole/devices_/$ip': {
       id: '/pihole/devices_/$ip'
       path: '/devices/$ip'
@@ -738,29 +852,39 @@ declare module '@tanstack/react-router' {
 interface ClashRouteRouteChildren {
   ClashConfigsRoute: typeof ClashConfigsRoute
   ClashConnectionsRoute: typeof ClashConnectionsRoute
+  ClashDevicesRoute: typeof ClashDevicesRoute
   ClashDiagramRoute: typeof ClashDiagramRoute
   ClashGroupsRoute: typeof ClashGroupsRoute
+  ClashInternalRoute: typeof ClashInternalRoute
+  ClashLinesRoute: typeof ClashLinesRoute
   ClashLogsRoute: typeof ClashLogsRoute
   ClashNodesRoute: typeof ClashNodesRoute
+  ClashProtectionRoute: typeof ClashProtectionRoute
   ClashRuleSetsRoute: typeof ClashRuleSetsRoute
   ClashRulesRoute: typeof ClashRulesRoute
   ClashServicesRoute: typeof ClashServicesRoute
   ClashSettingsRoute: typeof ClashSettingsRoute
   ClashIndexRoute: typeof ClashIndexRoute
+  ClashDevicesIpRoute: typeof ClashDevicesIpRoute
 }
 
 const ClashRouteRouteChildren: ClashRouteRouteChildren = {
   ClashConfigsRoute: ClashConfigsRoute,
   ClashConnectionsRoute: ClashConnectionsRoute,
+  ClashDevicesRoute: ClashDevicesRoute,
   ClashDiagramRoute: ClashDiagramRoute,
   ClashGroupsRoute: ClashGroupsRoute,
+  ClashInternalRoute: ClashInternalRoute,
+  ClashLinesRoute: ClashLinesRoute,
   ClashLogsRoute: ClashLogsRoute,
   ClashNodesRoute: ClashNodesRoute,
+  ClashProtectionRoute: ClashProtectionRoute,
   ClashRuleSetsRoute: ClashRuleSetsRoute,
   ClashRulesRoute: ClashRulesRoute,
   ClashServicesRoute: ClashServicesRoute,
   ClashSettingsRoute: ClashSettingsRoute,
   ClashIndexRoute: ClashIndexRoute,
+  ClashDevicesIpRoute: ClashDevicesIpRoute,
 }
 
 const ClashRouteRouteWithChildren = ClashRouteRoute._addFileChildren(
@@ -768,7 +892,6 @@ const ClashRouteRouteWithChildren = ClashRouteRoute._addFileChildren(
 )
 
 interface CommonRouteRouteChildren {
-  CommonLinesRoute: typeof CommonLinesRoute
   CommonLookupRoute: typeof CommonLookupRoute
   CommonSchedulesRoute: typeof CommonSchedulesRoute
   CommonSystemRoute: typeof CommonSystemRoute
@@ -776,7 +899,6 @@ interface CommonRouteRouteChildren {
 }
 
 const CommonRouteRouteChildren: CommonRouteRouteChildren = {
-  CommonLinesRoute: CommonLinesRoute,
   CommonLookupRoute: CommonLookupRoute,
   CommonSchedulesRoute: CommonSchedulesRoute,
   CommonSystemRoute: CommonSystemRoute,
@@ -792,6 +914,7 @@ interface PiholeRouteRouteChildren {
   PiholeDevicesRoute: typeof PiholeDevicesRoute
   PiholeDhcpRoute: typeof PiholeDhcpRoute
   PiholeDomainsRoute: typeof PiholeDomainsRoute
+  PiholeInternalRoute: typeof PiholeInternalRoute
   PiholeListsRoute: typeof PiholeListsRoute
   PiholeLogsRoute: typeof PiholeLogsRoute
   PiholeQueriesRoute: typeof PiholeQueriesRoute
@@ -807,6 +930,7 @@ const PiholeRouteRouteChildren: PiholeRouteRouteChildren = {
   PiholeDevicesRoute: PiholeDevicesRoute,
   PiholeDhcpRoute: PiholeDhcpRoute,
   PiholeDomainsRoute: PiholeDomainsRoute,
+  PiholeInternalRoute: PiholeInternalRoute,
   PiholeListsRoute: PiholeListsRoute,
   PiholeLogsRoute: PiholeLogsRoute,
   PiholeQueriesRoute: PiholeQueriesRoute,
@@ -825,6 +949,7 @@ interface SettingsRouteRouteChildren {
   SettingsAddressesRoute: typeof SettingsAddressesRoute
   SettingsBackupsRoute: typeof SettingsBackupsRoute
   SettingsContainersRoute: typeof SettingsContainersRoute
+  SettingsRemoteRoute: typeof SettingsRemoteRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
@@ -832,6 +957,7 @@ const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsAddressesRoute: SettingsAddressesRoute,
   SettingsBackupsRoute: SettingsBackupsRoute,
   SettingsContainersRoute: SettingsContainersRoute,
+  SettingsRemoteRoute: SettingsRemoteRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }
 

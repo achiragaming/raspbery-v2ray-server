@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   useLayoutEffect,
@@ -17,6 +16,7 @@ import {
   type Proxies,
   type System,
 } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { mbps, recent, targetName } from "@/lib/format"
 import { GROUP_KINDS, ruleName } from "@/lib/rules"
 import { cn } from "@/lib/utils"
@@ -29,6 +29,11 @@ const BOX = 52
 const LINE = 20
 const SHOWN = 16
 const SMALLEST = 0.62
+/** Around what runs on this machine: space inside the frame, and its name below. */
+const PAD = 12
+const NAME = 30
+/** The same on the left while the way from Pi-hole to Clash has to go around the tunnel. */
+const AROUND = 26
 /** How long after a column the next one appears, in milliseconds. */
 const STEP = 90
 const ALL_USED = ["chain", "load-balance"]
@@ -36,6 +41,13 @@ const ALL_USED = ["chain", "load-balance"]
 type Box = { id: string; column: number; height: number; x: number; y: number }
 type Edge = { from: string; to: string; live: boolean }
 type Source = { id: string; target: string; lines: string[]; locked?: string }
+
+/** What the machine itself sends to the internet, through Pi-hole's or Clash's own connection. */
+const OWN: Record<string, string[]> = {
+  pihole: ["Block list updates"],
+  clash: ["DNS lookups", "Rule set updates", "VPN checks"],
+}
+const ownHeight = (id: string) => BOX + OWN[id].length * LINE + 10
 
 const lineId = (name: string) => `line:${name}`
 
@@ -55,7 +67,12 @@ function sourcesOf(config: Config, system: System) {
     if (r.what === "Local name")
       add("system", r.target, r.value, "System config")
     if (r.what === "DNS server")
-      add("system", r.target, `DNS server, ${r.value}`, "System config")
+      add(
+        "system",
+        r.target,
+        `DNS server, ${r.value.replace("/32", "")}`,
+        "System config"
+      )
   }
   if (servers)
     add(
@@ -81,7 +98,8 @@ function layout(
   config: Config,
   proxies: Proxies,
   system: System,
-  lines: Lines
+  lines: Lines,
+  remote: boolean
 ) {
   const groups = new Map(config.groups.map((g) => [g.name, g]))
   const sources = sourcesOf(config, system)
@@ -111,10 +129,12 @@ function layout(
   const nodes = Math.max(3, ...columns.values())
   const internet = nodes + 1
 
+  const left = remote ? AROUND : PAD
   const boxes: Box[] = [
     { id: "devices", column: 0, height: BOX, x: 0, y: 0 },
-    { id: "pihole", column: 0, height: BOX, x: 0, y: 0 },
-    { id: "clash", column: 0, height: BOX, x: 0, y: 0 },
+    { id: "pihole", column: 0, height: ownHeight("pihole"), x: 0, y: 0 },
+    ...(remote ? [{ id: "remote", column: 0, height: BOX, x: 0, y: 0 }] : []),
+    { id: "clash", column: 0, height: ownHeight("clash"), x: 0, y: 0 },
     ...sources.map((s) => ({
       id: s.id,
       column: 1,
@@ -138,6 +158,7 @@ function layout(
       y: 0,
     })),
   ]
+  if (remote) edges.push({ from: "remote", to: "pihole", live: true })
   edges.push(
     { from: "devices", to: "pihole", live: true },
     { from: "pihole", to: "clash", live: true }
@@ -150,13 +171,12 @@ function layout(
   )
   columns.forEach((_, id) => {
     if (groups.has(id) || id === "REJECT") return
-    lines.lines.forEach((l, i) =>
+    lines.lines.forEach((l) =>
       edges.push({
         from: id,
         to: lineId(l.name),
         live:
-          (i === 0 || !lines.backup) &&
-          (id === "DIRECT" || proxies[id]?.alive !== false),
+          l.used !== false && (id === "DIRECT" || proxies[id]?.alive !== false),
       })
     )
   })
@@ -164,8 +184,11 @@ function layout(
   const stacks = Array.from({ length: internet + 1 }, (_, c) =>
     boxes.filter((b) => b.column === c)
   )
-  const tall = stacks.map((s) =>
-    s.reduce((sum, b) => sum + b.height + SPACE, -SPACE)
+  const tall = stacks.map((s, c) =>
+    s.reduce(
+      (sum, b) => sum + b.height + SPACE,
+      c ? -SPACE : PAD + NAME - SPACE
+    )
   )
   const height = Math.max(...tall)
   stacks.forEach((stack, c) => {
@@ -184,9 +207,9 @@ function layout(
     }
     let y = HEAD + (height - tall[c]) / 2
     for (const box of stack) {
-      box.x = c * (WIDTH + GAP)
+      box.x = left + (c && PAD) + c * (WIDTH + GAP)
       box.y = y
-      y += box.height + SPACE
+      y += box.height + SPACE + (box.id === "devices" ? PAD : 0)
     }
   })
   return {
@@ -197,14 +220,23 @@ function layout(
     nodes,
     internet,
     height: height + HEAD,
-    width: internet * (WIDTH + GAP) + WIDTH,
+    left,
+    width: left + PAD + internet * (WIDTH + GAP) + WIDTH,
   }
 }
 
 function curve(from: Box, to: Box) {
+  const around = to.y - from.y - from.height > BOX
+  if (from.column === to.column && around) {
+    const [y1, y2] = [from.y + from.height / 2, to.y + to.height / 2]
+    const x = from.x - AROUND / 2
+    return `M${from.x},${y1} Q${x},${y1} ${x},${y1 + 14} L${x},${y2 - 14} Q${x},${y2} ${to.x},${y2}`
+  }
   if (from.column === to.column) {
     const x = from.x + WIDTH / 2
-    return `M${x},${from.y + from.height} L${x},${to.y}`
+    return from.y < to.y
+      ? `M${x},${from.y + from.height} L${x},${to.y}`
+      : `M${x},${from.y} L${x},${to.y + to.height}`
   }
   const [x1, y1, x2, y2] = [
     from.x + WIDTH,
@@ -219,8 +251,18 @@ function curve(from: Box, to: Box) {
 const wait = (ms: number) => ({ "--wait": `${ms}ms` }) as CSSProperties
 
 const NO_LINES: Lines = {
-  backup: false,
-  lines: [{ name: "Main", router: "", delay: null, error: null }],
+  mode: "balance",
+  first: "Main",
+  lines: [
+    {
+      name: "Main",
+      router: "",
+      delay: null,
+      error: null,
+      share: 1,
+      used: null,
+    },
+  ],
 }
 
 /** Everything Clash does with a connection, from the device to the internet. */
@@ -234,6 +276,7 @@ export function ConfigDiagram({
   const system = useQuery(queries.system).data
   const lines = useQuery(queries.lines).data ?? NO_LINES
   const live = useQuery({ ...queries.live, enabled: config.active }).data
+  const tunnel = useQuery(queries.tunnel).data
   const outer = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
   useLayoutEffect(() => {
@@ -244,10 +287,20 @@ export function ConfigDiagram({
   }, [])
   if (!system) return <div ref={outer} className="h-96" />
 
-  const { boxes, edges, sources, groups, nodes, internet, height, width } =
-    layout(config, proxies, system, lines)
+  const {
+    boxes,
+    edges,
+    sources,
+    groups,
+    nodes,
+    internet,
+    height,
+    left,
+    width,
+  } = layout(config, proxies, system, lines, !!tunnel?.on)
   const scale = room ? Math.min(1, Math.max(SMALLEST, room / width)) : 1
   const find = new Map(boxes.map((b) => [b.id, b]))
+  const [first, last] = [find.get("pihole")!, find.get("clash")!]
   const flow = edges
     .filter((e) => e.live && find.has(e.from) && find.has(e.to))
     .map((e) => curve(find.get(e.from)!, find.get(e.to)!))
@@ -319,12 +372,31 @@ export function ConfigDiagram({
         <span className="truncate text-xs leading-4 text-muted-foreground tabular-nums">
           {detail}
         </span>
+        {OWN[b.id] && (
+          <span className="mt-1.5 grid border-t border-dashed pt-1 text-[13px]">
+            {OWN[b.id].map((what) => (
+              <span key={what} className="truncate leading-5">
+                {what}
+              </span>
+            ))}
+          </span>
+        )}
       </>
     )
 
   const draw = (b: Box) => {
     if (b.id === "devices")
-      return plain(b, "/common", "Devices", system.subnet, { locked: true })
+      return plain(b, "/clash/devices", "Devices", system.subnet, {
+        locked: true,
+      })
+    if (b.id === "remote")
+      return plain(
+        b,
+        "/settings/remote",
+        "Cloudflare tunnel",
+        tunnel?.address?.replace("https://", "") ?? "Connecting",
+        { ok: tunnel?.connected || null, locked: true }
+      )
     if (b.id === "pihole")
       return plain(b, "/pihole", "Pi-hole", `DNS, ${system.pihole_ip}`, {
         locked: true,
@@ -374,7 +446,7 @@ export function ConfigDiagram({
     if (line)
       return plain(
         b,
-        "/common/lines",
+        "/clash/lines",
         line.name === "Main" && lines.lines.length === 1
           ? "Internet"
           : line.name,
@@ -447,15 +519,27 @@ export function ConfigDiagram({
               <span
                 key={i}
                 className="absolute top-0 text-[13px] text-muted-foreground"
-                style={{ left: i * (WIDTH + GAP) + 2 }}
+                style={{ left: left + (i && PAD) + i * (WIDTH + GAP) + 2 }}
               >
                 {h}
               </span>
             ))}
+            <Link
+              to="/clash/internal"
+              className="absolute flex items-end rounded-2xl border bg-muted/40 px-3.5 pb-2 text-xs text-muted-foreground outline-none hover:border-ring hover:text-foreground focus-visible:border-ring"
+              style={{
+                left: 0,
+                top: first.y - PAD,
+                width: left + WIDTH + PAD,
+                height: last.y + last.height + NAME - first.y + PAD,
+              }}
+            >
+              Internal network
+            </Link>
             <svg
               width={width}
               height={height}
-              className="absolute inset-0"
+              className="pointer-events-none absolute inset-0"
               aria-hidden
             >
               {sorted.map((e) => {

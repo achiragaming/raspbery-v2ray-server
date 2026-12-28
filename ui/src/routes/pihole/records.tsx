@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, text, TextField } from "@/components/form"
 import { Blank, Load, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { queries, useAction } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 type Records = { config: { dns: { hosts: string[]; cnameRecords: string[] } } }
 const path = (kind: "hosts" | "cnameRecords", entry: string) =>

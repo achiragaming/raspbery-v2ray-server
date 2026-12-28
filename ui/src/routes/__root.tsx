@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
+import { Contact } from "@/components/contact"
 import { ConfirmProvider } from "@/components/confirm"
 import { Install } from "@/components/install"
 import { Shell } from "@/components/shell"
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import css from "@/index.css?url"
 import { client, queries } from "@/lib/api"
+import { Sampling } from "@/lib/query"
 
 /** Without data, like the prebuilt page that React takes over. */
 const blank = new QueryClient({
@@ -54,14 +56,14 @@ function remember(signedIn: boolean) {
   }
 }
 
-function Gate({ taken }: { taken: boolean }) {
+function Gate() {
   const me = useQuery(queries.me)
   const inside = me.data && me.data.signed_in && me.data.installed
   useEffect(() => {
     // Tells theme.js whether to show the prebuilt page next time.
     if (inside !== undefined) remember(inside)
   }, [inside])
-  if (!taken || inside) return <Shell />
+  if (inside) return <Shell />
   if (me.data)
     return me.data.signed_in ? <Install /> : <SignIn setup={me.data.setup} />
   if (!me.error) return null
@@ -86,7 +88,17 @@ function Root() {
   return (
     <QueryClientProvider client={taken ? client : blank}>
       <ConfirmProvider>
-        <Gate taken={taken} />
+        {/* Queries stay with the client they started with, so everything starts anew with the real one. */}
+        {taken ? (
+          <>
+            <Gate />
+            <Contact />
+          </>
+        ) : (
+          <Sampling value={true}>
+            <Shell />
+          </Sampling>
+        )}
       </ConfirmProvider>
       <Toaster position="bottom-right" />
     </QueryClientProvider>

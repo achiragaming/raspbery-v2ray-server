@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const TIME = 700
 
@@ -12,6 +12,8 @@ export function Rolling({
 }) {
   const node = useRef<HTMLSpanElement>(null)
   const shown = useRef(value)
+  // Never changes for React, which leaves the text to the animation.
+  const [first] = useState(() => format(value))
   useEffect(() => {
     const from = shown.current
     const start = performance.now()
@@ -31,5 +33,5 @@ export function Rolling({
     } else frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
   }, [value, format])
-  return <span ref={node} />
+  return <span ref={node}>{first}</span>
 }

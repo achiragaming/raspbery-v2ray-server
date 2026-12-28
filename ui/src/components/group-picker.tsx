@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query"
 import { Checkbox } from "@/components/ui/checkbox"
 import { queries, type DnsGroup } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 export const dnsGroups = queries.pihole<{ groups: DnsGroup[] }>("groups")
 

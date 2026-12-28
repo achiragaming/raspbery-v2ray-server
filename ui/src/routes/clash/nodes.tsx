@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useConfirm } from "@/components/confirm"
@@ -11,6 +11,7 @@ import { Dot, Load, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { api, queries, useAction, type Node } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { mbps, recent } from "@/lib/format"
 
 const SECRETS = ["uuid", "password"]

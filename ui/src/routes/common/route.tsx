@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import {
   CalendarClockIcon,
-  EthernetIcon,
   LockIcon,
   MonitorSmartphoneIcon,
   SearchIcon,
@@ -15,7 +14,6 @@ const groups: NavGroup[] = [
       { to: "/common", label: "Devices", icon: MonitorSmartphoneIcon },
       { to: "/common/schedules", label: "Schedules", icon: CalendarClockIcon },
       { to: "/common/lookup", label: "Site lookup", icon: SearchIcon },
-      { to: "/common/lines", label: "Internet lines", icon: EthernetIcon },
       { to: "/common/system", label: "System config", icon: LockIcon },
     ],
   },

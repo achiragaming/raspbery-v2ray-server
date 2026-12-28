@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
 import {
   LookupChart,
@@ -18,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { params, queries, useAction, type Blocking } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { ago, count } from "@/lib/format"
 
 const RANGES: [string, string][] = [

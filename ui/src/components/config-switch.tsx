@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query"
 import { OptionSelect } from "@/components/option-select"
 import { queries, useAction } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 /** Picks the config that everything below it in the navigation belongs to. */
 export function ConfigSwitch() {

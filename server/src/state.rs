@@ -72,6 +72,9 @@ pub struct Device {
     /// No internet until this time.
     #[serde(default)]
     pub paused_until: u64,
+    /// Pi-hole answers nothing until this time.
+    #[serde(default)]
+    pub dns_paused_until: u64,
 }
 
 /// Sends devices somewhere else at set times. May run past midnight; the day is the one it starts on.
@@ -109,6 +112,49 @@ impl Line {
         let ip = self.ip().parse::<Ipv4Addr>().map(u32::from).unwrap_or(0);
         format!("{}/{bits}", Ipv4Addr::from(ip & mask))
     }
+}
+
+/// What the lines are used for while more than one works.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sharing {
+    /// Every connection takes the next line.
+    #[default]
+    Balance,
+    /// The same, but a device stays on one line for one site.
+    Sticky,
+    /// All on the line that answers first.
+    Fastest,
+    /// All on the first line, the others only while it is down.
+    Backup,
+}
+
+#[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LineUse {
+    pub mode: Sharing,
+    /// The line to prefer as long as it works. The main one when empty.
+    pub first: String,
+    /// How many connections a line takes for each one of the others. 1 when missing.
+    pub shares: BTreeMap<String, u8>,
+}
+
+impl LineUse {
+    pub fn share(&self, line: &str) -> usize {
+        self.shares.get(line).copied().unwrap_or(1).into()
+    }
+}
+
+/// What the gateway enforces for every device, whatever the config.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Protect {
+    /// Devices without a name have no internet.
+    pub named_only: bool,
+    /// Devices can't ask other DNS servers than Pi-hole, not even encrypted.
+    pub dns: bool,
+    /// Ports that are for the home network only, and that worms look for on the internet.
+    pub ports: bool,
 }
 
 /// The mobile data plan. No limit when `gb` is 0.
@@ -214,11 +260,15 @@ pub struct State {
     /// Internet connections besides the main one. They apply to every config.
     #[serde(default)]
     pub lines: Vec<Line>,
-    /// Use the other lines only while the main one is down, instead of all at once.
     #[serde(default)]
-    pub lines_backup: bool,
+    pub line_use: LineUse,
     #[serde(default)]
     pub plan: Plan,
+    /// New devices get no internet until someone allows them.
+    #[serde(default)]
+    pub ask_first: bool,
+    #[serde(default)]
+    pub protect: Protect,
     /// How long traffic history is kept.
     #[serde(default = "month")]
     pub history_days: u16,
@@ -407,8 +457,10 @@ impl State {
             devices: BTreeMap::new(),
             schedules: vec![],
             lines: vec![],
-            lines_backup: false,
+            line_use: LineUse::default(),
             plan: Plan::default(),
+            ask_first: false,
+            protect: Protect::default(),
             history_days: month(),
             clash: ClashSettings {
                 dns: vec!["https://1.1.1.1/dns-query".into(), "https://8.8.8.8/dns-query".into()],
@@ -558,6 +610,14 @@ impl State {
                     "The router of \"{name}\" uses the same address range as your network. Change it on that router, for example to 192.168.50.1"
                 ));
             }
+        }
+        let known = |name: &str| name == MAIN_LINE || self.lines.iter().any(|l| l.name == name);
+        let LineUse { first, shares, .. } = &self.line_use;
+        if !(first.is_empty() || known(first)) || !shares.keys().all(|name| known(name)) {
+            return Err("That line no longer exists".into());
+        }
+        if !shares.values().all(|n| (1..=10).contains(n)) {
+            return Err("A line can take 1 to 10 shares".into());
         }
         Ok(())
     }
@@ -749,9 +809,20 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     fs::rename(tmp, path)
 }
 
+fn read(bytes: &[u8]) -> serde_json::Result<State> {
+    let raw: Value = serde_json::from_slice(bytes)?;
+    // Before there were more ways to use the lines, this was a switch.
+    let backup = raw["lines_backup"] == true;
+    let mut state: State = serde_json::from_value(raw)?;
+    if backup {
+        state.line_use.mode = Sharing::Backup;
+    }
+    Ok(state)
+}
+
 pub fn load(dir: &Path) -> Result<Option<State>, String> {
     match fs::read(dir.join("state.json")) {
-        Ok(b) => serde_json::from_slice(&b).map(Some).map_err(|e| format!("state.json is damaged: {e}")),
+        Ok(b) => read(&b).map(Some).map_err(|e| format!("state.json is damaged: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }
@@ -786,5 +857,5 @@ pub fn list_backups(dir: &Path) -> Vec<u64> {
 
 pub fn load_backup(dir: &Path, id: u64) -> Result<State, String> {
     let b = fs::read(dir.join("backups").join(format!("{id}.json"))).map_err(|_| "That version no longer exists")?;
-    serde_json::from_slice(&b).map_err(|e| e.to_string())
+    read(&b).map_err(|e| e.to_string())
 }

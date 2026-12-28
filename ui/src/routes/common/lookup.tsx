@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { text } from "@/components/form"
 import { Dot, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { api, type SiteLookup as Result } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { routeName, targetName } from "@/lib/format"
 import { cn } from "@/lib/utils"
 

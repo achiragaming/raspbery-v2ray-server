@@ -151,6 +151,74 @@ html:not(.signed-in, .ready) body {
   transition: none !important;
 }
 
+/* The real components in grey. Text becomes bars of its own length, icons and charts blocks and shapes. */
+@property --bone {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2a2a2a;
+}
+.skeleton {
+  --bone: #e4e4e4;
+  animation: bone 1.8s ease-in-out infinite;
+}
+.dark .skeleton {
+  --bone: #262626;
+  animation-name: bone-dark;
+}
+@keyframes bone {
+  50% {
+    --bone: #efefef;
+  }
+}
+@keyframes bone-dark {
+  50% {
+    --bone: #1f1f1f;
+  }
+}
+.skeleton :not([data-known], svg, svg *) {
+  color: transparent !important;
+  text-decoration: line-through var(--bone) 0.72em !important;
+  text-decoration-skip-ink: none !important;
+}
+.skeleton ::placeholder {
+  color: transparent;
+}
+.skeleton svg:not([class*="recharts"], [data-chart] *) {
+  border-radius: 4px;
+  background: var(--bone);
+}
+.skeleton svg:not([class*="recharts"], [data-chart] *) * {
+  visibility: hidden;
+}
+.skeleton * {
+  --chart-1: var(--bone);
+  --chart-2: var(--bone);
+  --chart-3: var(--bone);
+  --success: var(--bone);
+  --warning: var(--bone);
+  --destructive: var(--bone);
+  --primary: var(--bone);
+  --primary-foreground: var(--muted);
+  --foreground: var(--bone);
+}
+.skeleton [data-slot="switch-thumb"] {
+  background: var(--bone) !important;
+}
+/* What is known beforehand stays readable. */
+.skeleton {
+  --known: var(--foreground);
+}
+.skeleton [data-known] {
+  display: inline-block;
+  color: var(--known) !important;
+  text-decoration: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none !important;
+  }
+}
+
 /* Everything that can be clicked. */
 :is(
   a[href],

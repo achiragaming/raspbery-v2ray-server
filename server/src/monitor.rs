@@ -1,5 +1,7 @@
 //! Watches the gateway in the background: data usage, and things worth telling about.
 use crate::{
+    about::Known,
+    api,
     app::App,
     clash::now,
     state::{VPN, node_name, write_atomic},
@@ -39,6 +41,7 @@ pub struct Monitor {
     status: RefCell<BTreeMap<String, bool>>,
     exit: RefCell<String>,
     pub internet: Status,
+    pub about: Known,
 }
 
 fn read<T: for<'a> Deserialize<'a>>(path: PathBuf) -> Option<T> {
@@ -48,9 +51,10 @@ fn read<T: for<'a> Deserialize<'a>>(path: PathBuf) -> Option<T> {
 impl Monitor {
     pub fn new(dir: PathBuf) -> Self {
         let internet = Status::default();
-        internet.load(read(dir.join("response-times.json")).unwrap_or_default());
+        internet.load(read(dir.join("pings.json")).unwrap_or_default());
         Monitor {
             internet,
+            about: Known::default(),
             usage: RefCell::new(read(dir.join("usage.json")).unwrap_or_default()),
             events: RefCell::new(read(dir.join("events.json")).unwrap_or_default()),
             known: RefCell::new(read(dir.join("known-devices.json"))),
@@ -70,7 +74,7 @@ impl Monitor {
     pub fn save(&self, keep_days: i64) {
         self.usage.borrow_mut().trim(&Zoned::now(), keep_days);
         self.write("usage.json", &*self.usage.borrow());
-        self.write("response-times.json", &self.internet.usual_times());
+        self.write("pings.json", &self.internet.usual_times());
     }
 
     pub fn note(&self, ok: Option<bool>, text: String) {
@@ -112,7 +116,7 @@ impl Monitor {
         }
         let reason = self.internet.culprit().map(|c| {
             let name = app.state().devices.get(&c.ip).map(|d| d.name.clone()).filter(|n| !n.is_empty()).unwrap_or(c.ip);
-            format!("{name} was {} {}", if c.upload { "uploading to" } else { "downloading from" }, c.service)
+            format!("{name} was {}", c.doing)
         });
         if let Some(text) = self.internet.follow(self.internet.slow() || self.internet.silent(), reason.unwrap_or_default(), now()) {
             self.note(None, text);
@@ -128,19 +132,28 @@ impl Monitor {
         let Ok(found) = app.pihole.call("GET", &["network", "devices"], &query, None).await else { return };
         let list: Vec<&Value> = found["devices"].as_array().into_iter().flatten().filter(|d| is_mac(&d["hwaddr"])).collect();
         let mac = |d: &Value| d["hwaddr"].as_str().unwrap_or("").to_lowercase();
-        let mut known = self.known.borrow_mut();
-        let first = known.is_none();
-        let known = known.get_or_insert_default();
-        let fresh: Vec<_> = list.into_iter().filter(|d| known.insert(mac(d))).collect();
-        if !first {
-            for d in &fresh {
-                let ip = &d["ips"][0];
-                let name = [&ip["name"], &d["macVendor"], &d["hwaddr"]].into_iter().find_map(|n| n.as_str().filter(|n| !n.is_empty()));
-                self.note(None, format!("New device: {} ({})", name.unwrap_or("unnamed"), ip["ip"].as_str().unwrap_or("no address")));
+        let (first, fresh): (bool, Vec<&Value>) = {
+            let mut known = self.known.borrow_mut();
+            let first = known.is_none();
+            let known = known.get_or_insert_default();
+            let fresh: Vec<_> = list.into_iter().filter(|d| known.insert(mac(d))).collect();
+            if first || !fresh.is_empty() {
+                self.write("known-devices.json", known);
             }
+            (first, fresh)
+        };
+        if first {
+            return;
         }
-        if first || !fresh.is_empty() {
-            self.write("known-devices.json", known);
+        for d in &fresh {
+            let ip = &d["ips"][0];
+            let name = [&ip["name"], &d["macVendor"], &d["hwaddr"]].into_iter().find_map(|n| n.as_str().filter(|n| !n.is_empty()));
+            let (name, address) = (name.unwrap_or("unnamed"), ip["ip"].as_str().unwrap_or(""));
+            if app.state().ask_first && api::hold(app, address, &mac(d)).await {
+                self.note(None, format!("{name} ({address}) wants to get online"));
+            } else {
+                self.note(None, format!("New device: {name} ({address})"));
+            }
         }
     }
 
@@ -151,10 +164,13 @@ impl Monitor {
                 self.usage.borrow_mut().record(&connections, &Zoned::now());
                 self.internet.record(&connections);
             }
+            if tick.is_multiple_of(5) {
+                api::resume_due(app).await;
+            }
             if tick.is_multiple_of(15) {
                 self.health(app).await;
             }
-            if tick.is_multiple_of(60) {
+            if tick.is_multiple_of(if app.state().ask_first { 5 } else { 60 }) {
                 self.new_devices(app).await;
             }
             if tick.is_multiple_of(SAVE_EVERY) {

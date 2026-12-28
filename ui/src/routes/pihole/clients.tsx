@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
@@ -15,6 +14,7 @@ import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { queries, useAction, type DnsClient, type DnsGroup } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 const groupUrl = (g: DnsGroup) => `/pihole/groups/${encodeURIComponent(g.name)}`
 const clientUrl = (c: DnsClient) =>

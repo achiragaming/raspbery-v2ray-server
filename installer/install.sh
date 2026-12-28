@@ -16,7 +16,7 @@ me=$(readlink -f "$0")
 cd /
 
 if [[ "${1:-}" == remove ]]; then
-  docker rm -f gateway-dashboard clash pihole &>/dev/null || true
+  docker rm -f gateway-dashboard gateway-tunnel clash pihole &>/dev/null || true
   docker network ls -q --filter name=^gateway-line- | xargs -r docker network rm >/dev/null || true
   docker network rm clash_net pihole_net &>/dev/null || true
   docker rmi $IMAGE &>/dev/null || true

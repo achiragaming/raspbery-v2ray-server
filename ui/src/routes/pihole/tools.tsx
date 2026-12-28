@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useConfirm } from "@/components/confirm"
 import { text } from "@/components/form"
@@ -8,6 +7,7 @@ import { Blank, Load, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { queries, useAction } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 import { ago, bytes, count } from "@/lib/format"
 
 type Found = {

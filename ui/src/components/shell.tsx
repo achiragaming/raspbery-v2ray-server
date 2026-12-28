@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, Outlet } from "@tanstack/react-router"
+import { useQueryClient } from "@tanstack/react-query"
+import { Link, Outlet, useLocation } from "@tanstack/react-router"
 import {
   LogOutIcon,
   MonitorIcon,
@@ -7,9 +7,11 @@ import {
   SunIcon,
   type Icon,
 } from "@/components/icons"
-import type { ReactNode } from "react"
+import { useContext, type ReactNode } from "react"
+import { Skeletal } from "@/components/skeletal"
 import { Button } from "@/components/ui/button"
 import { api, queries } from "@/lib/api"
+import { Sampling, useQuery } from "@/lib/query"
 import { useTheme, type Theme } from "@/lib/theme"
 import { Palette } from "@/components/palette"
 
@@ -39,6 +41,7 @@ export function Shell() {
   const cache = useQueryClient()
   const open = useQuery(queries.me).data?.open
   const { theme, setTheme } = useTheme()
+  const inSection = useLocation({ select: (l) => l.pathname !== "/" })
   const [next, Icon] = THEMES[theme]
   const signOut = async () => {
     await api("/logout", "POST").catch(() => null)
@@ -99,9 +102,20 @@ export function Shell() {
         </div>
       </header>
       <main className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
-        <Outlet />
+        {inSection ? <Outlet /> : <Page />}
       </main>
     </div>
+  )
+}
+
+/** The page, or its skeleton until React has taken over the prebuilt one. */
+function Page() {
+  return useContext(Sampling) ? (
+    <Skeletal>
+      <Outlet />
+    </Skeletal>
+  ) : (
+    <Outlet />
   )
 }
 
@@ -117,6 +131,7 @@ export function Section({
   title: string
   groups: NavGroup[]
 }) {
+  const sampling = useContext(Sampling)
   return (
     <div className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-10">
       <h1 className="sr-only">{title}</h1>
@@ -125,7 +140,11 @@ export function Section({
           <div key={i} className="flex gap-1 md:grid">
             {heading && (
               <div className="px-3 pb-1 text-xs font-medium text-muted-foreground max-md:hidden">
-                {heading}
+                {typeof heading === "string" || !sampling ? (
+                  heading
+                ) : (
+                  <Skeletal>{heading}</Skeletal>
+                )}
               </div>
             )}
             <ul className="flex gap-1 md:grid md:gap-0.5">
@@ -146,7 +165,7 @@ export function Section({
         ))}
       </nav>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
-        <Outlet />
+        <Page />
       </div>
     </div>
   )

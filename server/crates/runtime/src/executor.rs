@@ -105,7 +105,7 @@ pub(crate) fn context<T>(f: impl FnOnce(&Shared) -> T) -> T {
     let shared = CURRENT.with(|current| current.borrow().clone());
     match shared {
         Some(shared) => f(&shared),
-        None => panic!("this only works inside a gateway runtime"),
+        None => panic!("this only works inside the runtime"),
     }
 }
 

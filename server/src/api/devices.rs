@@ -2,7 +2,7 @@ use super::{Res, done};
 use crate::{
     app::App,
     clash::now,
-    state::{self, Clock, DEFAULT, Device, Schedule},
+    state::{self, Clock, DEFAULT, Device, Protect, Schedule},
 };
 use gateway_runtime::join;
 use serde::Deserialize;
@@ -47,8 +47,13 @@ pub async fn devices(app: &App) -> Res {
         if d.paused_until > clock.time {
             e["paused_until"] = json!(d.paused_until);
         }
+        if d.dns_paused_until > clock.time {
+            e["dns_paused_until"] = json!(d.dns_paused_until);
+        }
         if !d.name.is_empty() {
             e["name"] = json!(d.name);
+            // Given by you, and not by the device itself.
+            e["named"] = json!(true);
         }
     }
     for s in st.schedules.iter().rev().filter(|s| s.active(clock)) {
@@ -63,9 +68,16 @@ pub async fn devices(app: &App) -> Res {
             }
         }
     }
+    for (ip, e) in &mut all {
+        if let Some(about) = app.monitor.about.get(ip) {
+            e["about"] = json!(about);
+        }
+    }
     let mut list: Vec<Value> = all.into_values().collect();
     list.sort_by_key(|d| d["ip"].as_str().and_then(|i| i.parse::<std::net::Ipv4Addr>().ok()));
-    Ok(json!({"devices": list, "targets": st.targets(), "schedules": st.schedules, "error": seen.err()}))
+    Ok(
+        json!({"devices": list, "targets": st.targets(), "schedules": st.schedules, "ask_first": st.ask_first, "protect": st.protect, "error": seen.err()}),
+    )
 }
 
 fn on_network(app: &App, ip: &str) -> Result<(), String> {
@@ -99,7 +111,7 @@ pub async fn keep(app: &App, ip: &str) -> Result<(), String> {
 #[derive(Deserialize)]
 pub struct Pause {
     /// 0 ends it.
-    minutes: u64,
+    pub minutes: u64,
 }
 
 pub async fn pause(app: &App, ip: &str, p: Pause) -> Res {
@@ -144,8 +156,8 @@ pub async fn set_device(app: &App, ip: &str, mut d: Device) -> Res {
     }
     done(
         app.update(|s| {
-            d.paused_until = s.devices.get(ip).map_or(0, |old| old.paused_until);
-            if d.target == DEFAULT && d.name.is_empty() && d.mac.is_empty() && d.paused_until == 0 {
+            (d.paused_until, d.dns_paused_until) = s.devices.get(ip).map_or((0, 0), |old| (old.paused_until, old.dns_paused_until));
+            if d.target == DEFAULT && d.name.is_empty() && d.mac.is_empty() && d.paused_until == 0 && d.dns_paused_until == 0 {
                 s.devices.remove(ip);
             } else {
                 s.devices.insert(ip.to_string(), d);
@@ -154,4 +166,48 @@ pub async fn set_device(app: &App, ip: &str, mut d: Device) -> Res {
         })
         .await?,
     )
+}
+
+pub async fn protect(app: &App, to: Protect) -> Res {
+    if to.named_only && !app.state().devices.values().any(|d| !d.name.is_empty()) {
+        return Err("Name your own devices first, or nobody gets online".into());
+    }
+    done(
+        app.update(|s| {
+            s.protect = to;
+            Ok(())
+        })
+        .await?,
+    )
+}
+
+#[derive(Deserialize)]
+pub struct AskFirst {
+    on: bool,
+}
+
+pub async fn ask_first(app: &App, ask: AskFirst) -> Res {
+    done(
+        app.update(|s| {
+            s.ask_first = ask.on;
+            Ok(())
+        })
+        .await?,
+    )
+}
+
+/// Keep a new device offline until someone allows it.
+pub async fn hold(app: &App, ip: &str, mac: &str) -> bool {
+    if on_network(app, ip).is_err()
+        || app.state().devices.contains_key(ip)
+        || [&app.cfg.machine_ip, &app.cfg.web_ip].iter().any(|own| *own == ip)
+    {
+        return false;
+    }
+    let device = Device { mac: mac.into(), target: "REJECT".into(), ..Device::default() };
+    let held = app.update(|s| {
+        s.devices.entry(ip.into()).or_insert(device);
+        Ok(())
+    });
+    held.await.inspect_err(|e| eprintln!("[dashboard] holding {ip}: {e}")).is_ok()
 }

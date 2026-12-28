@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { load } from "@/lib/load"
-import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { ConfigDiagram } from "@/components/config-diagram"
 import { useConfirm } from "@/components/confirm"
@@ -16,6 +15,7 @@ import { Load, Panel } from "@/components/panel"
 import { RowMenu } from "@/components/row-menu"
 import { Button } from "@/components/ui/button"
 import { queries, useAction, type Config } from "@/lib/api"
+import { useQuery } from "@/lib/query"
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 

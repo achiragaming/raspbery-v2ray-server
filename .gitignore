@@ -20,3 +20,11 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Dashboard
+dashboard/data/
+dashboard/target/
+dashboard/ui/dist/
+
+# Built by make-installer.sh
+gateway-install.sh

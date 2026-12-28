@@ -1,0 +1,15 @@
+[package]
+name = "gateway-http"
+version = "0.0.0"
+description = "HTTP/1.1 server and client on the gateway runtime"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+gateway-runtime = { path = "../runtime" }
+httparse = "1.10.1"

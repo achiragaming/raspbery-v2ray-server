@@ -1,0 +1,128 @@
+import { useQuery } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
+import { ChevronRightIcon } from "@/components/icons"
+import { useMemo, useState } from "react"
+import { Sparkline } from "@/components/charts"
+import { Blank, Load, Panel } from "@/components/panel"
+import { Input } from "@/components/ui/input"
+import { queries } from "@/lib/api"
+import { count } from "@/lib/format"
+
+type Clients = { clients: { ip: string; count: number }[] }
+type PerClient = {
+  clients: Record<string, { name: string | null; total: number }>
+  history: { data: Record<string, number> }[]
+}
+
+const LIVE = 30_000
+const blockedTop = queries.pihole<Clients>(
+  "stats/top_clients?blocked=true&count=200",
+  LIVE
+)
+const allTop = queries.pihole<Clients>("stats/top_clients?count=200", LIVE)
+const history = queries.pihole<PerClient>("history/clients?N=200", LIVE)
+export const deviceListQueries = [queries.devices, blockedTop, allTop, history]
+
+const tally = (c?: Clients) => new Map(c?.clients.map((x) => [x.ip, x.count]))
+
+export function PiholeDevices() {
+  const devices = useQuery(queries.devices)
+  const all = useQuery(allTop).data
+  const blocked = useQuery(blockedTop).data
+  const perHour = useQuery(history).data
+  const [search, setSearch] = useState("")
+  const navigate = useNavigate()
+  const rows = useMemo(() => {
+    const [total, stopped] = [tally(all), tally(blocked)]
+    return (devices.data?.devices ?? [])
+      .map((d) => ({
+        ...d,
+        label: d.name || d.vendor || d.ip,
+        total: total.get(d.ip) ?? 0,
+        stopped: stopped.get(d.ip) ?? 0,
+        shape: (perHour?.history ?? []).map((h) => h.data[d.ip] ?? 0),
+      }))
+      .sort((a, b) => b.total - a.total)
+  }, [devices.data, all, blocked, perHour])
+  const found = rows.filter((r) =>
+    `${r.label} ${r.ip} ${r.mac ?? ""}`
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  )
+  return (
+    <Panel
+      title="Devices"
+      detail="Last 24 hours"
+      flush
+      actions={
+        <Input
+          className="w-48"
+          placeholder="Filter"
+          aria-label="Filter devices"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      }
+    >
+      <Load query={devices}>
+        {(d) =>
+          found.length ? (
+            <ul className="divide-y border-t">
+              {found.map((r) => (
+                <li key={r.ip}>
+                  <button
+                    type="button"
+                    className="group flex h-16 w-full items-center gap-4 px-6 text-left text-sm transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60"
+                    onClick={() =>
+                      void navigate({
+                        to: "/pihole/devices/$ip",
+                        params: { ip: r.ip },
+                      })
+                    }
+                  >
+                    <span className="grid min-w-0 flex-1">
+                      <span className="truncate font-medium">{r.label}</span>
+                      <span className="truncate text-[13px] text-muted-foreground tabular-nums">
+                        {r.ip}
+                      </span>
+                    </span>
+                    <span className="max-sm:hidden">
+                      <Sparkline
+                        values={r.total ? r.shape : []}
+                        label={`Queries from ${r.label}`}
+                      />
+                    </span>
+                    <span className="grid w-20 text-right tabular-nums">
+                      <span>{count(r.total)}</span>
+                      <span className="text-[13px] text-muted-foreground">
+                        queries
+                      </span>
+                    </span>
+                    <span className="grid w-16 text-right tabular-nums">
+                      <span>
+                        {r.total
+                          ? `${((r.stopped / r.total) * 100).toFixed(0)}%`
+                          : "–"}
+                      </span>
+                      <span className="text-[13px] text-muted-foreground">
+                        blocked
+                      </span>
+                    </span>
+                    <ChevronRightIcon
+                      className="size-4 text-muted-foreground transition-colors group-hover:text-foreground"
+                      aria-hidden
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Blank>
+              {search ? "No matches" : (d.error ?? "No devices seen yet")}
+            </Blank>
+          )
+        }
+      </Load>
+    </Panel>
+  )
+}

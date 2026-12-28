@@ -1,0 +1,22 @@
+# What every Clash config starts from. Files in the profiles folder replace it.
+mixed-port: 7890
+socks-port: 7891
+redir-port: 7892
+tproxy-port: 7893
+allow-lan: true
+bind-address: "*"
+mode: rule
+log-level: info
+ipv6: false
+find-process-mode: strict
+tcp-concurrent: true
+
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+geodata-mode: false
+
+rules:
+  - DST-PORT,123,DIRECT
+  - MATCH,VPN

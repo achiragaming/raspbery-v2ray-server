@@ -1,0 +1,211 @@
+mod api;
+mod app;
+mod auth;
+mod builder;
+mod clash;
+mod docker;
+mod engine;
+mod http;
+mod lines;
+mod links;
+mod monitor;
+mod newline;
+mod pihole;
+mod state;
+mod usage;
+
+use std::{
+    io::{Read, Write},
+    net::TcpStream,
+    path::PathBuf,
+    rc::Rc,
+    time::Duration,
+};
+
+use gateway_http::server::{serve, Options};
+use gateway_runtime::{net::TcpListener, race, signal::Shutdown, spawn, Runtime};
+
+/// Where the three parts are found on the home network.
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Addresses {
+    pub web: String,
+    pub pihole: String,
+    pub clash: String,
+}
+
+pub struct Config {
+    /// The dashboard's own address. The machine gets it in addition to the one it has.
+    pub web_ip: String,
+    pub machine_ip: String,
+    pub clash_ip: String,
+    pub clash_port: u16,
+    pub clash_secret: String,
+    pub pihole_ip: String,
+    pub pihole_host: String,
+    pub pihole_port: u16,
+    pub pihole_password: String,
+    pub lan_subnet: String,
+    pub lan_gateway: String,
+    pub lan_dns: String,
+    pub preferred: String,
+    pub dhcp_start: String,
+    pub dhcp_end: String,
+    pub dhcp_lease: String,
+    pub dhcp_domain: String,
+    pub data_dir: PathBuf,
+    pub profiles_dir: PathBuf,
+    pub clash_dir: PathBuf,
+    pub docker_socket: String,
+    /// The machine's main network card.
+    pub card: String,
+    pub clash_network: String,
+    pub pihole_network: String,
+    pub pihole_volume: String,
+    pub listen: String,
+}
+
+impl Config {
+    fn from_env() -> Result<Config, String> {
+        let data_dir: PathBuf = std::env::var("DATA_DIR").unwrap_or("/data".into()).into();
+        // Addresses that were changed on the dashboard win over the installer's.
+        let changed = std::fs::read_to_string(data_dir.join("addresses")).unwrap_or_default();
+        let value = |k: &str| {
+            let changed = changed.lines().filter_map(|l| l.split_once('=')).find(|(name, _)| *name == k).map(|(_, v)| v.to_string());
+            changed.or_else(|| std::env::var(k).ok()).filter(|v| !v.is_empty())
+        };
+        let opt = |k: &str, d: &str| value(k).unwrap_or_else(|| d.to_string());
+        let need = |k: &str| value(k).ok_or(format!("{k} is missing from .env"));
+        let port = |k: &str, d: &str| opt(k, d).parse::<u16>().map_err(|_| format!("{k} is not a port"));
+        let pihole_ip = need("PIHOLE_IP")?;
+        Ok(Config {
+            clash_ip: need("CLASH_IP")?,
+            clash_port: port("CLASH_PORT", "9090")?,
+            clash_secret: opt("CLASH_SECRET", "changeme"),
+            pihole_host: opt("PIHOLE_HOST", &pihole_ip),
+            pihole_port: port("PIHOLE_PORT", "80")?,
+            pihole_ip,
+            pihole_password: opt("PIHOLE_PASSWORD", ""),
+            lan_subnet: need("LAN_SUBNET")?,
+            lan_gateway: need("LAN_GATEWAY")?,
+            lan_dns: need("LAN_DNS")?,
+            preferred: opt("VPS_PROFILE_NAME", ""),
+            dhcp_start: need("DHCP_START")?,
+            dhcp_end: need("DHCP_END")?,
+            dhcp_lease: opt("DHCP_LEASE_TIME", "24h"),
+            dhcp_domain: opt("DHCP_DOMAIN", "lan"),
+            data_dir,
+            web_ip: opt("WEB_IP", ""),
+            machine_ip: opt("MACHINE_IP", ""),
+            profiles_dir: opt("PROFILES_DIR", "/profiles").into(),
+            clash_dir: opt("CLASH_DIR", "/clash").into(),
+            card: opt("HOST_IFACE", "the main network card"),
+            clash_network: opt("CLASH_NETWORK", "clash_net"),
+            pihole_network: opt("PIHOLE_NETWORK", "pihole_net"),
+            pihole_volume: opt("PIHOLE_VOLUME", "pihole_pihole_data"),
+            docker_socket: opt("DOCKER_SOCKET", "/var/run/docker.sock"),
+            listen: opt("LISTEN", "0.0.0.0:8088"),
+        })
+    }
+
+    pub fn addresses(&self) -> Addresses {
+        Addresses { web: self.web_ip.clone(), pihole: self.pihole_ip.clone(), clash: self.clash_ip.clone() }
+    }
+
+    #[cfg(test)]
+    pub fn for_tests() -> Config {
+        let s = String::from;
+        Config {
+            clash_ip: s("192.168.8.206"),
+            clash_port: 9090,
+            clash_secret: s("x"),
+            pihole_ip: s("192.168.8.202"),
+            pihole_host: s("192.168.8.202"),
+            pihole_port: 80,
+            pihole_password: s(""),
+            lan_subnet: s("192.168.8.0/24"),
+            lan_gateway: s("192.168.8.1"),
+            lan_dns: s("192.168.8.1"),
+            preferred: s("A"),
+            dhcp_start: s("192.168.8.150"),
+            dhcp_end: s("192.168.8.200"),
+            dhcp_lease: s("24h"),
+            dhcp_domain: s("lan"),
+            data_dir: "/tmp".into(),
+            web_ip: s("192.168.8.3"),
+            machine_ip: s("192.168.8.3"),
+            profiles_dir: "/tmp".into(),
+            clash_dir: "/tmp".into(),
+            docker_socket: s("/x"),
+            card: s("eth0"),
+            clash_network: s("c"),
+            pihole_network: s("p"),
+            pihole_volume: s("v"),
+            listen: s(""),
+        }
+    }
+}
+
+const SERVER: Options = Options {
+    max_body: 32 << 20,
+    request_timeout: Duration::from_secs(10),
+    idle_timeout: Duration::from_secs(60),
+    max_connections: 256,
+};
+
+fn main() {
+    // The image has no shell or curl, so the binary doubles as its own health check.
+    let result = if std::env::args().nth(1).as_deref() == Some("health") { health() } else { run() };
+    if let Err(e) = result {
+        eprintln!("[dashboard] fatal: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn health() -> Result<(), String> {
+    let port = std::env::var("LISTEN").ok().and_then(|l| l.rsplit(':').next().map(String::from)).unwrap_or("8088".into());
+    let ask = || -> std::io::Result<[u8; 12]> {
+        let mut stream = TcpStream::connect(format!("127.0.0.1:{port}"))?;
+        stream.set_read_timeout(Some(Duration::from_secs(4)))?;
+        stream.write_all(b"GET /health HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n")?;
+        let mut head = [0; 12];
+        stream.read_exact(&mut head)?;
+        Ok(head)
+    };
+    match ask() {
+        Ok(head) if head.ends_with(b"200") => Ok(()),
+        _ => Err("not healthy".into()),
+    }
+}
+
+fn run() -> Result<(), String> {
+    let text = |e: std::io::Error| e.to_string();
+    let shutdown = Shutdown::block().map_err(text)?;
+    let cfg = Config::from_env()?;
+    let address = cfg.listen.parse().map_err(|_| format!("LISTEN is not an address: {}", cfg.listen))?;
+    let app = Rc::new(app::App::new(cfg)?);
+    Runtime::new(256).map_err(text)?.block_on(async move {
+        let listener = TcpListener::bind(address).map_err(|e| format!("{address}: {e}"))?;
+        println!("[dashboard] listening on {address}");
+        if let Some(code) = app.auth.setup_code() {
+            println!("[dashboard] SETUP CODE: {code}  (enter it in the browser to create your login)");
+        }
+        let a = app.clone();
+        spawn(async move { a.clash.watch_traffic().await });
+        let a = app.clone();
+        spawn(async move { a.clash.watch_problems().await });
+        let a = app.clone();
+        spawn(async move { a.engine.run(&a).await });
+        let a = app.clone();
+        spawn(async move { a.sync_forever().await });
+
+        let a = app.clone();
+        spawn(async move { a.monitor.run(&a).await });
+
+        let a = app.clone();
+        let server = serve(listener, SERVER, move |request| api::handle(a.clone(), request));
+        race(server, race(shutdown.requested(), app.restart.notified())).await;
+        app.monitor.save(app.state().history_days.into());
+        app.pihole.logout().await;
+        Ok(())
+    }).map_err(text)?
+}

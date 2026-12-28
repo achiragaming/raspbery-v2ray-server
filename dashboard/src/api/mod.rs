@@ -1,0 +1,202 @@
+mod addresses;
+mod assets;
+mod clash;
+mod configs;
+mod device_dns;
+mod device_queries;
+mod devices;
+mod install;
+mod lines;
+mod lookup;
+mod overview;
+mod pihole;
+mod routing;
+mod session;
+mod settings;
+mod stream;
+mod usage;
+
+use crate::app::App;
+use gateway_http::{
+    server::{Request, Response},
+    url::decode,
+};
+use serde::de::DeserializeOwned;
+use serde_json::{json, Value};
+use std::rc::Rc;
+
+pub struct Fail(u16, String);
+pub type Res = Result<Value, Fail>;
+
+impl From<String> for Fail {
+    fn from(message: String) -> Self {
+        Fail(400, message)
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(message: &str) -> Self {
+        Fail(400, message.into())
+    }
+}
+
+fn done(warning: Option<String>) -> Res {
+    Ok(json!({"ok": true, "warning": warning}))
+}
+
+fn body<T: DeserializeOwned>(request: &Request) -> Result<T, Fail> {
+    serde_json::from_slice(&request.body).map_err(|_| "That request isn't valid".into())
+}
+
+const SECURITY: [(&str, &str); 3] = [
+    (
+        "content-security-policy",
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; \
+         connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    ),
+    ("x-content-type-options", "nosniff"),
+    ("referrer-policy", "no-referrer"),
+];
+
+pub async fn handle(app: Rc<App>, request: Request) -> Response {
+    let path = request.url.path().to_string();
+    let mut response = match path.strip_prefix("/api/") {
+        Some("stream") => match guard(&app, &request, &["stream"]) {
+            Ok(()) => stream::open(&app, request),
+            Err(fail) => refuse(fail),
+        },
+        Some(rest) => answer(&app, &request, rest).await,
+        None if path == "/health" => Response::new(200, "text/plain", "ok"),
+        None => assets::file(&path),
+    };
+    for (name, value) in SECURITY {
+        response.headers.set(name, value);
+    }
+    if response.headers.get("cache-control").is_none() {
+        response.headers.set("cache-control", "no-store");
+    }
+    response
+}
+
+async fn answer(app: &Rc<App>, request: &Request, path: &str) -> Response {
+    let path: Vec<String> = path.split('/').map(decode).collect();
+    let path: Vec<&str> = path.iter().map(String::as_str).collect();
+    let mut cookie = None;
+    if let (Ok(()), ["pihole", rest @ ..]) = (guard(app, request, &path), path.as_slice()) {
+        return pihole::forward(app, request, rest).await.unwrap_or_else(refuse);
+    }
+    let result = match guard(app, request, &path) {
+        Ok(()) => route(app, request, &path, &mut cookie).await,
+        Err(fail) => Err(fail),
+    };
+    let mut response = match result {
+        Ok(value) => Response::new(200, "application/json", value.to_string()),
+        Err(fail) => refuse(fail),
+    };
+    if let Some(cookie) = cookie {
+        response.headers.set("set-cookie", &cookie);
+    }
+    response
+}
+
+fn refuse(Fail(status, message): Fail) -> Response {
+    Response::new(status, "application/json", json!({"error": message}).to_string())
+}
+
+fn guard(app: &App, request: &Request, path: &[&str]) -> Result<(), Fail> {
+    let open = matches!(path, ["me" | "login" | "setup"]);
+    if !open && !session::signed_in(app, request) {
+        return Err(Fail(401, "Sign in first".into()));
+    }
+    // Other sites can't add this header, so they can't trigger changes from your browser.
+    if request.method != "GET" && request.headers.get("x-dashboard").is_none() {
+        return Err(Fail(403, "Blocked request".into()));
+    }
+    Ok(())
+}
+
+async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<String>) -> Res {
+    match (r.method.as_str(), path) {
+        ("GET", ["me"]) => session::me(app, r, cookie),
+        ("POST", ["setup"]) => session::setup(app, body(r)?, cookie).await,
+        ("POST", ["login"]) => session::login(app, body(r)?, cookie).await,
+        ("POST", ["logout"]) => session::logout(app, r, cookie),
+        ("POST", ["password"]) => session::password(app, body(r)?, cookie).await,
+
+        ("GET", ["install"]) => install::show(app).await,
+        ("POST", ["install"]) => install::start(app, body(r)?).await,
+
+        ("GET", ["overview"]) => overview::overview(app).await,
+
+        ("GET", ["routing"]) => routing::routing(app),
+        ("POST", ["default"]) => routing::set_default(app, body(r)?).await,
+        ("POST", ["nodes"]) => routing::add_node(app, body(r)?).await,
+        ("PUT", ["nodes", name]) => routing::edit_node(app, name, body(r)?).await,
+        ("DELETE", ["nodes", name]) => routing::delete_node(app, name).await,
+        ("POST", ["groups"]) => routing::set_group(app, None, body(r)?).await,
+        ("PUT", ["groups", name]) => routing::set_group(app, Some(name), body(r)?).await,
+        ("DELETE", ["groups", name]) => routing::delete_group(app, name).await,
+        ("GET", ["rule-sets"]) => clash::rule_sets(app).await,
+        ("PUT", ["rule-sets"]) => routing::set_rule_sets(app, body(r)?).await,
+        ("POST", ["rule-sets", name]) => clash::refresh_rule_set(app, name).await,
+        ("PUT", ["rules"]) => routing::set_rules(app, body(r)?).await,
+        ("GET", ["lookup"]) => lookup::lookup(app, &r.url.param("site").unwrap_or_default()).await,
+
+        ("GET", ["devices"]) => devices::devices(app).await,
+        ("PUT", ["devices", ip]) => devices::set_device(app, ip, body(r)?).await,
+
+        ("POST", ["devices", ip, "pause"]) => devices::pause(app, ip, body(r)?).await,
+        ("GET", ["devices", ip, "queries"]) => device_queries::show(app, ip, r).await,
+        ("GET", ["devices", ip, "dns"]) => device_dns::show(app, ip).await,
+        ("PUT", ["devices", ip, "dns"]) => device_dns::set(app, ip, r).await,
+        ("PUT", ["schedules"]) => devices::set_schedules(app, body(r)?).await,
+
+        ("GET", ["traffic"]) => clash::traffic(app),
+        ("GET", ["live"]) => usage::live(app),
+        ("GET", ["usage"]) => usage::usage(app, r),
+        ("PUT", ["usage"]) => usage::set_usage(app, body(r)?).await,
+
+        ("GET", ["lines"]) => lines::lines(app).await,
+        ("PUT", ["lines"]) => lines::set(app, body(r)?).await,
+        ("GET", ["cards"]) => crate::lines::cards(&app.docker, &app.cfg).await.map_err(Into::into),
+        ("POST", ["cards", card]) => lines::detect(app, card).await,
+
+        ("GET", ["system"]) => configs::system(app),
+        ("GET", ["configs"]) => configs::configs(app),
+        ("POST", ["configs"]) => configs::create(app, body(r)?).await,
+        ("PUT", ["configs", name]) => configs::rename(app, name, body(r)?).await,
+        ("DELETE", ["configs", name]) => configs::delete(app, name).await,
+        ("POST", ["configs", name, "use"]) => configs::switch(app, name).await,
+        ("GET", ["config-file"]) => configs::yaml(app),
+
+        ("GET", ["proxies"]) => clash::proxies(app).await,
+        ("POST", ["proxies", name, "pick"]) => clash::pick(app, name, body(r)?).await,
+        ("POST", ["proxies", name, "test"]) => clash::delay(app, name).await,
+        ("POST", ["proxies", name, "speed"]) => clash::speed(app, name).await,
+        ("GET", ["connections"]) => clash::connections(app).await,
+        ("DELETE", ["connections"]) => clash::close(app, None).await,
+        ("DELETE", ["connections", id]) => clash::close(app, Some(id)).await,
+
+        ("GET", ["lists-update"]) => Ok(json!({"state": *app.gravity.borrow()})),
+        ("POST", ["lists-update"]) => pihole::update_lists(app),
+
+        ("GET", ["addresses"]) => addresses::show(app),
+        ("PUT", ["addresses"]) => addresses::change(app, body(r)?).await,
+
+        ("GET", ["settings"]) => settings::settings(app).await,
+        ("PUT", ["settings"]) => settings::set_settings(app, body(r)?).await,
+        ("POST", ["sync"]) => settings::sync(app).await,
+        ("GET", ["pihole-password"]) => settings::show_pihole_password(app),
+        ("POST", ["pihole-password"]) => settings::set_pihole_password(app, body(r)?).await,
+        ("GET", ["clash-password"]) => settings::show_clash_password(app),
+        ("POST", ["clash-password"]) => settings::set_clash_password(app, body(r)?).await,
+        ("GET", ["containers", name, "logs"]) => settings::logs(app, name).await,
+        ("POST", ["containers", name, "update"]) => settings::update_container(app, name),
+        ("POST", ["containers", name, action]) => settings::container(app, name, action).await,
+        ("POST", ["power", action]) => settings::power(app, action).await,
+        ("GET", ["backups"]) => settings::backups(app),
+        ("POST", ["backups", id]) => settings::restore(app, id).await,
+
+        _ => Err(Fail(404, "Not found".into())),
+    }
+}

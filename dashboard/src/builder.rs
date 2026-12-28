@@ -1,0 +1,464 @@
+//! Turns YAML base profiles + dashboard state + Pi-hole's local names into a Clash config.
+use crate::lines::Ready;
+use crate::state::{node_name, Group, Rule, State, ALL_LINES, DEFAULT, MAIN_LINE, SPEED_TEST, STRATEGIES, VPN};
+use crate::Config;
+use serde_json::{json, Map, Value};
+use std::{collections::{BTreeMap, BTreeSet}, fs, net::Ipv4Addr, path::Path};
+
+/// What arrives here skips the rules and goes where the speed test group points.
+pub const SPEED_PORT: u16 = 7899;
+
+fn merge(base: &mut Value, over: Value) {
+    match (base, over) {
+        (Value::Object(b), Value::Object(o)) => {
+            for (k, v) in o {
+                match b.get_mut(&k) {
+                    Some(slot) => merge(slot, v),
+                    None => {
+                        b.insert(k, v);
+                    }
+                }
+            }
+        }
+        (Value::Array(b), Value::Array(o)) => {
+            for item in o {
+                let same = item.get("name").and_then(|n| b.iter().position(|i| i.get("name") == Some(n)));
+                match same {
+                    Some(i) => b[i] = item,
+                    None => b.push(item),
+                }
+            }
+        }
+        (b, o) => *b = o,
+    }
+}
+
+pub fn load_profiles(dir: &Path) -> Result<Value, String> {
+    // A new installation has no folder.
+    let mut files: Vec<_> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "yml" || e == "yaml"))
+        .collect();
+    files.sort();
+    if files.is_empty() {
+        return serde_yaml_ng::from_str(include_str!("base.yml")).map_err(|e| e.to_string());
+    }
+    let mut out = json!({});
+    for f in files {
+        let text = fs::read_to_string(&f).map_err(|e| e.to_string())?;
+        let v: Value = serde_yaml_ng::from_str(&text).map_err(|e| format!("{}: {e}", f.display()))?;
+        if !v.is_null() {
+            merge(&mut out, v);
+        }
+    }
+    Ok(out)
+}
+
+/// A chain becomes a copy of its last node that dials through a copy of the one before, down to the first hop.
+fn proxies_and_groups(s: &State, lines: &Ready) -> (Vec<Value>, Vec<Value>) {
+    let (mut proxies, mut groups) = if lines.is_empty() { (s.nodes.clone(), vec![]) } else { over_lines(s, lines) };
+    for g in &s.groups {
+        if g.kind != "chain" {
+            groups.push(group(g, s));
+            continue;
+        }
+        let mut through = g.members[0].to_string();
+        for (i, hop) in g.members.iter().enumerate().skip(1) {
+            let Some(node) = s.nodes.iter().find(|n| node_name(n) == hop) else { continue };
+            let name = if i + 1 == g.members.len() { g.name.clone() } else { format!("{}/{i}", g.name) };
+            let mut copy = node.clone();
+            copy["name"] = json!(name);
+            copy["dialer-proxy"] = json!(through);
+            proxies.push(copy);
+            through = name;
+        }
+    }
+    (proxies, groups)
+}
+
+/// With several lines a node becomes a group of copies, one for each line. Nothing that uses the node has to know.
+fn over_lines(s: &State, lines: &Ready) -> (Vec<Value>, Vec<Value>) {
+    let (mut proxies, mut groups) = (vec![], vec![]);
+    let direct = json!({"name": "DIRECT", "type": "direct", "udp": true});
+    for way in s.nodes.iter().chain([&direct]) {
+        let name = node_name(way);
+        let mut members = vec![];
+        for (line, card) in [(MAIN_LINE, None)].into_iter().chain(lines.iter().map(|(line, card)| (line.as_str(), Some(card)))) {
+            let mut copy = way.clone();
+            copy["name"] = json!(format!("{name}/{line}"));
+            if let Some(card) = card {
+                copy["interface-name"] = json!(card);
+            }
+            members.push(copy["name"].as_str().unwrap_or("").to_string());
+            proxies.push(copy);
+        }
+        // Sites see the same address over every line behind a node, but not when going direct.
+        let strategy = if name == "DIRECT" { "consistent-hashing" } else { "round-robin" };
+        let kind = if s.lines_backup { "fallback" } else { "load-balance" };
+        let name = if name == "DIRECT" { direct_over_lines() } else { name.into() };
+        groups.push(group(&Group { name, kind: kind.into(), members, strategy: strategy.into(), ..Group::default() }, s));
+    }
+    (proxies, groups)
+}
+
+fn direct_over_lines() -> String {
+    format!("DIRECT/{ALL_LINES}")
+}
+
+fn group(g: &Group, s: &State) -> Value {
+    let members: Vec<&str> = g.members.iter().map(String::as_str).collect();
+    let mut out = json!({"name": g.name, "type": g.kind, "proxies": members});
+    if g.kind != "select" {
+        out["url"] = json!(if g.url.is_empty() { &s.clash.health_url } else { &g.url });
+        out["interval"] = json!(s.clash.health_interval);
+        out["timeout"] = json!(s.clash.health_timeout);
+        out["lazy"] = json!(false);
+    }
+    if g.kind == "url-test" {
+        out["tolerance"] = json!(g.tolerance);
+    }
+    if g.kind == "load-balance" {
+        out["strategy"] = json!(if g.strategy.is_empty() { STRATEGIES[0] } else { &g.strategy });
+    }
+    out
+}
+
+fn rule_providers(s: &State) -> Value {
+    let sets = s.rule_sets.iter().map(|r| {
+        let provider = json!({
+            "type": "http", "url": r.url, "behavior": r.behavior, "format": r.format,
+            "interval": r.hours * 3600, "proxy": VPN
+        });
+        (r.name.clone(), provider)
+    });
+    Value::Object(sets.collect())
+}
+
+fn rule(r: &Rule) -> String {
+    let to = &r.target;
+    // Looking a name up only to compare its address would slow every site down.
+    let tail = if ["IP-CIDR", "GEOIP"].contains(&r.kind.as_str()) { ",no-resolve" } else { "" };
+    if r.from.is_empty() {
+        return format!("{},{},{to}{tail}", r.kind, r.value);
+    }
+    let from = if r.from.contains('/') { r.from.clone() } else { format!("{}/32", r.from) };
+    format!("AND,((SRC-IP-CIDR,{from}),({},{}{tail})),{to}", r.kind, r.value)
+}
+
+/// What every config sits on. A config can't change any of it, so none can cut the network off from Pi-hole or Clash.
+fn system(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -> Value {
+    let mut exclude = vec![cfg.lan_subnet.clone(), format!("{}/32", cfg.pihole_ip), format!("{}/32", cfg.clash_ip), "127.0.0.1/32".into()];
+    exclude.extend(s.lines.iter().map(|l| l.subnet()));
+    exclude.extend(servers(s).into_iter().filter(|s| is_ip(s)).map(|s| format!("{s}/32")));
+    json!({
+        "mixed-port": 7890, "socks-port": 7891, "redir-port": 7892, "tproxy-port": 7893,
+        "allow-lan": true, "bind-address": "*", "mode": "rule", "log-level": "info", "ipv6": false,
+        "geo-auto-update": true, "geo-update-interval": 168,
+        "external-controller": format!("{}:{}", cfg.clash_ip, cfg.clash_port),
+        "listeners": [{"name": "speed-test", "type": "http", "listen": cfg.clash_ip, "port": SPEED_PORT, "proxy": SPEED_TEST}],
+        "hosts": hosts,
+        "dns": {
+            "enable": true, "respect-rules": true, "use-hosts": true, "enhanced-mode": "redir-host",
+            "listen": format!("{}:53", cfg.clash_ip),
+            "nameserver": s.clash.dns,
+            // Node hostnames must resolve outside the VPN, or it could never start.
+            "proxy-server-nameserver": [cfg.lan_dns],
+            "default-nameserver": [cfg.lan_dns]
+        },
+        "tun": {
+            "enable": true, "stack": "system", "auto-route": true, "strict-route": false,
+            "auto-detect-interface": true, "route-exclude-address": exclude
+        }
+    })
+}
+
+fn is_ip(s: &str) -> bool {
+    s.parse::<Ipv4Addr>().is_ok()
+}
+
+fn servers(s: &State) -> BTreeSet<&str> {
+    s.nodes.iter().filter_map(|n| n["server"].as_str()).collect()
+}
+
+/// `https://1.1.1.1/dns-query` becomes `1.1.1.1`.
+fn dns_host(server: &str) -> &str {
+    let rest = server.split_once("://").map_or(server, |(_, rest)| rest);
+    rest.split(['/', ':', '#']).next().unwrap_or("")
+}
+
+/// The rules before all others, each with what it is for.
+pub fn system_rules(s: &State, hosts: &BTreeMap<String, String>, cfg: &Config) -> Vec<(&'static str, String)> {
+    let to = |host: &str, target: &str| {
+        if is_ip(host) { format!("IP-CIDR,{host}/32,{target},no-resolve") } else { format!("DOMAIN,{host},{target}") }
+    };
+    let mut rules = vec![("Local network", format!("IP-CIDR,{},DIRECT,no-resolve", cfg.lan_subnet))];
+    rules.extend(hosts.keys().map(|h| ("Local name", format!("DOMAIN,{h},DIRECT"))));
+    rules.extend(servers(s).into_iter().map(|host| ("VPN server", to(host, "DIRECT"))));
+    rules.extend(s.clash.dns.iter().map(|d| ("DNS server", to(dns_host(d), VPN))));
+    rules
+}
+
+pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: &Config, lines: &Ready) -> Value {
+    let mut c: Map<String, Value> = profile.as_object().cloned().unwrap_or_default();
+
+    let spread;
+    let s = if lines.is_empty() {
+        s
+    } else {
+        spread = {
+            let mut s = s.clone();
+            s.rename("DIRECT", &direct_over_lines());
+            s
+        };
+        &spread
+    };
+    let (proxies, mut groups) = proxies_and_groups(s, lines);
+    let ways: Vec<String> = s.targets().into_iter().filter(|t| t != "REJECT").collect();
+    groups.push(json!({"name": SPEED_TEST, "type": "select", "hidden": true, "proxies": ways}));
+    c.insert("proxies".into(), json!(proxies));
+    c.insert("proxy-groups".into(), json!(groups));
+    c.insert("rule-providers".into(), rule_providers(s));
+
+    // First match wins: the system, blocked devices, your rules, the other devices, everything else.
+    let mut rules: Vec<String> = system_rules(s, hosts, cfg).into_iter().map(|(_, rule)| rule).collect();
+    let devices = |blocked: bool| {
+        let chosen = s.devices.iter().filter(move |(_, d)| d.target != DEFAULT && (d.target == "REJECT") == blocked);
+        chosen.map(|(ip, d)| format!("SRC-IP-CIDR,{ip}/32,{}", d.target))
+    };
+    rules.extend(devices(true));
+    rules.extend(s.rules.iter().filter(|r| r.enabled).map(rule));
+    rules.extend(devices(false));
+    rules.push(format!("MATCH,{}", s.default_target));
+    c.insert("rules".into(), json!(rules));
+    c.extend(system(s, hosts, cfg).as_object().cloned().unwrap_or_default());
+    Value::Object(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::{Clock, Device, Line, RuleSet, Saved, Schedule};
+
+    fn cfg() -> Config {
+        Config::for_tests()
+    }
+    fn profile() -> Value {
+        serde_yaml_ng::from_str(
+            "mixed-port: 7890\nproxies:\n  - {name: B, type: vless, server: b.example.com, port: 443}\n  - {name: A, type: vless, server: 9.9.9.9, port: 443}\nproxy-groups:\n  - {name: \"\u{1f680} Proxy\", type: select, proxies: }\nrules:\n  - DST-PORT,123,DIRECT\n  - DOMAIN-SUFFIX,docker.io,B\n  - MATCH,\u{1f680} Proxy\n",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn import_then_build_keeps_nodes_rules_and_order() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        assert_eq!(s.vpn_members(), ["A", "B"]);
+        assert_eq!(s.rules.len(), 2);
+        s.devices.insert("192.168.8.150".into(), Device { name: "pc".into(), target: "B".into(), ..Device::default() });
+        s.validate(&c).unwrap();
+        let hosts = BTreeMap::from([("nas.lan".to_string(), "192.168.8.4".to_string())]);
+        let out = build(&p, &s, &hosts, &c, &vec![]);
+        assert_eq!(out["proxy-groups"][0]["proxies"], json!(["A", "B"]));
+        assert_eq!(out["hosts"]["nas.lan"], "192.168.8.4");
+        assert_eq!(out["mixed-port"], 7890);
+        assert_eq!(
+            out["rules"],
+            json!([
+                "IP-CIDR,192.168.8.0/24,DIRECT,no-resolve",
+                "DOMAIN,nas.lan,DIRECT",
+                "IP-CIDR,9.9.9.9/32,DIRECT,no-resolve",
+                "DOMAIN,b.example.com,DIRECT",
+                "IP-CIDR,1.1.1.1/32,VPN,no-resolve",
+                "IP-CIDR,8.8.8.8/32,VPN,no-resolve",
+                "DST-PORT,123,DIRECT",
+                "DOMAIN-SUFFIX,docker.io,B",
+                "SRC-IP-CIDR,192.168.8.150/32,B",
+                "MATCH,VPN"
+            ])
+        );
+    }
+
+    fn named(name: &str, kind: &str, members: &[&str]) -> Group {
+        let members = members.iter().map(|m| m.to_string()).collect();
+        Group { name: name.into(), kind: kind.into(), members, url: String::new(), strategy: String::new(), tolerance: 0 }
+    }
+
+    #[test]
+    fn a_config_cannot_change_the_system() {
+        let (mut p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        for (key, value) in [("mode", json!("direct")), ("mixed-port", json!(1)), ("dns", json!({"enable": false})), ("tun", json!(null))] {
+            p[key] = value;
+        }
+        s.rules.insert(0, Rule { kind: "NETWORK".into(), value: "tcp".into(), from: String::new(), target: "REJECT".into(), enabled: true, note: String::new() });
+        s.clash.dns = vec!["tls://dns.google:853".into()];
+        let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
+        assert_eq!((&out["mode"], &out["mixed-port"], &out["dns"]["enable"], &out["tun"]["enable"]), (&json!("rule"), &json!(7890), &json!(true), &json!(true)));
+        assert_eq!((&out["rules"][3], &out["rules"][4]), (&json!("DOMAIN,dns.google,VPN"), &json!("NETWORK,tcp,REJECT")));
+    }
+
+    #[test]
+    fn chains_groups_and_rule_sets() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.groups.push(named("Hop", "chain", &["Fast", "A", "B"]));
+        s.groups.push(named("Fast", "url-test", &["A", "B"]));
+        s.groups[0].members.push("Hop".into());
+        s.rule_sets.push(RuleSet {
+            name: "ads".into(),
+            url: "https://example.com/ads.yaml".into(),
+            behavior: "domain".into(),
+            format: "yaml".into(),
+            hours: 24,
+        });
+        s.rules[1].from = "192.168.8.150".into();
+        s.rules[1].kind = "RULE-SET".into();
+        s.rules[1].value = "ads".into();
+        s.rules[1].target = "Hop".into();
+        s.validate(&c).unwrap();
+        let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
+        let hop = |i: usize| (out["proxies"][i]["name"].as_str().unwrap(), out["proxies"][i]["dialer-proxy"].as_str().unwrap());
+        assert_eq!((hop(2), hop(3)), (("Hop/1", "Fast"), ("Hop", "Hop/1")));
+        assert_eq!(out["proxies"][3]["server"], "b.example.com");
+        assert_eq!(out["proxy-groups"][0]["proxies"], json!(["A", "B", "Hop"]));
+        assert_eq!(out["rule-providers"]["ads"]["interval"], 86400);
+        assert_eq!(out["rules"][6], "AND,((SRC-IP-CIDR,192.168.8.150/32),(RULE-SET,ads)),Hop");
+        s.rename("Hop", "Double");
+        assert_eq!((s.groups[0].members[2].as_str(), s.rules[1].target.as_str()), ("Double", "Double"));
+    }
+
+    #[test]
+    fn a_clash_config_is_read_and_switched_to() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        s.devices.insert("192.168.8.150".into(), Device { name: "pc".into(), target: "B".into(), ..Device::default() });
+        let other = json!({
+            "proxies": [{"name": "X", "server": "x.com", "port": 1}, {"name": "Y", "server": "y.com", "port": 2}],
+            "proxy-groups": [
+                {"name": "Empty", "type": "select", "proxies": ["DIRECT"]},
+                {"name": "Uses empty", "type": "select", "proxies": ["Empty"]},
+                {"name": "Two", "type": "relay", "proxies": ["X", "Y"]},
+                {"name": "Pick", "type": "select", "proxies": ["Two", "gone", "DIRECT"]}
+            ],
+            "rules": ["DOMAIN,a.com,Pick", "DOMAIN,b.com,Empty", "PROCESS-NAME,x,DIRECT", "MATCH,Pick"]
+        });
+        let (saved, skipped) = Saved::from_clash(&other, "Y");
+        assert_eq!(saved.groups.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["VPN", "Two", "Pick"]);
+        assert_eq!((saved.groups[0].members[0].as_str(), saved.rules.len(), saved.default_target.as_str(), skipped.len()), ("Y", 1, "Pick", 4));
+        s.saved.insert("Work".into(), saved);
+        s.switch("Work").unwrap();
+        s.validate(&c).unwrap();
+        assert_eq!((s.devices["192.168.8.150"].target.as_str(), s.nodes.len()), (DEFAULT, 2));
+        s.switch("Home").unwrap();
+        assert_eq!(s.devices["192.168.8.150"].target, "B");
+        assert!(s.switch("gone").is_err());
+    }
+
+    #[test]
+    fn every_way_out_uses_every_line() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        let line = |name: &str, address: &str| Line { name: name.into(), card: format!("{name}0"), address: address.into(), router: "10.0.0.1".into() };
+        s.lines.push(line("Second", "10.0.0.250/24"));
+        s.groups.push(named("Hop", "chain", &["A", "B"]));
+        s.validate(&c).unwrap();
+        assert_eq!(build(&p, &s, &BTreeMap::new(), &c, &vec![])["proxies"][0]["name"], "B");
+        let ready = vec![("Second".to_string(), "eth1".to_string())];
+        let out = build(&p, &s, &BTreeMap::new(), &c, &ready);
+        assert_eq!((&out["proxies"][1]["name"], &out["proxies"][1]["interface-name"]), (&json!("B/Second"), &json!("eth1")));
+        assert_eq!(out["proxies"][0]["interface-name"], json!(null));
+        assert_eq!(out["proxies"][6]["dialer-proxy"], "A");
+        let groups = out["proxy-groups"].as_array().unwrap();
+        assert_eq!((&groups[0]["name"], &groups[0]["type"], &groups[0]["strategy"]), (&json!("B"), &json!("load-balance"), &json!("round-robin")));
+        assert_eq!((&groups[2]["name"], &groups[2]["proxies"]), (&json!("DIRECT/All"), &json!(["DIRECT/Main", "DIRECT/Second"])));
+        let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        assert!(rules.contains(&"DST-PORT,123,DIRECT/All") && rules[0].ends_with("DIRECT,no-resolve"));
+        s.lines_backup = true;
+        assert_eq!(build(&p, &s, &BTreeMap::new(), &c, &ready)["proxy-groups"][0]["type"], "fallback");
+        for bad in ["192.168.8.250/24", "10.0.1.250/24", "10.0.0.1/24", "nope", "192.168.0.250/16"] {
+            s.lines[0] = line("Second", bad);
+            assert!(s.validate(&c).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn schedules_and_pauses() {
+        let (p, c) = (profile(), cfg());
+        let mut s = State::import(&p, &c);
+        let ip = "192.168.8.150";
+        s.schedules.push(Schedule {
+            name: "Night".into(),
+            devices: vec![ip.into()],
+            target: "REJECT".into(),
+            days: vec![4],
+            start: "22:00".into(),
+            end: "07:00".into(),
+            enabled: true,
+        });
+        s.validate(&c).unwrap();
+        let route = |s: &State, weekday, minute| s.at(Clock { time: 100, weekday, minute }).device_routes().get(ip).cloned();
+        let blocked = Some("REJECT".to_string());
+        // Friday night into Saturday morning, and nothing else.
+        assert_eq!([route(&s, 4, 1319), route(&s, 4, 1320), route(&s, 5, 419), route(&s, 5, 420), route(&s, 4, 60)], [None, blocked.clone(), blocked.clone(), None, None]);
+        s.devices.insert(ip.into(), Device { target: "A".into(), paused_until: 101, ..Device::default() });
+        assert_eq!(route(&s, 0, 0), blocked);
+        s.devices.get_mut(ip).unwrap().paused_until = 100;
+        assert_eq!(route(&s, 0, 0).as_deref(), Some("A"));
+        s.schedules[0].end = "7".into();
+        assert!(s.validate(&c).is_err());
+    }
+
+    #[test]
+    fn rejects_unsafe_state() {
+        let (p, c) = (profile(), cfg());
+        let good = State::import(&p, &c);
+        let bad = |f: &dyn Fn(&mut State)| {
+            let mut s = good.clone();
+            f(&mut s);
+            assert!(s.validate(&c).is_err());
+        };
+        bad(&|s| s.nodes.clear());
+        bad(&|s| s.groups.clear());
+        bad(&|s| s.groups[0].members = vec!["gone".into()]);
+        bad(&|s| s.groups[0].members.clear());
+        bad(&|s| s.groups[0].kind = "chain".into());
+        bad(&|s| s.groups.push(named("A", "select", &["B"])));
+        bad(&|s| s.groups.push(named("Hop", "chain", &["A"])));
+        bad(&|s| s.groups.push(named("Hop", "chain", &["A", "DIRECT"])));
+        bad(&|s| s.groups.push(named("Hop", "chain", &["A", "VPN"])));
+        bad(&|s| s.groups.extend([named("X", "select", &["Y"]), named("Y", "select", &["X"])]));
+        bad(&|s| s.rules[0].from = "me),(".into());
+        bad(&|s| {
+            s.rules[1].kind = "DOMAIN-REGEX".into();
+            s.rules[1].value = "a)".into()
+        });
+        bad(&|s| s.rules[1].kind = "RULE-SET".into());
+        bad(&|s| s.default_target = "REJECT".into());
+        bad(&|s| s.nodes[1] = s.nodes[0].clone());
+        bad(&|s| s.pihole.dhcp_end = "192.168.8.250".into()); // covers the Clash IP
+        bad(&|s| s.pihole.dhcp_start = "10.0.0.5".into());
+        // A comma would let one rule smuggle in a different target.
+        bad(&|s| {
+            s.rules.push(Rule {
+                kind: "DOMAIN".into(),
+                value: "a.com,DIRECT".into(),
+                from: String::new(),
+                target: VPN.into(),
+                enabled: true,
+                note: String::new(),
+            })
+        });
+        bad(&|s| s.rules[0].target = "gone".into());
+    }
+
+    #[test]
+    fn numeric_looking_strings_survive_yaml() {
+        let text = serde_yaml_ng::to_string(&json!({"short-id": "0123", "password": "1e5", "x": "yes"})).unwrap();
+        let back: Value = serde_yaml_ng::from_str(&text).unwrap();
+        assert_eq!(back, json!({"short-id": "0123", "password": "1e5", "x": "yes"}));
+    }
+}

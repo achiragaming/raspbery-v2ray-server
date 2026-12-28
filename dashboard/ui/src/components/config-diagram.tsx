@@ -1,0 +1,502 @@
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react"
+import { ExpandIcon, LockIcon } from "@/components/icons"
+import { Dot } from "@/components/panel"
+import { Button } from "@/components/ui/button"
+import {
+  queries,
+  type Config,
+  type Lines,
+  type Proxies,
+  type System,
+} from "@/lib/api"
+import { mbps, recent, targetName } from "@/lib/format"
+import { GROUP_KINDS, ruleName } from "@/lib/rules"
+import { cn } from "@/lib/utils"
+
+const WIDTH = 184
+const GAP = 44
+const SPACE = 14
+const HEAD = 36
+const BOX = 52
+const LINE = 20
+const SHOWN = 16
+const SMALLEST = 0.62
+/** How long after a column the next one appears, in milliseconds. */
+const STEP = 90
+const ALL_USED = ["chain", "load-balance"]
+
+type Box = { id: string; column: number; height: number; x: number; y: number }
+type Edge = { from: string; to: string; live: boolean }
+type Source = { id: string; target: string; lines: string[]; locked?: string }
+
+const lineId = (name: string) => `line:${name}`
+
+/** The rules in the order Clash reads them, joined where they lead to the same place. */
+function sourcesOf(config: Config, system: System) {
+  const list: Source[] = []
+  const add = (kind: string, target: string, line: string, locked?: string) => {
+    const id = `${kind}:${target}`
+    const found = list.find((s) => s.id === id)
+    if (found) found.lines.push(line)
+    else list.push({ id, target, lines: [line], locked })
+  }
+  const servers = system.rules.filter((r) => r.what === "VPN server").length
+  for (const r of system.rules) {
+    if (r.what === "Local network")
+      add("system", r.target, `Local network, ${r.value}`, "System config")
+    if (r.what === "Local name")
+      add("system", r.target, r.value, "System config")
+    if (r.what === "DNS server")
+      add("system", r.target, `DNS server, ${r.value}`, "System config")
+  }
+  if (servers)
+    add(
+      "system",
+      "DIRECT",
+      `${servers} VPN server${servers > 1 ? "s" : ""}`,
+      "System config"
+    )
+  config.devices
+    .filter((d) => d.target === "REJECT")
+    .forEach((d) => add("rules", d.target, d.name))
+  config.rules
+    .filter((r) => r.enabled)
+    .forEach((r) => add("rules", r.target, ruleName(r)))
+  config.devices
+    .filter((d) => d.target !== "REJECT")
+    .forEach((d) => add("rules", d.target, d.name))
+  add("rules", config.default, list.length ? "Everything else" : "Everything")
+  return list
+}
+
+function layout(
+  config: Config,
+  proxies: Proxies,
+  system: System,
+  lines: Lines
+) {
+  const groups = new Map(config.groups.map((g) => [g.name, g]))
+  const sources = sourcesOf(config, system)
+  const columns = new Map<string, number>()
+  const edges: Edge[] = []
+  const visit = (name: string, column: number) => {
+    const seen = columns.get(name)
+    if (seen !== undefined && seen >= column) return
+    columns.set(name, column)
+    const group = groups.get(name)
+    group?.members.forEach((m) => {
+      if (seen === undefined)
+        edges.push({
+          from: name,
+          to: m,
+          live: ALL_USED.includes(group.kind) || proxies[name]?.now === m,
+        })
+      visit(m, column + 1)
+    })
+  }
+  const inside = new Set(config.groups.flatMap((g) => g.members))
+  sources.forEach((s) => visit(s.target, 2))
+  config.groups
+    .filter((g) => !inside.has(g.name))
+    .forEach((g) => visit(g.name, 2))
+  config.nodes.forEach((n) => visit(n, 2))
+  const nodes = Math.max(3, ...columns.values())
+  const internet = nodes + 1
+
+  const boxes: Box[] = [
+    { id: "devices", column: 0, height: BOX, x: 0, y: 0 },
+    { id: "pihole", column: 0, height: BOX, x: 0, y: 0 },
+    { id: "clash", column: 0, height: BOX, x: 0, y: 0 },
+    ...sources.map((s) => ({
+      id: s.id,
+      column: 1,
+      height:
+        20 + LINE * (Math.min(s.lines.length, SHOWN + 1) + (s.locked ? 1 : 0)),
+      x: 0,
+      y: 0,
+    })),
+    ...[...columns].map(([id, column]) => ({
+      id,
+      column: groups.has(id) ? column : nodes,
+      height: BOX,
+      x: 0,
+      y: 0,
+    })),
+    ...lines.lines.map((l) => ({
+      id: lineId(l.name),
+      column: internet,
+      height: BOX,
+      x: 0,
+      y: 0,
+    })),
+  ]
+  edges.push(
+    { from: "devices", to: "pihole", live: true },
+    { from: "pihole", to: "clash", live: true }
+  )
+  sources.forEach((s) =>
+    edges.push(
+      { from: "devices", to: s.id, live: true },
+      { from: s.id, to: s.target, live: true }
+    )
+  )
+  columns.forEach((_, id) => {
+    if (groups.has(id) || id === "REJECT") return
+    lines.lines.forEach((l, i) =>
+      edges.push({
+        from: id,
+        to: lineId(l.name),
+        live:
+          (i === 0 || !lines.backup) &&
+          (id === "DIRECT" || proxies[id]?.alive !== false),
+      })
+    )
+  })
+
+  const stacks = Array.from({ length: internet + 1 }, (_, c) =>
+    boxes.filter((b) => b.column === c)
+  )
+  const tall = stacks.map((s) =>
+    s.reduce((sum, b) => sum + b.height + SPACE, -SPACE)
+  )
+  const height = Math.max(...tall)
+  stacks.forEach((stack, c) => {
+    // Next to whatever leads there, so that few lines cross.
+    if (c > 1) {
+      const middle = (b: Box) => {
+        const from = edges
+          .filter((e) => e.to === b.id)
+          .flatMap((e) => boxes.filter((o) => o.id === e.from && o.column < c))
+        return from.length
+          ? from.reduce((sum, o) => sum + o.y + o.height / 2, 0) / from.length
+          : height
+      }
+      const order = new Map(stack.map((b) => [b.id, middle(b)]))
+      stack.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+    }
+    let y = HEAD + (height - tall[c]) / 2
+    for (const box of stack) {
+      box.x = c * (WIDTH + GAP)
+      box.y = y
+      y += box.height + SPACE
+    }
+  })
+  return {
+    boxes,
+    edges,
+    sources: new Map(sources.map((s) => [s.id, s])),
+    groups,
+    nodes,
+    internet,
+    height: height + HEAD,
+    width: internet * (WIDTH + GAP) + WIDTH,
+  }
+}
+
+function curve(from: Box, to: Box) {
+  if (from.column === to.column) {
+    const x = from.x + WIDTH / 2
+    return `M${x},${from.y + from.height} L${x},${to.y}`
+  }
+  const [x1, y1, x2, y2] = [
+    from.x + WIDTH,
+    from.y + from.height / 2,
+    to.x,
+    to.y + to.height / 2,
+  ]
+  const bend = Math.max(28, (x2 - x1) / 2)
+  return `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`
+}
+
+const wait = (ms: number) => ({ "--wait": `${ms}ms` }) as CSSProperties
+
+const NO_LINES: Lines = {
+  backup: false,
+  lines: [{ name: "Main", router: "", delay: null, error: null }],
+}
+
+/** Everything Clash does with a connection, from the device to the internet. */
+export function ConfigDiagram({
+  config,
+  proxies = {},
+}: {
+  config: Config
+  proxies?: Proxies
+}) {
+  const system = useQuery(queries.system).data
+  const lines = useQuery(queries.lines).data ?? NO_LINES
+  const live = useQuery({ ...queries.live, enabled: config.active }).data
+  const outer = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(0)
+  useLayoutEffect(() => {
+    setRoom(outer.current!.clientWidth)
+    const size = new ResizeObserver(([e]) => setRoom(e.contentRect.width))
+    size.observe(outer.current!)
+    return () => size.disconnect()
+  }, [])
+  if (!system) return <div ref={outer} className="h-96" />
+
+  const { boxes, edges, sources, groups, nodes, internet, height, width } =
+    layout(config, proxies, system, lines)
+  const scale = room ? Math.min(1, Math.max(SMALLEST, room / width)) : 1
+  const find = new Map(boxes.map((b) => [b.id, b]))
+  const flow = edges
+    .filter((e) => e.live && find.has(e.from) && find.has(e.to))
+    .map((e) => curve(find.get(e.from)!, find.get(e.to)!))
+    .join(" ")
+  const sorted = [...edges].sort((a, b) => Number(a.live) - Number(b.live))
+  const rate = (samples?: [number, number, number][]) => {
+    const [down, up] = recent(samples)
+    return mbps(down + up)
+  }
+  const speed = (n: number) => (n >= 0.05 ? `${n.toFixed(1)} Mbps` : "")
+
+  const frame = (
+    b: Box,
+    to: string,
+    className: string,
+    children: ReactNode
+  ) => {
+    const style = {
+      left: b.x,
+      top: b.y,
+      width: WIDTH,
+      height: b.height,
+      ...wait(b.column * STEP),
+    }
+    const box = cn(
+      "diagram-box absolute flex rounded-xl border bg-background px-3.5 text-sm",
+      className
+    )
+    return config.active ? (
+      <Link
+        key={b.id}
+        to={to}
+        style={style}
+        className={cn(
+          box,
+          "outline-none hover:border-ring focus-visible:border-ring"
+        )}
+      >
+        {children}
+      </Link>
+    ) : (
+      <div key={b.id} style={style} className={box}>
+        {children}
+      </div>
+    )
+  }
+  const plain = (
+    b: Box,
+    to: string,
+    name: string,
+    detail: string,
+    options: { ok?: boolean | null; locked?: boolean } = {}
+  ) =>
+    frame(
+      b,
+      to,
+      cn(
+        "flex-col justify-center",
+        options.locked && "border-dashed border-foreground/25 bg-transparent"
+      ),
+      <>
+        <span className="flex min-w-0 items-center gap-2 leading-5">
+          {options.ok !== undefined && <Dot ok={options.ok} />}
+          <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+          {options.locked && (
+            <LockIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
+        </span>
+        <span className="truncate text-xs leading-4 text-muted-foreground tabular-nums">
+          {detail}
+        </span>
+      </>
+    )
+
+  const draw = (b: Box) => {
+    if (b.id === "devices")
+      return plain(b, "/common", "Devices", system.subnet, { locked: true })
+    if (b.id === "pihole")
+      return plain(b, "/pihole", "Pi-hole", `DNS, ${system.pihole_ip}`, {
+        locked: true,
+      })
+    if (b.id === "clash")
+      return plain(
+        b,
+        "/clash/settings",
+        "Clash",
+        `Gateway, ${system.clash_ip}`,
+        { locked: true }
+      )
+    const source = sources.get(b.id)
+    if (source) {
+      const shown =
+        source.lines.length > SHOWN + 1
+          ? source.lines.slice(0, SHOWN)
+          : source.lines
+      return frame(
+        b,
+        source.locked ? "/common/system" : "/clash/rules",
+        cn(
+          "flex-col justify-center",
+          source.locked && "border-dashed border-foreground/25 bg-transparent"
+        ),
+        <>
+          {source.locked && (
+            <span className="flex items-center justify-between text-xs leading-5 text-muted-foreground">
+              {source.locked}
+              <LockIcon className="size-3.5" />
+            </span>
+          )}
+          {shown.map((line, i) => (
+            <span key={i} className="truncate leading-5" title={line}>
+              {line}
+            </span>
+          ))}
+          {source.lines.length > shown.length && (
+            <span className="leading-5 text-muted-foreground">
+              {source.lines.length - shown.length} more
+            </span>
+          )}
+        </>
+      )
+    }
+    const line = lines.lines.find((l) => lineId(l.name) === b.id)
+    if (line)
+      return plain(
+        b,
+        "/common/lines",
+        line.name === "Main" && lines.lines.length === 1
+          ? "Internet"
+          : line.name,
+        speed(rate(live?.lines[line.name])) || line.router,
+        { ok: line.error ? false : line.delay ? true : null, locked: true }
+      )
+    const group = groups.get(b.id)
+    if (group)
+      return plain(
+        b,
+        "/clash/groups",
+        group.name,
+        `${GROUP_KINDS[group.kind]}, ${group.members.length} in it`,
+        config.active ? { ok: proxies[b.id]?.alive ?? null } : {}
+      )
+    if (b.id === "DIRECT")
+      return plain(
+        b,
+        "/clash/rules",
+        "Direct",
+        speed(rate(live?.nodes.DIRECT)) || "Without VPN"
+      )
+    if (b.id === "REJECT")
+      return plain(b, "/clash/rules", "Block", "Goes nowhere")
+    const p = proxies[b.id]
+    return plain(
+      b,
+      "/clash/nodes",
+      targetName(b.id),
+      [p?.delay && `${p.delay} ms`, speed(rate(live?.nodes[b.id]))]
+        .filter(Boolean)
+        .join(", ") || "Node",
+      config.active ? { ok: p?.alive ?? null } : {}
+    )
+  }
+  const headings = [
+    "Network",
+    "Rules",
+    ...Array.from({ length: nodes - 2 }, (_, i) => (i ? "" : "Groups")),
+    "Nodes",
+    "Internet",
+  ]
+
+  return (
+    <div className="diagram group/diagram relative bg-card">
+      <Button
+        variant="outline"
+        size="icon-sm"
+        className="absolute top-2 right-4 z-10 opacity-0 transition-opacity group-hover/diagram:opacity-100 focus-visible:opacity-100"
+        aria-label="Full screen"
+        title="Full screen"
+        onClick={() =>
+          document.fullscreenElement
+            ? document.exitFullscreen()
+            : outer.current!.parentElement!.requestFullscreen()
+        }
+      >
+        <ExpandIcon />
+      </Button>
+      <div ref={outer} className="mx-6 overflow-x-auto pt-2 pb-6">
+        <div
+          className="mx-auto"
+          style={{ width: width * scale, height: height * scale }}
+        >
+          <div
+            className="relative origin-top-left"
+            style={{ width, height, transform: `scale(${scale})` }}
+          >
+            {headings.map((h, i) => (
+              <span
+                key={i}
+                className="absolute top-0 text-[13px] text-muted-foreground"
+                style={{ left: i * (WIDTH + GAP) + 2 }}
+              >
+                {h}
+              </span>
+            ))}
+            <svg
+              width={width}
+              height={height}
+              className="absolute inset-0"
+              aria-hidden
+            >
+              {sorted.map((e) => {
+                const [from, to] = [find.get(e.from), find.get(e.to)]
+                if (!from || !to) return null
+                const d = curve(from, to)
+                return (
+                  <path
+                    key={`${e.from}>${e.to}`}
+                    d={d}
+                    pathLength={1}
+                    fill="none"
+                    strokeWidth={1.5}
+                    className={cn(
+                      "diagram-line",
+                      e.live ? "stroke-foreground/25" : "stroke-border"
+                    )}
+                    style={
+                      {
+                        d: `path("${d}")`,
+                        ...wait(from.column * STEP + 160),
+                      } as CSSProperties
+                    }
+                  />
+                )
+              })}
+              {config.active && (
+                <g className="diagram-flow" style={wait(internet * STEP + 500)}>
+                  <path
+                    d={flow}
+                    fill="none"
+                    strokeWidth={1.5}
+                    className="flow stroke-foreground/80"
+                  />
+                </g>
+              )}
+            </svg>
+            {boxes.map((b) => (b.column <= internet ? draw(b) : null))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

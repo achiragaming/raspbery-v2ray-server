@@ -1,13 +1,13 @@
 {
   "name": "ui",
-  "private": true,
   "version": "0.0.1",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && vite build --ssr src/prerender.tsx --outDir dist-ssr && node prerender.js",
-    "lint": "eslint .",
-    "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "lint": "oxlint",
+    "format": "oxfmt",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },
@@ -31,19 +31,13 @@
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
-    "@eslint/js": "^10",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
-    "eslint": "^10",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.7",
-    "globals": "^17",
-    "prettier": "^3.10.3",
-    "prettier-plugin-tailwindcss": "^0.8.1",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "typescript": "~6.0.2",
-    "typescript-eslint": "^8",
     "vite": "^8"
   }
 }

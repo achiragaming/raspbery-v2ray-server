@@ -4,7 +4,7 @@ use super::{clash, lines, overview, session, usage};
 use crate::app::App;
 use gateway_http::server::{Request, Response};
 use gateway_runtime::{join_all, race, sleep, sync::Queue};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 /// Messages waiting for a slow browser. Beyond that it is disconnected, and starts afresh when it comes back.
@@ -72,11 +72,11 @@ impl Topic {
                 "proxies" => clash::proxies(app).await,
                 _ => lines::lines(app).await,
             };
-            if let Ok(value) = answer {
-                if value != last {
-                    self.send("set", &value);
-                    last = value;
-                }
+            if let Ok(value) = answer
+                && value != last
+            {
+                self.send("set", &value);
+                last = value;
             }
             sleep(Duration::from_secs(seconds)).await;
         }
@@ -105,7 +105,14 @@ impl Topic {
                     let end = text.borrow().iter().rposition(|b| *b == b'\n');
                     if let Some(end) = end {
                         let lines: Vec<u8> = text.borrow_mut().drain(..=end).collect();
-                        self.send(kind, &if kind == "set" { json!({"text": String::from_utf8_lossy(&lines)}) } else { json!(String::from_utf8_lossy(&lines)) });
+                        self.send(
+                            kind,
+                            &if kind == "set" {
+                                json!({"text": String::from_utf8_lossy(&lines)})
+                            } else {
+                                json!(String::from_utf8_lossy(&lines))
+                            },
+                        );
                         kind = "add";
                     }
                 }

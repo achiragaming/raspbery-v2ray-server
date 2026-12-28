@@ -12,7 +12,10 @@ pub fn file(path: &str) -> Response {
         Some(file) => (wanted, Some(file)),
         None if is_asset => (wanted, None),
         // Each page has its layout ready in the file, so it shows before any script or data has arrived.
-        None => ("index.html", Ui::get(&format!("pages/{}.html", if wanted.is_empty() { "index" } else { wanted })).or_else(|| Ui::get("index.html"))),
+        None => (
+            "index.html",
+            Ui::get(&format!("pages/{}.html", if wanted.is_empty() { "index" } else { wanted })).or_else(|| Ui::get("index.html")),
+        ),
     };
     let Some(file) = file else {
         return Response::new(404, "text/plain", "Not found");

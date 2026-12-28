@@ -22,7 +22,7 @@ use gateway_http::{
     url::decode,
 };
 use serde::de::DeserializeOwned;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::rc::Rc;
 
 pub struct Fail(u16, String);

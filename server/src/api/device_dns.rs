@@ -1,10 +1,10 @@
 //! DNS filtering for one device, kept in Pi-hole as a group that only this device is in.
-use super::{done, Res};
+use super::{Res, done};
 use crate::app::App;
 use gateway_http::server::Request;
 use gateway_runtime::join;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 const EVERYTHING: &str = ".*";
@@ -149,7 +149,13 @@ pub async fn show(app: &App, ip: &str) -> Res {
     let own: Vec<&Value> = rows(&domains, "domains").filter(|d| d["kind"] == "regex" && groups(d).contains(&id)).collect();
     let named = |kind: &str| own.iter().filter(|d| d["type"] == kind).filter_map(|d| plain(d["domain"].as_str()?)).collect::<Vec<_>>();
     let all = |kind: &str| own.iter().any(|d| d["type"] == kind && d["domain"] == EVERYTHING);
-    let mode = if all("allow") { Mode::Off } else if all("deny") { Mode::Only } else { Mode::Normal };
+    let mode = if all("allow") {
+        Mode::Off
+    } else if all("deny") {
+        Mode::Only
+    } else {
+        Mode::Normal
+    };
     let extra: Vec<Value> = rows(&lists, "lists")
         .filter(|l| l["type"] == "block" && !groups(l).contains(&0))
         .map(|l| json!({"id": l["id"], "address": l["address"], "comment": l["comment"], "on": groups(l).contains(&id)}))

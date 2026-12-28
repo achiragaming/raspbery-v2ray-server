@@ -2,11 +2,11 @@ use super::Res;
 use crate::{
     app::App,
     clash::now,
-    state::{node_name, VPN},
+    state::{VPN, node_name},
 };
 use gateway_runtime::{join, timeout};
+use serde_json::{Value, json};
 use std::{future::Future, time::Duration};
-use serde_json::{json, Value};
 
 /// One slow part must not hold up the others.
 async fn soon(part: impl Future<Output = Result<Value, String>>) -> Result<Value, String> {

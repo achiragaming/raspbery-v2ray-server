@@ -5,7 +5,7 @@ use gateway_http::{
     url::encode,
 };
 use gateway_runtime::{join_all, sync::Mutex};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::Duration;
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -21,11 +21,7 @@ pub struct Docker {
 }
 
 fn allowed(name: &str) -> Result<(), String> {
-    if CONTAINERS.contains(&name) {
-        Ok(())
-    } else {
-        Err("That container isn't managed here".into())
-    }
+    if CONTAINERS.contains(&name) { Ok(()) } else { Err("That container isn't managed here".into()) }
 }
 
 /// Docker prefixes each log chunk with an 8-byte header unless the container has a TTY.
@@ -187,15 +183,14 @@ impl Docker {
         let output = self.raw("POST", &format!("/exec/{id}/start"), Some(run), Duration::from_secs(secs)).await?;
         let b = self.raw("GET", &format!("/exec/{id}/json"), None, LIMIT).await?;
         let v: Value = serde_json::from_slice(&b).map_err(|e| e.to_string())?;
-        if v["ExitCode"] == 0 {
-            Ok(strip_frames(&output))
-        } else {
-            Err(format!("Exit code {}", v["ExitCode"]))
-        }
+        if v["ExitCode"] == 0 { Ok(strip_frames(&output)) } else { Err(format!("Exit code {}", v["ExitCode"])) }
     }
 
     pub async fn set_pihole_password(&self, password: &str) -> Result<(), String> {
-        self.exec("pihole", &["pihole", "setpassword", password], &[], 60).await.map(|_| ()).map_err(|e| format!("Pi-hole wouldn't take the password: {e}"))
+        self.exec("pihole", &["pihole", "setpassword", password], &[], 60)
+            .await
+            .map(|_| ())
+            .map_err(|e| format!("Pi-hole wouldn't take the password: {e}"))
     }
 
     pub async fn update_lists(&self) -> Result<(), String> {

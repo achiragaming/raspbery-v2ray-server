@@ -22,8 +22,8 @@ use std::{
     time::Duration,
 };
 
-use gateway_http::server::{serve, Options};
-use gateway_runtime::{net::TcpListener, race, signal::Shutdown, spawn, Runtime};
+use gateway_http::server::{Options, serve};
+use gateway_runtime::{Runtime, net::TcpListener, race, signal::Shutdown, spawn};
 
 /// Where the three parts are found on the home network.
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -148,12 +148,8 @@ impl Config {
     }
 }
 
-const SERVER: Options = Options {
-    max_body: 32 << 20,
-    request_timeout: Duration::from_secs(10),
-    idle_timeout: Duration::from_secs(60),
-    max_connections: 256,
-};
+const SERVER: Options =
+    Options { max_body: 32 << 20, request_timeout: Duration::from_secs(10), idle_timeout: Duration::from_secs(60), max_connections: 256 };
 
 fn main() {
     // The image has no shell or curl, so the binary doubles as its own health check.
@@ -186,29 +182,32 @@ fn run() -> Result<(), String> {
     let cfg = Config::from_env()?;
     let address = cfg.listen.parse().map_err(|_| format!("LISTEN is not an address: {}", cfg.listen))?;
     let app = Rc::new(app::App::new(cfg)?);
-    Runtime::new(256).map_err(text)?.block_on(async move {
-        let listener = TcpListener::bind(address).map_err(|e| format!("{address}: {e}"))?;
-        println!("[dashboard] listening on {address}");
-        if let Some(code) = app.auth.setup_code() {
-            println!("[dashboard] SETUP CODE: {code}  (enter it in the browser to create your login)");
-        }
-        let a = app.clone();
-        spawn(async move { a.clash.watch_traffic().await });
-        let a = app.clone();
-        spawn(async move { a.clash.watch_problems().await });
-        let a = app.clone();
-        spawn(async move { a.engine.run(&a).await });
-        let a = app.clone();
-        spawn(async move { a.sync_forever().await });
+    Runtime::new(256)
+        .map_err(text)?
+        .block_on(async move {
+            let listener = TcpListener::bind(address).map_err(|e| format!("{address}: {e}"))?;
+            println!("[dashboard] listening on {address}");
+            if let Some(code) = app.auth.setup_code() {
+                println!("[dashboard] SETUP CODE: {code}  (enter it in the browser to create your login)");
+            }
+            let a = app.clone();
+            spawn(async move { a.clash.watch_traffic().await });
+            let a = app.clone();
+            spawn(async move { a.clash.watch_problems().await });
+            let a = app.clone();
+            spawn(async move { a.engine.run(&a).await });
+            let a = app.clone();
+            spawn(async move { a.sync_forever().await });
 
-        let a = app.clone();
-        spawn(async move { a.monitor.run(&a).await });
+            let a = app.clone();
+            spawn(async move { a.monitor.run(&a).await });
 
-        let a = app.clone();
-        let server = serve(listener, SERVER, move |request| api::handle(a.clone(), request));
-        race(server, race(shutdown.requested(), app.restart.notified())).await;
-        app.monitor.save(app.state().history_days.into());
-        app.pihole.logout().await;
-        Ok(())
-    }).map_err(text)?
+            let a = app.clone();
+            let server = serve(listener, SERVER, move |request| api::handle(a.clone(), request));
+            race(server, race(shutdown.requested(), app.restart.notified())).await;
+            app.monitor.save(app.state().history_days.into());
+            app.pihole.logout().await;
+            Ok(())
+        })
+        .map_err(text)?
 }

@@ -1,4 +1,4 @@
-use super::{done, Res};
+use super::{Res, done};
 use crate::{app::App, state::Plan, usage::Filter};
 use gateway_http::server::Request;
 use jiff::Zoned;

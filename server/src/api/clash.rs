@@ -1,8 +1,8 @@
 //! What Clash is doing right now.
-use super::{done, Fail, Res};
+use super::{Fail, Res, done};
 use crate::app::App;
 use serde::Deserialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 /// Bytes down and up in each of the last seconds.
 pub fn traffic(app: &App) -> Res {
@@ -17,7 +17,10 @@ pub async fn proxies(app: &App) -> Res {
     for name in state.targets() {
         let p = &all["proxies"][&name];
         let delay = p["history"].as_array().and_then(|h| h.last()).map(|h| h["delay"].clone());
-        out.insert(name, json!({"alive": p["alive"], "delay": delay, "now": p["now"], "pinned": p["fixed"].as_str().filter(|f| !f.is_empty())}));
+        out.insert(
+            name,
+            json!({"alive": p["alive"], "delay": delay, "now": p["now"], "pinned": p["fixed"].as_str().filter(|f| !f.is_empty())}),
+        );
     }
     Ok(Value::Object(out))
 }

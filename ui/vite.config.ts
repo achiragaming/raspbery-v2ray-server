@@ -6,7 +6,9 @@ import { defineConfig } from "vite"
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { "/api": process.env.GATEWAY ?? "http://127.0.0.1:18088" } },
+  server: {
+    proxy: { "/api": process.env.GATEWAY ?? "http://127.0.0.1:18088" },
+  },
   resolve: {
     alias: {
       "@": resolve(import.meta.dirname, "./src"),

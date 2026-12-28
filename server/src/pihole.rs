@@ -1,14 +1,16 @@
-use crate::{http, state::State, Config};
+use crate::{Config, http, state::State};
 use gateway_http::{
-    client::{Client, Request, Response, Server},
     Headers,
+    client::{Client, Request, Response, Server},
 };
-use gateway_runtime::{sleep, sync::Mutex, Instant};
-use serde_json::{json, Value};
+use gateway_runtime::{Instant, sleep, sync::Mutex};
+use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeMap,
     io::ErrorKind,
-     collections::BTreeMap, time::Duration};
+    time::Duration,
+};
 
 const LIMIT: Duration = Duration::from_secs(60);
 /// Pi-hole restarts its server after some changes, which takes a moment.
@@ -50,7 +52,8 @@ impl Pihole {
                 Err(e) => e.kind(),
             };
             let not_acted_on = error == ErrorKind::ConnectionRefused
-                || (request.method != "POST" && [ErrorKind::ConnectionReset, ErrorKind::UnexpectedEof, ErrorKind::BrokenPipe].contains(&error));
+                || (request.method != "POST"
+                    && [ErrorKind::ConnectionReset, ErrorKind::UnexpectedEof, ErrorKind::BrokenPipe].contains(&error));
             if !not_acted_on || self.seen.get().is_none_or(|t| t.elapsed() > RESTART) {
                 return Err(SILENT.into());
             }

@@ -1,11 +1,11 @@
-use super::{done, Res};
+use super::{Res, done};
 use crate::{
     app::App,
     lines,
-    state::{node_name, Line, MAIN_LINE},
+    state::{Line, MAIN_LINE, node_name},
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// A line works when any node answers through it.
 pub async fn lines(app: &App) -> Res {
@@ -16,7 +16,12 @@ pub async fn lines(app: &App) -> Res {
     let row = |name: &str| {
         let through = state.nodes.iter().map(|n| if alone { node_name(n).to_string() } else { format!("{}/{name}", node_name(n)) });
         let seen: Vec<Value> = through.map(|p| proxies["proxies"][p].clone()).collect();
-        let delay = seen.iter().filter(|p| p["alive"] == true).filter_map(|p| p["history"].as_array()?.last()?["delay"].as_u64()).filter(|d| *d > 0).min();
+        let delay = seen
+            .iter()
+            .filter(|p| p["alive"] == true)
+            .filter_map(|p| p["history"].as_array()?.last()?["delay"].as_u64())
+            .filter(|d| *d > 0)
+            .min();
         json!({"name": name, "delay": delay, "error": errors.get(name)})
     };
     let mut rows = vec![row(MAIN_LINE)];

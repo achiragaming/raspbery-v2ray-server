@@ -1,11 +1,17 @@
 use crate::{clash::now, state::write_atomic};
 use argon2::{
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
 };
 use blake2::{Blake2s256, Digest};
 use gateway_runtime::{sleep, spawn_blocking, sync::Mutex};
-use std::{cell::RefCell, collections::HashMap, fs, path::{Path, PathBuf}, time::Duration};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    fs,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 /// Kept instead of a hash when the dashboard is used without a password.
 const NO_PASSWORD: &str = "none";
@@ -44,11 +50,7 @@ fn verify(password: String, hash: &str) -> bool {
 }
 
 pub fn check_strength(p: &str) -> Result<(), String> {
-    if p.chars().count() < 8 {
-        Err("Use at least 8 characters".into())
-    } else {
-        Ok(())
-    }
+    if p.chars().count() < 8 { Err("Use at least 8 characters".into()) } else { Ok(()) }
 }
 
 /// The password that was chosen in the installer.

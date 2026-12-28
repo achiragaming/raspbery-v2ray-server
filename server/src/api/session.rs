@@ -21,7 +21,9 @@ fn token(request: &Request) -> Option<&str> {
 /// An address on the home network. A website can point its own name at this address, but can't fake the name in the request.
 fn local(host: &str) -> bool {
     let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
-    name.parse::<Ipv4Addr>().is_ok() || !name.contains('.') || [".lan", ".local", ".home", ".home.arpa"].iter().any(|end| name.ends_with(end))
+    name.parse::<Ipv4Addr>().is_ok()
+        || !name.contains('.')
+        || [".lan", ".local", ".home", ".home.arpa"].iter().any(|end| name.ends_with(end))
 }
 
 pub fn signed_in(app: &App, request: &Request) -> bool {
@@ -44,7 +46,9 @@ pub fn me(app: &App, request: &Request, cookie: &mut Option<String>) -> Res {
     if let Some(t) = token(request).filter(|t| app.auth.renew(t)) {
         *cookie = keep(t);
     }
-    Ok(json!({"setup": app.auth.needs_setup(), "signed_in": signed_in(app, request), "open": app.auth.is_open(), "installed": engine::ready(app)}))
+    Ok(
+        json!({"setup": app.auth.needs_setup(), "signed_in": signed_in(app, request), "open": app.auth.is_open(), "installed": engine::ready(app)}),
+    )
 }
 
 pub async fn setup(app: &App, c: Creds, cookie: &mut Option<String>) -> Res {

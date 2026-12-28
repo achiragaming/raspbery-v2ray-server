@@ -2,7 +2,7 @@
 use crate::{
     app::App,
     clash::now,
-    state::{node_name, write_atomic, VPN},
+    state::{VPN, node_name, write_atomic},
     usage::Usage,
 };
 use gateway_runtime::{join, sleep};
@@ -123,7 +123,8 @@ impl Monitor {
     }
 
     pub async fn run(&self, app: &App) {
-        for tick in 0u64.. {
+        let mut tick = 0u64;
+        loop {
             if let Ok(connections) = app.clash.get(&["connections"]).await {
                 self.usage.borrow_mut().record(&connections, &Zoned::now());
             }
@@ -136,6 +137,7 @@ impl Monitor {
             if tick % SAVE_EVERY == 0 {
                 self.save(app.state().history_days.into());
             }
+            tick += 1;
             sleep(SAMPLE).await;
         }
     }

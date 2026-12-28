@@ -1,12 +1,12 @@
 //! Named configs: one is active, the others wait until they are switched to.
-use super::{done, Res};
+use super::{Res, done};
 use crate::{
     app::App,
     builder,
-    state::{node_name, Saved, State, DEFAULT},
+    state::{DEFAULT, Saved, State, node_name},
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const SECRETS: [&str; 6] = ["uuid", "password", "obfs-password", "secret", "private-key", "username"];
 

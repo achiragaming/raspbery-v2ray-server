@@ -30,7 +30,11 @@ export type Rule = {
   note: string
 }
 export type GroupKind =
-  "fallback" | "url-test" | "load-balance" | "select" | "chain"
+  | "fallback"
+  | "url-test"
+  | "load-balance"
+  | "select"
+  | "chain"
 export type Group = {
   name: string
   kind: GroupKind

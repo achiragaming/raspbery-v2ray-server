@@ -1,17 +1,15 @@
 //! Pi-hole's own API behind the dashboard's login. What the dashboard manages itself can't be changed through it.
-use super::{done, Fail, Res};
+use super::{Fail, Res, done};
 use crate::app::App;
 use gateway_http::server::{Request, Response};
 use gateway_runtime::spawn;
 use serde_json::Value;
 use std::rc::Rc;
 
-const OPEN: [&str; 14] = [
-    "action", "clients", "config", "dhcp", "dns", "domains", "groups", "history", "info", "lists", "logs", "network", "queries", "search",
-];
-const MANAGED: [&str; 8] = [
-    "dns.upstreams", "dns.listeningMode", "dhcp.active", "dhcp.start", "dhcp.end", "dhcp.router", "dhcp.leaseTime", "misc.readOnly",
-];
+const OPEN: [&str; 14] =
+    ["action", "clients", "config", "dhcp", "dns", "domains", "groups", "history", "info", "lists", "logs", "network", "queries", "search"];
+const MANAGED: [&str; 8] =
+    ["dns.upstreams", "dns.listeningMode", "dhcp.active", "dhcp.start", "dhcp.end", "dhcp.router", "dhcp.leaseTime", "misc.readOnly"];
 const WEB_ALLOWED: [&str; 5] = ["excludeClients", "excludeDomains", "maxHistory", "maxClients", "temp"];
 
 fn editable(config: &Value) -> bool {

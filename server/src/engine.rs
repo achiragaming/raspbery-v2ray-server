@@ -1,7 +1,7 @@
 //! Makes the Clash and Pi-hole containers from their official images, and swaps them for newer ones.
 use crate::{app::App, builder::SPEED_PORT, docker::Docker, state::write_atomic};
-use gateway_runtime::{join, race, sleep, sync::Mutex, Either};
-use serde_json::{json, Value};
+use gateway_runtime::{Either, join, race, sleep, sync::Mutex};
+use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,

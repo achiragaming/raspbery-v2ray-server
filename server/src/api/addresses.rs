@@ -1,9 +1,9 @@
 //! The addresses of the dashboard, Pi-hole and Clash. Setup chose them, and they can be changed here.
-use super::{done, Fail, Res};
+use super::{Fail, Res, done};
 use crate::{
+    Addresses,
     app::App,
     state::{in_subnet, write_atomic},
-    Addresses,
 };
 use gateway_runtime::{sleep, spawn};
 use serde_json::json;
@@ -32,8 +32,7 @@ pub async fn check(app: &App, new: &Addresses, dhcp: [&str; 2]) -> Result<(), Fa
             return Err(format!("{ip} is in the DHCP range, so a device could get it too").into());
         }
         let ours = *ip == old.web || *ip == c.machine_ip || (there && [&old.pihole, &old.clash].contains(&ip));
-        if !ours
-            && app.docker.on_host("ping -c 1 -W 1 $IP >/dev/null && echo taken; true", &[format!("IP={ip}")]).await?.contains("taken")
+        if !ours && app.docker.on_host("ping -c 1 -W 1 $IP >/dev/null && echo taken; true", &[format!("IP={ip}")]).await?.contains("taken")
         {
             return Err(format!("{ip} is taken by another device").into());
         }

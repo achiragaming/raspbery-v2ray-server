@@ -1,4 +1,4 @@
-use super::{done, session::Creds, Fail, Res};
+use super::{Fail, Res, done, session::Creds};
 use crate::{
     app::App,
     auth,
@@ -6,8 +6,8 @@ use crate::{
     pihole::Pihole,
     state::{self, ClashSettings, PiholeSettings},
 };
-use serde::Deserialize;
 use gateway_runtime::spawn;
+use serde::Deserialize;
 use serde_json::json;
 use std::rc::Rc;
 

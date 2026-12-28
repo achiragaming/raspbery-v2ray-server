@@ -1,6 +1,6 @@
 //! The first run: download Clash and Pi-hole, ask how they should be set up, and start them.
-use super::{addresses, done, routing, Fail, Res};
-use crate::{app::App, engine, links, Addresses};
+use super::{Fail, Res, addresses, done, routing};
+use crate::{Addresses, app::App, engine, links};
 use gateway_runtime::join;
 use serde::Deserialize;
 use serde_json::json;

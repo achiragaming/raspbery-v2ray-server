@@ -1,17 +1,20 @@
 //! Ties the parts together: saving, applying, rolling back, and keeping Pi-hole and Clash in step.
 use crate::{
-    auth::{random_token, Auth},
+    Config,
+    auth::{Auth, random_token},
     builder,
     clash::Clash,
     docker::Docker,
     engine::{self, Engine},
     lines::Lines,
     monitor::Monitor,
-    pihole::{Pihole, BAD_PASSWORD},
-    state::{self, write_atomic, Clock, State},
-    Config,
+    pihole::{BAD_PASSWORD, Pihole},
+    state::{self, Clock, State, write_atomic},
 };
-use gateway_runtime::{sleep, sync::{Mutex, Notify}};
+use gateway_runtime::{
+    sleep,
+    sync::{Mutex, Notify},
+};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
@@ -129,11 +132,13 @@ impl App {
         }
         let was_online = self.online(&self.state()).await;
         self.clash.load(&yaml).await.map_err(|e| format!("Nothing was changed. {e}"))?;
-        if was_online && !self.online(new).await && !self.online(new).await {
-            if let Some(o) = old_yaml {
-                self.clash.load(&o).await.map_err(|e| format!("No node worked, and undoing it failed: {e}. Restart Clash"))?;
-                return Err("Undone: no VPN node worked with the new settings".into());
-            }
+        if was_online
+            && !self.online(new).await
+            && !self.online(new).await
+            && let Some(o) = old_yaml
+        {
+            self.clash.load(&o).await.map_err(|e| format!("No node worked, and undoing it failed: {e}. Restart Clash"))?;
+            return Err("Undone: no VPN node worked with the new settings".into());
         }
         let io = |e: std::io::Error| format!("It's live, but couldn't be saved: {e}");
         write_atomic(&self.cfg.clash_dir.join("config.yaml"), yaml.as_bytes()).map_err(io)?;
@@ -184,10 +189,10 @@ impl App {
         if new.default_target != old.default_target || new.config != old.config {
             self.clash.close_connections(None).await;
         }
-        if new.pihole != old.pihole || new.devices != old.devices {
-            if let Err(e) = self.pihole.wire(&new, &self.cfg).await {
-                return Ok(Some(format!("Saved, but Pi-hole hasn't taken it yet: {e}")));
-            }
+        if (new.pihole != old.pihole || new.devices != old.devices)
+            && let Err(e) = self.pihole.wire(&new, &self.cfg).await
+        {
+            return Ok(Some(format!("Saved, but Pi-hole hasn't taken it yet: {e}")));
         }
         Ok(None)
     }
@@ -300,10 +305,10 @@ impl App {
     pub async fn sync_now(&self) -> Result<(), String> {
         let r = self.sync().await;
         let mut last = self.sync_error.borrow_mut();
-        if let Err(e) = &r {
-            if last.as_ref() != Some(e) {
-                eprintln!("[dashboard] sync: {e}");
-            }
+        if let Err(e) = &r
+            && last.as_ref() != Some(e)
+        {
+            eprintln!("[dashboard] sync: {e}");
         }
         *last = r.clone().err();
         r

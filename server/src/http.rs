@@ -1,7 +1,7 @@
 use gateway_http::{
+    Headers,
     client::{Client, Request, Response},
     url::{encode, query},
-    Headers,
 };
 use serde_json::Value;
 use std::{io, time::Duration};

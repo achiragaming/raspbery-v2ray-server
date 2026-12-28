@@ -221,7 +221,7 @@ const routeTree = root.addChildren([
       ],
     ],
     [
-      <ConfigSwitch />,
+      <ConfigSwitch key="config" />,
       [
         [
           "/diagram",

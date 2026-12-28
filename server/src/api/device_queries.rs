@@ -2,7 +2,7 @@
 use super::Res;
 use crate::{app::App, clash::now, usage::site};
 use gateway_http::server::Request;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{cmp::Reverse, collections::HashMap};
 
 const PAGE: usize = 5000;

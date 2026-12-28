@@ -1,9 +1,14 @@
 //! Turns YAML base profiles + dashboard state + Pi-hole's local names into a Clash config.
-use crate::lines::Ready;
-use crate::state::{node_name, Group, Rule, State, ALL_LINES, DEFAULT, MAIN_LINE, SPEED_TEST, STRATEGIES, VPN};
 use crate::Config;
-use serde_json::{json, Map, Value};
-use std::{collections::{BTreeMap, BTreeSet}, fs, net::Ipv4Addr, path::Path};
+use crate::lines::Ready;
+use crate::state::{ALL_LINES, DEFAULT, Group, MAIN_LINE, Rule, SPEED_TEST, STRATEGIES, State, VPN, node_name};
+use serde_json::{Map, Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    net::Ipv4Addr,
+    path::Path,
+};
 
 /// What arrives here skips the rules and goes where the speed test group points.
 pub const SPEED_PORT: u16 = 7899;
@@ -294,10 +299,23 @@ mod tests {
         for (key, value) in [("mode", json!("direct")), ("mixed-port", json!(1)), ("dns", json!({"enable": false})), ("tun", json!(null))] {
             p[key] = value;
         }
-        s.rules.insert(0, Rule { kind: "NETWORK".into(), value: "tcp".into(), from: String::new(), target: "REJECT".into(), enabled: true, note: String::new() });
+        s.rules.insert(
+            0,
+            Rule {
+                kind: "NETWORK".into(),
+                value: "tcp".into(),
+                from: String::new(),
+                target: "REJECT".into(),
+                enabled: true,
+                note: String::new(),
+            },
+        );
         s.clash.dns = vec!["tls://dns.google:853".into()];
         let out = build(&p, &s, &BTreeMap::new(), &c, &vec![]);
-        assert_eq!((&out["mode"], &out["mixed-port"], &out["dns"]["enable"], &out["tun"]["enable"]), (&json!("rule"), &json!(7890), &json!(true), &json!(true)));
+        assert_eq!(
+            (&out["mode"], &out["mixed-port"], &out["dns"]["enable"], &out["tun"]["enable"]),
+            (&json!("rule"), &json!(7890), &json!(true), &json!(true))
+        );
         assert_eq!((&out["rules"][3], &out["rules"][4]), (&json!("DOMAIN,dns.google,VPN"), &json!("NETWORK,tcp,REJECT")));
     }
 
@@ -348,7 +366,10 @@ mod tests {
         });
         let (saved, skipped) = Saved::from_clash(&other, "Y");
         assert_eq!(saved.groups.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["VPN", "Two", "Pick"]);
-        assert_eq!((saved.groups[0].members[0].as_str(), saved.rules.len(), saved.default_target.as_str(), skipped.len()), ("Y", 1, "Pick", 4));
+        assert_eq!(
+            (saved.groups[0].members[0].as_str(), saved.rules.len(), saved.default_target.as_str(), skipped.len()),
+            ("Y", 1, "Pick", 4)
+        );
         s.saved.insert("Work".into(), saved);
         s.switch("Work").unwrap();
         s.validate(&c).unwrap();
@@ -362,7 +383,12 @@ mod tests {
     fn every_way_out_uses_every_line() {
         let (p, c) = (profile(), cfg());
         let mut s = State::import(&p, &c);
-        let line = |name: &str, address: &str| Line { name: name.into(), card: format!("{name}0"), address: address.into(), router: "10.0.0.1".into() };
+        let line = |name: &str, address: &str| Line {
+            name: name.into(),
+            card: format!("{name}0"),
+            address: address.into(),
+            router: "10.0.0.1".into(),
+        };
         s.lines.push(line("Second", "10.0.0.250/24"));
         s.groups.push(named("Hop", "chain", &["A", "B"]));
         s.validate(&c).unwrap();
@@ -373,7 +399,10 @@ mod tests {
         assert_eq!(out["proxies"][0]["interface-name"], json!(null));
         assert_eq!(out["proxies"][6]["dialer-proxy"], "A");
         let groups = out["proxy-groups"].as_array().unwrap();
-        assert_eq!((&groups[0]["name"], &groups[0]["type"], &groups[0]["strategy"]), (&json!("B"), &json!("load-balance"), &json!("round-robin")));
+        assert_eq!(
+            (&groups[0]["name"], &groups[0]["type"], &groups[0]["strategy"]),
+            (&json!("B"), &json!("load-balance"), &json!("round-robin"))
+        );
         assert_eq!((&groups[2]["name"], &groups[2]["proxies"]), (&json!("DIRECT/All"), &json!(["DIRECT/Main", "DIRECT/Second"])));
         let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert!(rules.contains(&"DST-PORT,123,DIRECT/All") && rules[0].ends_with("DIRECT,no-resolve"));
@@ -403,7 +432,10 @@ mod tests {
         let route = |s: &State, weekday, minute| s.at(Clock { time: 100, weekday, minute }).device_routes().get(ip).cloned();
         let blocked = Some("REJECT".to_string());
         // Friday night into Saturday morning, and nothing else.
-        assert_eq!([route(&s, 4, 1319), route(&s, 4, 1320), route(&s, 5, 419), route(&s, 5, 420), route(&s, 4, 60)], [None, blocked.clone(), blocked.clone(), None, None]);
+        assert_eq!(
+            [route(&s, 4, 1319), route(&s, 4, 1320), route(&s, 5, 419), route(&s, 5, 420), route(&s, 4, 60)],
+            [None, blocked.clone(), blocked.clone(), None, None]
+        );
         s.devices.insert(ip.into(), Device { target: "A".into(), paused_until: 101, ..Device::default() });
         assert_eq!(route(&s, 0, 0), blocked);
         s.devices.get_mut(ip).unwrap().paused_until = 100;

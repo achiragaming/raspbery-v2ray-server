@@ -4,7 +4,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashSet},
-    fs, io::Write, net::Ipv4Addr, path::Path};
+    fs,
+    io::Write,
+    net::Ipv4Addr,
+    path::Path,
+};
 
 /// Names the main group had before the dashboard.
 const OLD_MAIN: [&str; 2] = ["\u{1f680} Proxy", "Proxy"];
@@ -321,7 +325,9 @@ impl Saved {
         // Groups without a node lead nowhere, and dropping one can empty the next.
         loop {
             let names: HashSet<String> = groups.iter().map(|g| g.name.clone()).collect();
-            groups.iter_mut().for_each(|g| g.members.retain(|m| is_node(m) || names.contains(m) || ["DIRECT", "REJECT"].contains(&m.as_str())));
+            groups
+                .iter_mut()
+                .for_each(|g| g.members.retain(|m| is_node(m) || names.contains(m) || ["DIRECT", "REJECT"].contains(&m.as_str())));
             let before = groups.len();
             groups.retain(|g| {
                 let keep = GROUP_KINDS.contains(&g.kind.as_str()) && g.members.iter().any(|m| !["DIRECT", "REJECT"].contains(&m.as_str()));
@@ -548,7 +554,9 @@ impl State {
             }
             let lan = |ip: &str| ip.parse().is_ok_and(|ip| in_subnet(ip, &cfg.lan_subnet));
             if lan(l.ip()) || lan(&l.router) || cfg.lan_gateway.parse().is_ok_and(|ip| in_subnet(ip, &l.subnet())) {
-                return Err(format!("The router of \"{name}\" uses the same address range as your network. Change it on that router, for example to 192.168.50.1"));
+                return Err(format!(
+                    "The router of \"{name}\" uses the same address range as your network. Change it on that router, for example to 192.168.50.1"
+                ));
             }
         }
         Ok(())
@@ -591,7 +599,9 @@ impl State {
             if g.members.iter().collect::<HashSet<_>>().len() != g.members.len() {
                 return Err(format!("\"{name}\" lists something twice"));
             }
-            if let Some(m) = g.members.iter().find(|m| !is_node(m) && self.group(m).is_none() && !["DIRECT", "REJECT"].contains(&m.as_str())) {
+            if let Some(m) =
+                g.members.iter().find(|m| !is_node(m) && self.group(m).is_none() && !["DIRECT", "REJECT"].contains(&m.as_str()))
+            {
                 return Err(format!("\"{name}\" uses \"{m}\", which doesn't exist"));
             }
             if g.kind == "chain" {
@@ -616,8 +626,7 @@ impl State {
     }
 
     fn reaches(&self, from: &str, to: &str, depth: usize) -> bool {
-        depth <= self.groups.len()
-            && self.group(from).is_some_and(|g| g.members.iter().any(|m| m == to || self.reaches(m, to, depth + 1)))
+        depth <= self.groups.len() && self.group(from).is_some_and(|g| g.members.iter().any(|m| m == to || self.reaches(m, to, depth + 1)))
     }
 
     fn validate_rules(&self, targets: &[String]) -> Result<(), String> {
@@ -652,7 +661,9 @@ impl State {
                 "RULE-SET" => names.contains(&r.value),
                 // Brackets and commas are how Clash combines rules, so a value with them could change what the rule means.
                 "DOMAIN-REGEX" => {
-                    !r.value.is_empty() && !r.value.contains(|c: char| c == ',' || c.is_whitespace() || c.is_control()) && balanced(&r.value)
+                    !r.value.is_empty()
+                        && !r.value.contains(|c: char| c == ',' || c.is_whitespace() || c.is_control())
+                        && balanced(&r.value)
                 }
                 kind if RULE_KINDS.contains(&kind) => {
                     !r.value.is_empty() && !r.value.contains(|c: char| ",()".contains(c) || c.is_whitespace() || c.is_control())

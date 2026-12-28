@@ -1,5 +1,5 @@
 //! Parses vless://, trojan:// and hysteria2:// share links into Clash nodes.
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use url::Url;
 

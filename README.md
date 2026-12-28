@@ -97,7 +97,7 @@ Turn DHCP on the router back on first.
 This needs Docker. It builds the dashboard and writes `gateway-install.sh`. With `--full`, Clash and Pi-hole are in the file too, for a computer that can't reach Docker's servers before the VPN runs.
 
 ```sh
-cd server && cargo test
-cd ui && npm ci && npm run build && npm run lint
+cd server && cargo fmt --check && cargo clippy --all-targets && cargo test
+cd ui && npm ci && npm run lint && npm run build
 ```
 

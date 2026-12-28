@@ -2,7 +2,7 @@
 use crate::state::MAIN_LINE;
 use jiff::{ToSpan, Zoned};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
     ops::AddAssign,
@@ -214,9 +214,15 @@ impl Usage {
     /// The last two minutes of every node and every line.
     pub fn live(&self) -> Value {
         let series = |part: fn(&str) -> &str| {
-            let names: std::collections::BTreeSet<&str> = self.live.iter().flat_map(|(_, t)| t.keys()).filter(|r| !r.is_empty()).map(|r| part(r)).collect();
+            let names: std::collections::BTreeSet<&str> =
+                self.live.iter().flat_map(|(_, t)| t.keys()).filter(|r| !r.is_empty()).map(|r| part(r)).collect();
             let of = |name: &str| {
-                let sum = |t: &Table| t.iter().filter(|(r, _)| !r.is_empty() && part(r) == name).fold(Bytes::default(), |mut s, (_, b)| { s += *b; s });
+                let sum = |t: &Table| {
+                    t.iter().filter(|(r, _)| !r.is_empty() && part(r) == name).fold(Bytes::default(), |mut s, (_, b)| {
+                        s += *b;
+                        s
+                    })
+                };
                 self.live.iter().map(|(time, t)| (time, sum(t))).map(|(time, b)| json!([time, b.0, b.1])).collect::<Vec<_>>()
             };
             names.into_iter().map(|n| (n.to_string(), json!(of(n)))).collect::<serde_json::Map<_, _>>()
@@ -238,13 +244,19 @@ impl Usage {
     pub fn report(&self, now: &Zoned, days: i64, filter: &Filter, plan_day: i8) -> Value {
         let today = day_start(now);
         let none = Table::new();
-        let starts: Vec<i64> =
-            (0..days).rev().filter_map(|n| now.checked_sub(n.days()).ok()).map(|d| day_start(&d)).collect();
+        let starts: Vec<i64> = (0..days).rev().filter_map(|n| now.checked_sub(n.days()).ok()).map(|d| day_start(&d)).collect();
         let points: Vec<Value> = if days <= 7 {
             let hours = (starts.first().copied().unwrap_or(today)..today + 86400).step_by(3600);
-            hours.map(|t| (t, filter.sum(self.hours.get(&t).unwrap_or(&none), self.route_hours.get(&t).unwrap_or(&none)))).map(point).collect()
+            hours
+                .map(|t| (t, filter.sum(self.hours.get(&t).unwrap_or(&none), self.route_hours.get(&t).unwrap_or(&none))))
+                .map(point)
+                .collect()
         } else {
-            starts.iter().map(|t| (*t, self.days.get(t).map(|d| filter.sum(&d.devices, &d.routes)).unwrap_or_default())).map(point).collect()
+            starts
+                .iter()
+                .map(|t| (*t, self.days.get(t).map(|d| filter.sum(&d.devices, &d.routes)).unwrap_or_default()))
+                .map(point)
+                .collect()
         };
 
         let (mut devices, mut routes, mut sites) = (Table::new(), Table::new(), Table::new());
@@ -308,7 +320,10 @@ mod tests {
         assert_eq!(r["devices"][0], json!({"name": "1.1.1.1", "down": 600, "up": 0}));
         assert_eq!(r["sites"], json!([{"name": "example.com", "down": 650, "up": 0}, {"name": "", "down": 100, "up": 0}]));
         assert_eq!(r["points"][10]["down"], 750);
-        assert_eq!(u.report(&now, 7, &Filter { device: Some("2.2.2.2".into()), ..Filter::default() }, 1)["points"][6 * 24 + 10]["down"], 50);
+        assert_eq!(
+            u.report(&now, 7, &Filter { device: Some("2.2.2.2".into()), ..Filter::default() }, 1)["points"][6 * 24 + 10]["down"],
+            50
+        );
         assert_eq!(u.report(&now, 30, &Filter::default(), 1)["points"][29]["down"], 750);
         assert_eq!(r["plan_used"], 750);
         let node = |node: &str, line: &str| Filter { node: Some(node.into()), line: Some(line.into()), device: None };
@@ -325,6 +340,9 @@ mod tests {
         let start = |now: &str, day| plan_start(&at(now), day);
         assert_eq!(start("2026-03-05T10:00:00+00:00[UTC]", 10), day_start(&at("2026-02-10T00:00:00+00:00[UTC]")));
         assert_eq!(start("2026-03-31T10:00:00+00:00[UTC]", 28), day_start(&at("2026-03-28T00:00:00+00:00[UTC]")));
-        assert_eq!([site("a.b.google.com"), site("www.bbc.co.uk"), site("google.lk"), site("1.2.3.4")], ["google.com", "bbc.co.uk", "google.lk", "1.2.3.4"]);
+        assert_eq!(
+            [site("a.b.google.com"), site("www.bbc.co.uk"), site("google.lk"), site("1.2.3.4")],
+            ["google.com", "bbc.co.uk", "google.lk", "1.2.3.4"]
+        );
     }
 }

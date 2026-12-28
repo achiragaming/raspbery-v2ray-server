@@ -8,7 +8,9 @@
   } catch {
     // Private windows can refuse storage.
   }
-  const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+  const dark =
+    theme === "dark" ||
+    (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
   document.documentElement.classList.toggle("dark", dark)
   document.documentElement.classList.toggle("signed-in", signedIn)
 })()

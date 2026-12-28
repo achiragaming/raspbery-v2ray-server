@@ -2,7 +2,7 @@
 use super::{Fail, Res};
 use crate::{app::App, state::node_name};
 use gateway_runtime::{join, join_all};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// The entries that decide, and whether they block. An allowed domain wins over any list.
 fn verdict(found: &Value) -> Value {

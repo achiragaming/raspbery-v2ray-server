@@ -1,7 +1,7 @@
-use crate::{builder::SPEED_PORT, http, newline, state::SPEED_TEST, Config};
+use crate::{Config, builder::SPEED_PORT, http, newline, state::SPEED_TEST};
 use gateway_http::client::{Client, Server};
-use gateway_runtime::{net::connect, race, sleep, sync::Mutex, Instant};
-use serde_json::{json, Value};
+use gateway_runtime::{Instant, net::connect, race, sleep, sync::Mutex};
+use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -63,11 +63,7 @@ impl Clash {
     async fn call(&self, method: &'static str, path: &[&str], query: &[(&str, &str)], body: Option<Value>) -> Result<Value, String> {
         let request = http::request(method, http::target(path, query), &[("authorization", &self.token())], body.as_ref());
         let (response, v) = http::json(&self.http, &request, LIMIT).await.map_err(|_| "Clash isn't answering")?;
-        if response.is_ok() {
-            Ok(v)
-        } else {
-            Err(v["message"].as_str().unwrap_or("Clash refused the request").to_string())
-        }
+        if response.is_ok() { Ok(v) } else { Err(v["message"].as_str().unwrap_or("Clash refused the request").to_string()) }
     }
 
     pub async fn get(&self, path: &[&str]) -> Result<Value, String> {
@@ -111,10 +107,10 @@ impl Clash {
             Some(ip) => {
                 let Ok(v) = self.get(&["connections"]).await else { return };
                 for c in v["connections"].as_array().into_iter().flatten() {
-                    if c["metadata"]["sourceIP"] == ip {
-                        if let Some(id) = c["id"].as_str() {
-                            let _ = self.call("DELETE", &["connections", id], &[], None).await;
-                        }
+                    if c["metadata"]["sourceIP"] == ip
+                        && let Some(id) = c["id"].as_str()
+                    {
+                        let _ = self.call("DELETE", &["connections", id], &[], None).await;
                     }
                 }
             }

@@ -1,12 +1,12 @@
-use super::{done, Res};
+use super::{Res, done};
 use crate::{
     app::App,
     clash::now,
-    state::{self, Clock, Device, Schedule, DEFAULT},
+    state::{self, Clock, DEFAULT, Device, Schedule},
 };
 use gateway_runtime::join;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 
 pub async fn devices(app: &App) -> Res {

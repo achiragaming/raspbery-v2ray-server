@@ -1,11 +1,11 @@
-use super::{done, Res};
+use super::{Res, done};
 use crate::{
     app::App,
     links,
-    state::{self, node_name, Group, Rule, RuleSet, State, VPN},
+    state::{self, Group, Rule, RuleSet, State, VPN, node_name},
 };
 use serde::Deserialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 const SECRETS: [&str; 3] = ["uuid", "password", "obfs-password"];
 

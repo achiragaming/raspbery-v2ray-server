@@ -172,8 +172,14 @@ function RuleTable({
       save(rules.toSpliced(index, 1))
   }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] table-fixed">
+    <div className="@container">
+      <table
+        className={cn(
+          "w-full table-fixed",
+          // Without room for the columns, each rule takes two lines.
+          "@max-2xl:block @max-2xl:[&_tbody]:block @max-2xl:[&_td]:block @max-2xl:[&_thead]:hidden @max-2xl:[&_tr]:flex @max-2xl:[&_tr]:h-auto @max-2xl:[&_tr]:min-h-14 @max-2xl:[&_tr]:flex-wrap @max-2xl:[&_tr]:items-center @max-2xl:[&_tr]:gap-y-1 @max-2xl:[&_tr]:py-2.5"
+        )}
+      >
         <thead>
           <tr className="h-10 border-b text-left text-[13px] text-muted-foreground [&_th]:px-3 [&_th]:font-normal">
             <th className="w-10" aria-label="Order" />
@@ -187,18 +193,23 @@ function RuleTable({
         <tbody className="divide-y">
           {system?.rules.map((r) => (
             <tr key={r.what + r.value} className="h-14 bg-muted/20">
-              <td className="pl-4 text-muted-foreground">
+              <td className="w-10 pl-4 text-muted-foreground">
                 <LockIcon className="size-4" />
               </td>
-              <td className={cell} colSpan={2}>
-                <span className="grid">
+              <td
+                className={cn(cell, "@max-2xl:w-[calc(100%-2.5rem)]")}
+                colSpan={2}
+              >
+                <span className="grid grid-cols-1">
                   <span className="truncate">{r.value}</span>
                   <span className="text-[13px] text-muted-foreground">
                     {r.what}
                   </span>
                 </span>
               </td>
-              <td className={cn(cell, "pl-6")}>{targetName(r.target)}</td>
+              <td className={cn(cell, "pl-6 @max-2xl:ml-10 @max-2xl:pl-3")}>
+                {targetName(r.target)}
+              </td>
               <td className={cell} colSpan={2}>
                 <Link
                   to={
@@ -241,10 +252,10 @@ function RuleTable({
                 !r.enabled && "text-muted-foreground"
               )}
             >
-              <td className="cursor-grab pl-4 text-muted-foreground">
+              <td className="w-10 cursor-grab pl-4 text-muted-foreground">
                 <GripVerticalIcon className="size-4" aria-hidden />
               </td>
-              <td className={cell}>
+              <td className={cn(cell, "@max-2xl:w-[calc(100%-6rem)]")}>
                 <button
                   type="button"
                   className="grid w-full grid-cols-1 text-left outline-none focus-visible:underline"
@@ -256,19 +267,24 @@ function RuleTable({
                   </span>
                 </button>
               </td>
-              <td className={cn(cell, "text-muted-foreground")}>
+              <td
+                className={cn(
+                  cell,
+                  "text-muted-foreground @max-2xl:order-1 @max-2xl:ml-10"
+                )}
+              >
                 {r.from || "Any"}
               </td>
-              <td className={cell}>
+              <td className={cn(cell, "@max-2xl:order-1")}>
                 <OptionSelect
                   label={`Route for ${r.value}`}
-                  className="w-40"
+                  className="w-36 @2xl:w-40"
                   value={r.target}
                   options={targetOptions(routing.targets)}
                   onChange={(target) => save(rules.with(i, { ...r, target }))}
                 />
               </td>
-              <td className={cell}>
+              <td className={cn(cell, "@max-2xl:order-1")}>
                 <Switch
                   aria-label={`Use the rule for ${r.value}`}
                   checked={r.enabled}
@@ -277,7 +293,7 @@ function RuleTable({
                   }
                 />
               </td>
-              <td className="pr-4">
+              <td className="w-14 pr-4">
                 <RowMenu
                   label={r.value}
                   items={[
@@ -299,7 +315,7 @@ function RuleTable({
             </tr>
           ))}
           <tr className="h-14 text-muted-foreground">
-            <td />
+            <td className="w-10" />
             <td className={cell} colSpan={2}>
               Device routes
             </td>
@@ -313,7 +329,7 @@ function RuleTable({
             </td>
           </tr>
           <tr className="h-14">
-            <td />
+            <td className="w-10" />
             <td className={cell} colSpan={2}>
               Default
             </td>

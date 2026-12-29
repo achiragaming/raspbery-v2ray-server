@@ -24,7 +24,8 @@ import { useQuery } from "@/lib/query"
 import { ago, bytes, targetName } from "@/lib/format"
 
 const id = (d: Device) => d.ip
-const WIDTHS = [0, 124, 152, 92, 104, 184, 200]
+const WIDTHS = [0, 120, 148, 88, 92, 168, 112]
+const DROP = ["seen", "today", "ip", "target", "status"]
 const statusOf = (d: Device) =>
   d.target === "REJECT"
     ? "Blocked"
@@ -98,12 +99,22 @@ export function Devices() {
                 )}
               </span>
               <span className="grid min-w-0 grid-cols-1">
-                <span className="flex items-center gap-2">
-                  <span className="truncate">{nameOf(d)}</span>
-                  {isNew(d) && <Badge>New</Badge>}
+                <span className="truncate" title={nameOf(d)}>
+                  {nameOf(d)}
                 </span>
-                <span className="truncate text-[13px] text-muted-foreground">
-                  {heldBy(d)[0] ?? d.about?.what ?? d.vendor}
+                <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                  <span className="truncate">
+                    {(statusOf(d) !== "Waiting" && heldBy(d)[0]) ||
+                      (d.about?.what ?? d.vendor)}
+                  </span>
+                  {isNew(d) && (
+                    <Badge
+                      variant="secondary"
+                      className="h-4 px-1.5 text-[11px]"
+                    >
+                      New
+                    </Badge>
+                  )}
                 </span>
               </span>
             </Link>
@@ -157,7 +168,7 @@ export function Devices() {
           <div className="grid gap-1 py-2">
             <OptionSelect
               label={`Route for ${nameOf(d)}`}
-              className="w-40"
+              className="w-36"
               value={d.target ?? "DEFAULT"}
               options={targetOptions(["DEFAULT", ...(targets ?? [])])}
               onChange={(target) =>
@@ -170,7 +181,7 @@ export function Devices() {
               }
             />
             {d.schedule && (
-              <span className="max-w-40 truncate text-[13px] text-muted-foreground">
+              <span className="max-w-36 truncate text-[13px] text-muted-foreground">
                 {d.schedule.name}: {targetName(d.schedule.target)}
               </span>
             )}
@@ -282,6 +293,7 @@ export function Devices() {
               search={search}
               rowId={id}
               widths={WIDTHS}
+              drop={DROP}
               empty={d.error ?? "No devices seen yet"}
             />
           )}

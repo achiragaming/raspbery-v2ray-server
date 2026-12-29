@@ -63,7 +63,7 @@ const Row = memo(function Row({
     </button>
   )
   return (
-    <li className="flex min-h-8 items-start gap-3 px-6 py-1.5 text-[13px] leading-5 [contain-intrinsic-height:32px] [content-visibility:auto] hover:bg-muted/40">
+    <li className="flex min-h-8 items-start gap-x-3 px-6 py-1.5 text-[13px] leading-5 [contain-intrinsic-height:32px] [content-visibility:auto] hover:bg-muted/40 max-sm:flex-wrap">
       <time className="w-22 shrink-0 text-muted-foreground tabular-nums">
         {clock(l.time)}
       </time>
@@ -76,8 +76,8 @@ const Row = memo(function Row({
         {l.tag}
       </span>
       {l.who !== undefined &&
-        pick(l.who, "w-32 shrink-0 truncate text-muted-foreground")}
-      <span className="min-w-0 flex-1 break-words">
+        pick(l.who, "w-32 shrink-0 truncate text-muted-foreground lg:w-46")}
+      <span className="min-w-0 flex-1 break-words max-sm:basis-full">
         {l.who !== undefined || l.end !== undefined ? (
           pick(l.text, "break-all")
         ) : (

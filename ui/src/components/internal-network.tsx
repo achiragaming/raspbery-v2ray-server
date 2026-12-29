@@ -152,6 +152,7 @@ function InUse({ only }: { only: Use[] }) {
 type Open = Connection & { use: Use }
 const rowId = (c: Open) => c.id
 const WIDTHS = [0, 200, 180, 92, 92, 100]
+const DROP = ["start", "up", "down", "path", "use"]
 const COLUMNS: Column<Open>[] = [
   {
     id: "host",
@@ -202,6 +203,7 @@ function OpenNow({ only }: { only: Use[] }) {
             columns={COLUMNS}
             rowId={rowId}
             widths={WIDTHS}
+            drop={DROP}
             empty="Nothing is open right now"
           />
         )}

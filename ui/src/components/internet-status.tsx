@@ -205,7 +205,7 @@ function UserRow({
   const up = u.up > u.down
   const Arrow = up ? ArrowUpIcon : ArrowDownIcon
   return (
-    <li className="grid gap-1.5">
+    <li className="grid grid-cols-1 gap-1.5">
       <div className="flex items-center gap-3 text-[13px] leading-5">
         <span className="min-w-0 flex-1 truncate">
           {name}
@@ -248,7 +248,10 @@ export function InternetStatus({ o }: { o: Overview }) {
   const most = Math.max(1, ...top.map((u) => u.up + u.down))
   return (
     <section
-      className={cn(surface, "grid md:grid-cols-[minmax(0,1fr)_400px]")}
+      className={cn(
+        surface,
+        "grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_400px]"
+      )}
       aria-label="Internet"
     >
       <div className="flex gap-4 px-6 py-5">
@@ -297,7 +300,7 @@ export function InternetStatus({ o }: { o: Overview }) {
           Using the most right now
         </h3>
         {top.length ? (
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-1 gap-2">
             {top.map((u) => (
               <UserRow
                 key={u.ip}

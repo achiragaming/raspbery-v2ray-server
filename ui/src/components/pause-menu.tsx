@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { FormDialog, Labelled, text, TextField } from "@/components/form"
-import { PauseIcon } from "@/components/icons"
+import { PauseIcon, PlayIcon } from "@/components/icons"
 import { OptionSelect } from "@/components/option-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -41,21 +41,36 @@ export function PauseMenu({
   const { isPending, pause, pauseDns } = useDevice()
   const hold = by === "clash" ? pause : pauseDns
   const what = by === "clash" ? "internet" : "DNS"
-  const size = small ? "sm" : "default"
+  /** In a list there is only room for the icon. */
+  const look = (action: string) =>
+    small
+      ? ({
+          size: "icon-sm",
+          title: `${action} ${what}`,
+          "aria-label": `${action} ${what} of ${nameOf(d)}`,
+        } as const)
+      : {}
   if (by === "clash" ? d.paused_until : d.dns_paused_until)
     return (
-      <Button size={size} disabled={isPending} onClick={() => hold(d, 0)}>
-        Resume {what}
+      <Button
+        {...look("Resume")}
+        disabled={isPending}
+        onClick={() => hold(d, 0)}
+      >
+        <PlayIcon />
+        {!small && `Resume ${what}`}
       </Button>
     )
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button size={size} variant="outline" disabled={isPending} />}
+          render={
+            <Button {...look("Pause")} variant="outline" disabled={isPending} />
+          }
         >
           <PauseIcon />
-          Pause {what}
+          {!small && `Pause ${what}`}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-40">
           <DropdownMenuItem onClick={() => hold(d, 15)}>

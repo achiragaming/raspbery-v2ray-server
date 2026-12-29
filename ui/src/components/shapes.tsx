@@ -43,7 +43,7 @@ export function Donut({
   }))
   const shown = over === null ? { name: label, count: total } : slices[over]
   return (
-    <div className="flex items-center gap-8 px-6 pb-6 max-sm:flex-col">
+    <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-6 px-6 pb-6">
       <div className="relative size-44 shrink-0">
         <svg
           viewBox="0 0 100 100"
@@ -77,7 +77,7 @@ export function Donut({
           </span>
         </div>
       </div>
-      <ul className="grid w-full min-w-0 flex-1 gap-1">
+      <ul className="grid min-w-0 flex-1 basis-40 grid-cols-1 gap-1">
         {parts.map((s, i) => (
           <li
             key={s.name}

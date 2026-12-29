@@ -79,12 +79,12 @@ function PiholeDevices() {
       <Load query={devices}>
         {(d) =>
           found.length ? (
-            <ul className="divide-y border-t">
+            <ul className="@container divide-y border-t">
               {found.map((r) => (
-                <li key={r.ip} className="flex items-center pr-6">
+                <li key={r.ip} className="flex items-center pr-4 @lg:pr-6">
                   <button
                     type="button"
-                    className="group flex h-16 min-w-0 flex-1 items-center gap-4 px-6 text-left text-sm transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60"
+                    className="group flex h-16 min-w-0 flex-1 items-center gap-4 px-4 text-left text-sm transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60 @lg:px-6"
                     onClick={() =>
                       void navigate({
                         to: "/pihole/devices/$ip",
@@ -92,25 +92,29 @@ function PiholeDevices() {
                       })
                     }
                   >
-                    <span className="grid min-w-0 flex-1">
+                    <span className="grid min-w-0 flex-1 grid-cols-1">
                       <span className="truncate font-medium">{r.label}</span>
                       <span className="truncate text-[13px] text-muted-foreground tabular-nums">
                         {r.held[0] ?? r.ip}
+                        <span className="@lg:hidden">
+                          {" · "}
+                          {count(r.total)} queries
+                        </span>
                       </span>
                     </span>
                     <span
-                      className="w-40 truncate text-muted-foreground max-lg:hidden"
+                      className="w-40 truncate text-muted-foreground @max-4xl:hidden"
                       title={groupsOf(r.ip)}
                     >
                       {groupsOf(r.ip)}
                     </span>
-                    <span className="max-sm:hidden">
+                    <span className="@max-2xl:hidden">
                       <Sparkline
                         values={r.total ? r.shape : []}
                         label={`Queries from ${r.label}`}
                       />
                     </span>
-                    <span className="grid w-20 text-right tabular-nums">
+                    <span className="grid w-20 text-right tabular-nums @max-lg:hidden">
                       <span>{count(r.total)}</span>
                       <span className="text-[13px] text-muted-foreground">
                         queries

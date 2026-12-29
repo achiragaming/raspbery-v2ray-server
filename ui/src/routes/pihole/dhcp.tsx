@@ -37,20 +37,25 @@ function Leases() {
           d.leases.length === 0 ? (
             <Blank>No leases</Blank>
           ) : (
-            <ul className="divide-y">
+            <ul className="@container divide-y">
               {d.leases.map((l) => (
                 <li
                   key={l.ip}
-                  className="flex h-14 items-center gap-4 pr-4 pl-6 text-sm"
+                  className="flex min-h-14 items-center gap-4 pr-4 pl-6 text-sm"
                 >
-                  <span className="min-w-0 flex-1 truncate">
-                    {l.name === "*" ? "Unnamed" : l.name}
+                  <span className="grid min-w-0 flex-1 grid-cols-1">
+                    <span className="truncate">
+                      {l.name === "*" ? "Unnamed" : l.name}
+                    </span>
+                    <span className="truncate text-[13px] text-muted-foreground tabular-nums @2xl:hidden">
+                      {l.hwaddr}
+                    </span>
                   </span>
                   <span className="tabular-nums">{l.ip}</span>
-                  <span className="hidden w-36 text-muted-foreground tabular-nums sm:block">
+                  <span className="hidden w-36 text-muted-foreground tabular-nums @2xl:block">
                     {l.hwaddr}
                   </span>
-                  <span className="hidden w-32 text-right text-muted-foreground tabular-nums md:block">
+                  <span className="hidden w-32 text-right text-muted-foreground tabular-nums @lg:block">
                     {l.expires
                       ? new Date(l.expires * 1000).toLocaleString([], {
                           month: "short",

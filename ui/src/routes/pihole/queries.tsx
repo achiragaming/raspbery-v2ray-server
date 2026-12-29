@@ -53,7 +53,8 @@ type Suggestions = {
 const statusName = (s: string) =>
   STATUS[s] ?? s.toLowerCase().replaceAll("_", " ")
 const id = (q: Lookup) => String(q.id)
-const WIDTHS = [104, 0, 80, 140, 130, 92, 60]
+const WIDTHS = [124, 0, 80, 140, 130, 92, 76]
+const DROP = ["reply", "status", "client", "time"]
 
 const search = (filters: Filters, page: number, disk: string) => {
   const domain = filters.domain.trim()
@@ -252,6 +253,7 @@ function DnsQueries() {
               columns={columns}
               rowId={id}
               widths={WIDTHS}
+              drop={DROP}
               empty="No queries match"
             />
           )}

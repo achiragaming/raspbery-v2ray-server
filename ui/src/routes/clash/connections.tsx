@@ -13,7 +13,8 @@ import { ago, bytes, pathName } from "@/lib/format"
 import { useSiteRule } from "@/lib/site-rule"
 
 const id = (c: Connection) => c.id
-const WIDTHS = [0, 120, 140, 150, 84, 84, 92, 60]
+const WIDTHS = [0, 120, 140, 150, 84, 84, 92, 76]
+const DROP = ["start", "rule", "up", "down", "path", "device"]
 
 function Connections() {
   const query = useQuery(queries.connections)
@@ -142,6 +143,7 @@ function Connections() {
             search={search}
             rowId={id}
             widths={WIDTHS}
+            drop={DROP}
             empty="No open connections"
           />
         )}

@@ -46,7 +46,7 @@ export const isNew = (d: Device) =>
 /** What holds this device back right now, and who does it. */
 export function heldBy(d: Device) {
   const by: string[] = []
-  if (d.access === "waiting") by.push("Waiting for you to approve it")
+  if (d.access === "waiting") by.push("Needs your approval")
   if (d.target === "REJECT") by.push("Blocked by Clash")
   if (d.sites_only) by.push("Only its own websites")
   if (d.paused_until) by.push(`Paused by Clash until ${hour(d.paused_until)}`)
@@ -212,8 +212,8 @@ export function DeviceAbout({
           <Icon className="size-7" />
         </span>
         <div className="grid min-w-0 flex-1 basis-60 gap-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-xl leading-7 font-semibold tracking-tight">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="min-w-0 text-xl leading-7 font-semibold tracking-tight wrap-anywhere">
               {nameOf(d)}
             </h2>
             <button

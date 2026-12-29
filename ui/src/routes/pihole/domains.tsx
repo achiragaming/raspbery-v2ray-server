@@ -36,7 +36,8 @@ const body = ({ type, kind, comment, groups, enabled }: DomainRule) => ({
   enabled,
 })
 const id = (d: DomainRule) => String(d.id)
-const WIDTHS = [0, 90, 90, 160, 72, 60]
+const WIDTHS = [0, 90, 90, 160, 72, 76]
+const DROP = ["kind", "type", "groups", "enabled"]
 
 function DomainDialog({
   rule,
@@ -227,6 +228,7 @@ function DnsDomains() {
               search={search}
               rowId={id}
               widths={WIDTHS}
+              drop={DROP}
               empty="No domains"
             />
           )}

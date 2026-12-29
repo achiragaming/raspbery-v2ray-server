@@ -31,7 +31,8 @@ const STATUS: Record<number, string> = {
 const url = (l: DnsList) =>
   `/pihole/lists/${encodeURIComponent(l.address)}?type=${l.type}`
 const id = (l: DnsList) => String(l.id)
-const WIDTHS = [0, 90, 104, 110, 140, 72, 60]
+const WIDTHS = [0, 90, 104, 110, 140, 72, 76]
+const DROP = ["date_updated", "number", "type", "groups", "enabled"]
 
 function ListDialog({
   list,
@@ -227,6 +228,7 @@ function DnsLists() {
               columns={columns}
               rowId={id}
               widths={WIDTHS}
+              drop={DROP}
               empty="No lists"
             />
           )}

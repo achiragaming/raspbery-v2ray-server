@@ -427,7 +427,7 @@ export function Ranking({
 }) {
   const top = Math.max(1, ...rows.map((r) => r.count))
   return (
-    <ul className="grid gap-1 px-4 pb-4">
+    <ul className="grid grid-cols-1 gap-1 px-4 pb-4">
       {rows.map((r) => {
         const line = (
           <>

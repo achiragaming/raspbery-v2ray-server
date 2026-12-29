@@ -178,7 +178,7 @@ function Nodes() {
                 return (
                   <li
                     key={n.name}
-                    className="flex h-18 items-center gap-4 pr-4 pl-6 text-sm"
+                    className="flex min-h-18 flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-4 pl-6 text-sm"
                   >
                     <span className="relative grid size-10 shrink-0 place-items-center rounded-xl border bg-background">
                       <ServerIcon className="size-4.5" />
@@ -186,7 +186,7 @@ function Nodes() {
                         <Dot ok={p?.alive ?? null} />
                       </span>
                     </span>
-                    <div className="grid min-w-0 flex-1">
+                    <div className="grid min-w-40 flex-1 grid-cols-1">
                       <span className="truncate">{n.name}</span>
                       <span className="truncate text-[13px] text-muted-foreground">
                         {n.type}, {n.server}:{n.port}
@@ -195,7 +195,7 @@ function Nodes() {
                     <MiniArea
                       values={samples.map((s) => s[1] + s[2])}
                       label={`Traffic on ${n.name}`}
-                      className="h-9 w-28 shrink-0 max-lg:hidden"
+                      className="h-9 w-28 shrink-0 max-xl:hidden"
                       line={1.25}
                     />
                     <span

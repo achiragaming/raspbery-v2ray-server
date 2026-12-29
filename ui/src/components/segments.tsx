@@ -15,7 +15,7 @@ export function Segments<T extends string | number>({
     <div
       role="group"
       aria-label={label}
-      className="flex h-8 rounded-full bg-muted p-0.5"
+      className="flex min-h-8 flex-wrap rounded-2xl bg-muted p-0.5"
     >
       {options.map(([v, name]) => (
         <button

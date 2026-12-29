@@ -39,8 +39,8 @@ function AllDevices() {
                         <Icon className="size-5" />
                       </span>
                       <span className="grid min-w-44 flex-1 grid-cols-1 gap-0.5">
-                        <span className="flex items-center gap-2">
-                          <span className="truncate font-medium">
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="max-w-full truncate font-medium">
                             {nameOf(d)}
                           </span>
                           {isNew(d) && <Badge>New</Badge>}

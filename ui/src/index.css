@@ -177,6 +177,9 @@ html:not(.signed-in, .ready) body {
 }
 .skeleton :not([data-known], svg, svg *) {
   color: transparent !important;
+}
+/* A heading cannot cancel a line-through drawn by an ancestor. */
+.skeleton :not([data-known], :has([data-known]), svg, svg *) {
   text-decoration: line-through var(--bone) 0.72em !important;
   text-decoration-skip-ink: none !important;
 }
@@ -209,9 +212,7 @@ html:not(.signed-in, .ready) body {
   --known: var(--foreground);
 }
 .skeleton [data-known] {
-  display: inline-block;
   color: var(--known) !important;
-  text-decoration: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton {

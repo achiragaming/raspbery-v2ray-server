@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { load } from "@/lib/load"
 import { ArrowUpRightIcon } from "@/components/icons"
-import { useMemo, useState, type ReactNode } from "react"
+import { useContext, useMemo, useState, type ReactNode } from "react"
 import {
   buckets,
   DOWN,
@@ -29,7 +29,7 @@ import { MiniBars, TwoWay } from "@/components/shapes"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { queries, useAction, type Overview as Data } from "@/lib/api"
-import { useQuery } from "@/lib/query"
+import { Sampling, useQuery } from "@/lib/query"
 import {
   ago,
   bytes,
@@ -261,6 +261,33 @@ function Overview() {
   const query = useQuery(queries.overview)
   const routing = useQuery(queries.routing)
   const run = useAction()
+  const sampling = useContext(Sampling)
+  if (sampling || query.isPending) {
+    return (
+      <Page title="Overview">
+        <div
+          role="status"
+          aria-label="Loading overview"
+          className="grid gap-6 motion-safe:animate-pulse"
+        >
+          {[1, 2, 3].map((card) => (
+            <div key={card} className={cn(surface, "gap-5 p-6")} aria-hidden>
+              <div className="h-4 w-32 rounded-full bg-muted" />
+              <div className="h-10 w-full rounded-lg bg-muted" />
+              <div className="grid grid-cols-3 gap-6">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="h-3 max-w-36 rounded-full bg-muted"
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Page>
+    )
+  }
   return (
     <Page
       title="Overview"
@@ -296,7 +323,7 @@ function Overview() {
               </p>
             )}
             <InternetStatus o={o} />
-            <InternetLines o={o} />
+            <InternetLines />
             <Traffic />
             <Glances o={o} />
             <div className="grid gap-6 lg:grid-cols-2">

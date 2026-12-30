@@ -328,7 +328,10 @@ pub fn build(profile: &Value, s: &State, hosts: &BTreeMap<String, String>, cfg: 
         &spread
     };
     let (proxies, mut groups) = proxies_and_groups(s, lines);
-    let ways: Vec<String> = s.targets().into_iter().filter(|t| t != "REJECT").collect();
+    let mut ways: Vec<String> = s.targets().into_iter().filter(|t| t != "REJECT").collect();
+    if !lines.is_empty() {
+        ways.extend(lines.iter().map(|(name, _)| format!("DIRECT/{name}")));
+    }
     groups.push(json!({"name": SPEED_TEST, "type": "select", "hidden": true, "proxies": ways}));
     c.insert("proxies".into(), json!(proxies));
     c.insert("proxy-groups".into(), json!(groups));
@@ -663,6 +666,7 @@ mod tests {
             (&groups[0]["name"], &groups[0]["type"], &groups[0]["strategy"]),
             (&json!("B"), &json!("load-balance"), &json!("round-robin"))
         );
+        assert!(groups.last().unwrap()["proxies"].as_array().unwrap().contains(&json!("DIRECT/Second")));
         assert_eq!((&groups[2]["name"], &groups[2]["proxies"]), (&json!("DIRECT/All"), &json!(["DIRECT/Main", "DIRECT/Second"])));
         let rules: Vec<&str> = out["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert!(rules.contains(&"DST-PORT,123,DIRECT/All") && rules[0].ends_with("DIRECT,no-resolve"));

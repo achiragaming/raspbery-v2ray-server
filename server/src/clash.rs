@@ -125,19 +125,6 @@ impl Clash {
         }
     }
 
-    /// The node at the end of a group, as a group can use a group.
-    pub async fn exit(&self, group: &str) -> Result<String, String> {
-        let all = self.get(&["proxies"]).await?;
-        let mut node = group;
-        for _ in 0..16 {
-            match all["proxies"][node]["now"].as_str().filter(|n| !n.is_empty()) {
-                Some(next) => node = next,
-                None => break,
-            }
-        }
-        Ok(node.into())
-    }
-
     /// Get a small page through one node or group, past the rules.
     pub async fn ask(&self, target: &str, host: &str, path: &str) -> Result<Vec<u8>, String> {
         let _one_at_a_time = self.measuring.lock().await;

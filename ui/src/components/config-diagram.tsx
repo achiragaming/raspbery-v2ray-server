@@ -6,7 +6,8 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
-import { ExpandIcon, LockIcon } from "@/components/icons"
+import { PublicIp } from "@/components/public-ip"
+import { ArrowUpRightIcon, ExpandIcon, LockIcon } from "@/components/icons"
 import { Dot } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import {
@@ -343,7 +344,7 @@ export function ConfigDiagram({
 
   const frame = (
     b: Box,
-    to: string,
+    to: string | null,
     className: string,
     children: ReactNode
   ) => {
@@ -358,7 +359,7 @@ export function ConfigDiagram({
       "diagram-box absolute flex rounded-xl border bg-background px-3.5 text-sm",
       className
     )
-    return config.active ? (
+    return config.active && to ? (
       <Link
         key={b.id}
         to={to}
@@ -381,9 +382,39 @@ export function ConfigDiagram({
     to: string,
     name: string,
     detail: string,
-    options: { ok?: boolean | null; locked?: boolean } = {}
-  ) =>
-    frame(
+    options: {
+      ok?: boolean | null
+      locked?: boolean
+      route?: { kind: "line" | "group"; name: string }
+    } = {}
+  ) => {
+    const route = options.route
+    if (config.active && route) {
+      return frame(
+        b,
+        null,
+        cn(
+          "items-center gap-1.5 px-2.5",
+          options.locked && "border-dashed border-foreground/25 bg-transparent"
+        ),
+        <>
+          <Dot ok={options.ok ?? null} />
+          <div className="min-w-0 flex-1">
+            <PublicIp {...route} label={name} detail={detail} />
+          </div>
+          <Link
+            to={to}
+            aria-label={
+              route.kind === "line" ? "Edit internet lines" : "Edit groups"
+            }
+            className="shrink-0 rounded p-1 hover:bg-muted"
+          >
+            <ArrowUpRightIcon />
+          </Link>
+        </>
+      )
+    }
+    return frame(
       b,
       to,
       cn(
@@ -412,6 +443,7 @@ export function ConfigDiagram({
         )}
       </>
     )
+  }
 
   const draw = (b: Box) => {
     if (b.id === "devices")
@@ -480,7 +512,11 @@ export function ConfigDiagram({
           ? "Internet"
           : line.name,
         speed(rate(live?.lines[line.name])) || line.router,
-        { ok: line.error ? false : line.delay ? true : null, locked: true }
+        {
+          ok: line.error ? false : line.delay ? true : null,
+          locked: true,
+          route: { kind: "line", name: line.name },
+        }
       )
     const group = groups.get(b.id)
     if (group)
@@ -489,7 +525,12 @@ export function ConfigDiagram({
         "/clash/groups",
         group.name,
         `${GROUP_KINDS[group.kind]}, ${group.members.length} in it`,
-        config.active ? { ok: proxies[b.id]?.alive ?? null } : {}
+        config.active
+          ? {
+              ok: proxies[b.id]?.alive ?? null,
+              route: { kind: "group", name: group.name },
+            }
+          : {}
       )
     if (b.id === "DIRECT")
       return plain(

@@ -6,7 +6,6 @@ mod builder;
 mod clash;
 mod docker;
 mod engine;
-mod exit;
 mod http;
 mod lines;
 mod links;
@@ -290,8 +289,6 @@ fn run() -> Result<(), String> {
 
             let a = app.clone();
             spawn(async move { a.monitor.run(&a).await });
-            let a = app.clone();
-            spawn(async move { a.exit.run(&a).await });
             let a = app.clone();
             spawn(async move { a.updates.run(&a).await });
             let a = app.clone();

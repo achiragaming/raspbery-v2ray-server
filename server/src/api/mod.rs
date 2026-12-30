@@ -5,6 +5,7 @@ mod configs;
 mod device_dns;
 mod device_queries;
 mod devices;
+mod exit;
 mod install;
 mod lines;
 mod lookup;
@@ -141,6 +142,7 @@ async fn route(app: &Rc<App>, r: &Request, path: &[&str], cookie: &mut Option<St
         ("POST", ["install", "check"]) => install::check(app, body(r)?).await,
         ("POST", ["install"]) => install::start(app, body(r)?).await,
 
+        ("POST", ["public-ip"]) => exit::lookup(app, body(r)?).await,
         ("GET", ["overview"]) => overview::overview(app).await,
 
         ("GET", ["routing"]) => routing::routing(app),

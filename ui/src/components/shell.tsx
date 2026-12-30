@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, Outlet, useLocation } from "@tanstack/react-router"
+import { Link, Outlet } from "@tanstack/react-router"
 import {
   LogOutIcon,
   MonitorIcon,
@@ -41,7 +41,6 @@ export function Shell() {
   const cache = useQueryClient()
   const open = useQuery(queries.me).data?.open
   const { theme, setTheme } = useTheme()
-  const inSection = useLocation({ select: (l) => l.pathname !== "/" })
   const [next, Icon] = THEMES[theme]
   const signOut = async () => {
     await api("/logout", "POST").catch(() => null)
@@ -102,7 +101,7 @@ export function Shell() {
         </div>
       </header>
       <main className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
-        {inSection ? <Outlet /> : <Page />}
+        <Outlet />
       </main>
     </div>
   )

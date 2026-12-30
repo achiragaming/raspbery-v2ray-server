@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { PublicIp } from "@/components/public-ip"
 import { load } from "@/lib/load"
 import { useState } from "react"
 import { Choices } from "@/components/choices"
@@ -157,7 +158,9 @@ function LineCard({
         </span>
         <div className="grid min-w-0 flex-1 gap-0.5">
           <span className="flex items-center gap-2">
-            <h2 className="truncate font-medium">{line.name}</h2>
+            <h2 className="min-w-0">
+              <PublicIp kind="line" name={line.name} />
+            </h2>
             {role && <Badge variant="secondary">{role}</Badge>}
           </span>
           <span className="truncate text-[13px] text-muted-foreground tabular-nums">

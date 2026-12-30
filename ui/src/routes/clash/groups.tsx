@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { PublicIp } from "@/components/public-ip"
 import { load } from "@/lib/load"
 import { ChevronRightIcon, PinIcon } from "@/components/icons"
 import { Fragment, useState } from "react"
@@ -177,7 +178,7 @@ function GroupPanel({
   }
   return (
     <Panel
-      title={group.name}
+      title={<PublicIp kind="group" name={group.name} />}
       detail={GROUP_KINDS[group.kind]}
       flush
       actions={

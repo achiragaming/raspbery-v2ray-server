@@ -193,21 +193,7 @@
       { "time": 0, "ok": true, "text": "Tokyo is back up" },
       { "time": 0, "ok": false, "text": "Tokyo is down" }
     ],
-    "problems": { "hour": 0, "recent": [] },
-    "exit": {
-      "seen": {
-        "address": "203.0.113.7",
-        "country": "SG",
-        "city": "Singapore",
-        "provider": "Example Hosting"
-      },
-      "home": {
-        "address": "198.51.100.4",
-        "country": "LK",
-        "city": "",
-        "provider": ""
-      }
-    }
+    "problems": { "hour": 0, "recent": [] }
   },
   "traffic": [
     [1798423207298, 2405309, 1040000],

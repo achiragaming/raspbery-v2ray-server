@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { Key, MiniArea } from "@/components/charts"
-import { Fact } from "@/components/device-about"
+import { PublicIp } from "@/components/public-ip"
 import { WorkflowIcon } from "@/components/icons"
 import { OptionSelect } from "@/components/option-select"
 import { Dot, Load, Panel } from "@/components/panel"
@@ -12,21 +12,12 @@ import {
   type InternetLine,
   type LineMode,
   type Lines,
-  type Overview,
-  type Place,
   type Seconds,
 } from "@/lib/api"
 import { bytes, mbps, recent } from "@/lib/format"
 import { isShared, LINE_MODES, savedLines, sharePercent } from "@/lib/lines"
 import { useQuery } from "@/lib/query"
 import { cn } from "@/lib/utils"
-
-const countries = new Intl.DisplayNames("en", { type: "region" })
-
-function where({ city, country }: Place) {
-  const name = /^[A-Z]{2}$/.test(country) ? countries.of(country) : ""
-  return [city !== name && city, name].filter(Boolean).join(", ") || "Unknown"
-}
 
 const STRENGTH = [100, 50, 28, 16]
 const colorOf = (i: number) =>
@@ -54,7 +45,7 @@ function LineRow({
       <div className="grid min-w-0 gap-0.5">
         <span className="flex min-w-0 items-center gap-2 text-sm">
           <Dot ok={okay(line)} />
-          <span className="truncate font-medium">{line.name}</span>
+          <PublicIp kind="line" name={line.name} />
           {color && <Key color={color} />}
           {badge && <Badge variant="secondary">{badge}</Badge>}
         </span>
@@ -133,15 +124,12 @@ function badgeOf(all: Lines, line: InternetLine) {
   return line.used ? "In use" : "Standby"
 }
 
-/** The ways out to the internet, what each one carries, and who websites think you are. */
-export function InternetLines({ o }: { o: Overview }) {
+export function InternetLines() {
   const query = useQuery(queries.lines)
   const live = useQuery(queries.live).data
   const usage = useQuery(queries.usage(1)).data
   const cards = useQuery({ ...queries.cards, staleTime: Infinity }).data
   const { mutate, isPending } = useAction()
-  const { seen, home } = o.exit
-  const same = !!seen && seen.address === home?.address
   return (
     <Load query={query}>
       {(all) => {
@@ -234,19 +222,6 @@ export function InternetLines({ o }: { o: Overview }) {
                 <Balance label="Traffic today" parts={today} />
               </div>
             )}
-            <dl className="grid grid-cols-1 border-t sm:grid-cols-2 lg:grid-cols-4 lg:[&>*+*]:border-l">
-              <Fact label="Websites see">
-                {seen?.address ?? "–"}
-                {same && (
-                  <span className="text-destructive"> (not hidden)</span>
-                )}
-              </Fact>
-              <Fact label="Location">{seen ? where(seen) : "–"}</Fact>
-              <Fact label="Provider">{seen?.provider || "–"}</Fact>
-              <Fact label="Your own address">
-                {home ? `${home.address} (${where(home)})` : "–"}
-              </Fact>
-            </dl>
           </Panel>
         )
       }}

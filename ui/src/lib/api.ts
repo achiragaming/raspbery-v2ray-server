@@ -102,16 +102,7 @@ export type Container = {
   error?: string
 }
 export type User = { ip: string; doing: string; down: number; up: number }
-export type Place = {
-  address: string
-  /** Two letters. */
-  country: string
-  city: string
-  provider: string
-}
 export type Overview = {
-  /** What websites see, and what they would see without the VPN. */
-  exit: { seen: Place | null; home: Place | null }
   internet: {
     slow: boolean
     silent: boolean
